@@ -524,10 +524,11 @@ async function submitPoinIndividualBatch() {
   for(const s of rows){
     const d=getPoinDraft(s.id);
     try{
-      if(d.ruleId)await api('savePointsMulti',[s.id],[{ruleId:parseInt(d.ruleId),multiplier:1}]);
+      if(d.ruleId && d.ruleSavedId!==d.ruleId){await api('savePointsMulti',[s.id],[{ruleId:parseInt(d.ruleId),multiplier:1}]);d.ruleSavedId=d.ruleId;}
       if(String(d.customAmount).trim()!==''){
         const amount=Number(d.customAmount);if(!Number.isFinite(amount))throw new Error('Poin custom tidak valid');
-        await api('saveCustomPoints',[s.id],amount,d.customNote||'');
+        const customKey=String(amount)+'|'+(d.customNote||'');
+        if(d.customSavedKey!==customKey){await api('saveCustomPoints',[s.id],amount,d.customNote||'');d.customSavedKey=customKey;}
       }
       d.saved=true;done++;
     }catch(e){failed++;}
