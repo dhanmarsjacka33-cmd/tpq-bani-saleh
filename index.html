@@ -502,21 +502,40 @@ function viewAbsensi(fS) {
 }
 
 
+
+function getPoinDraft(id) {
+  if(!S.poinDrafts[id]) S.poinDrafts[id]={ruleId:'',customAmount:'',customNote:'',saved:false};
+  return S.poinDrafts[id];
+}
 function viewPoinIndividual(fS) {
-  const rows=fS.map(s=>{
-    const value=S.poinDrafts[s.id]||'';
-    return '<div class="bg-white dark:bg-gray-800 p-3 rounded-xl mb-2"><b>'+esc(s.name)+'</b><select class="w-full border p-2 mt-2" onchange="S.poinDrafts['+s.id+']=this.value"><option value="">Pilih aktivitas</option>'+S.rules.map(r=>'<option value="'+r.id+'" '+(value==r.id?'selected':'')+'>'+esc(r.name)+' ('+r.points+')</option>').join('')+'</select></div>';
+  const cards=fS.map(s=>{
+    const d=getPoinDraft(s.id);
+    return '<div class="bg-white dark:bg-gray-800 p-3 rounded-xl border mb-2"><div class="flex justify-between"><b class="text-sm">'+esc(s.name)+'</b>'+(d.saved?'<b class="text-xs text-green-600">Tersimpan</b>':'')+'</div>'+
+    '<select '+(d.saved?'disabled':'')+' class="w-full border rounded p-2 mt-2 text-xs dark:bg-gray-700" onchange="getPoinDraft('+s.id+').ruleId=this.value"><option value="">Pilih aktivitas poin</option>'+S.rules.map(r=>'<option value="'+r.id+'" '+(d.ruleId==r.id?'selected':'')+'>'+esc(r.name)+' ('+(r.points>0?'+':'')+r.points+')</option>').join('')+'</select>'+
+    '<div class="grid grid-cols-2 gap-2 mt-2"><input type="number" '+(d.saved?'disabled':'')+' value="'+esc(d.customAmount)+'" oninput="getPoinDraft('+s.id+').customAmount=this.value" placeholder="Poin custom (+/-)" class="border rounded p-2 text-xs min-w-0 dark:bg-gray-700"><input type="text" '+(d.saved?'disabled':'')+' value="'+esc(d.customNote)+'" oninput="getPoinDraft('+s.id+').customNote=this.value" placeholder="Alasan (opsional)" class="border rounded p-2 text-xs min-w-0 dark:bg-gray-700"></div></div>';
   }).join('');
-  const count=fS.filter(s=>S.poinDrafts[s.id]).length;
-  return '<div class="flex gap-2 mb-3"><button onclick="S.poinMode=\'individual\';render()" class="flex-1 bg-amber-100 text-amber-700 p-2 rounded-lg text-xs font-bold">Per Santri</button><button onclick="S.poinMode=\'massal\';render()" class="flex-1 bg-gray-100 text-gray-600 p-2 rounded-lg text-xs font-bold">Massal (Lama)</button></div><div class="space-y-2">'+rows+'</div><button onclick="submitPoinIndividualBatch()" class="w-full bg-blue-500 text-white font-bold p-3 rounded-xl">Simpan Poin ('+count+')</button>';
+  const count=fS.filter(s=>{const d=getPoinDraft(s.id);return !d.saved&&(d.ruleId||String(d.customAmount).trim()!=='');}).length;
+  return '<div class="flex gap-2 mb-3"><button onclick="S.poinMode=\'individual\';render()" class="flex-1 bg-amber-100 text-amber-700 p-2 rounded-lg text-xs font-bold">Per Santri</button><button onclick="S.poinMode=\'massal\';render()" class="flex-1 bg-gray-100 text-gray-600 p-2 rounded-lg text-xs font-bold">Massal (Lama)</button></div><p class="text-xs text-gray-500 mb-2">Pilih aktivitas atau masukkan poin custom untuk masing-masing santri.</p>'+cards+'<button onclick="submitPoinIndividualBatch()" '+(!count||S.submitting?'disabled':'')+' class="w-full bg-blue-500 disabled:opacity-50 text-white font-bold p-3 rounded-xl">Simpan Poin ('+count+' santri)</button>';
 }
 async function submitPoinIndividualBatch() {
-  const rows=getFilteredStudents().filter(s=>S.poinDrafts[s.id]);
-  if(!rows.length)return showToast('Pilih aktivitas terlebih dahulu','warn');
+  const rows=getFilteredStudents().filter(s=>{const d=getPoinDraft(s.id);return !d.saved&&(d.ruleId||String(d.customAmount).trim()!=='');});
+  if(!rows.length)return showToast('Isi poin minimal satu santri','warn');
   S.submitting=true;render();let done=0,failed=0;
-  for(const s of rows){try{await api('savePointsMulti',[s.id],[{ruleId:parseInt(S.poinDrafts[s.id]),multiplier:1}]);delete S.poinDrafts[s.id];done++;}catch(e){failed++;}}
-  S.submitting=false;dashCache.data=null;await loadData();
-  showToast(done+' tersimpan, '+failed+' gagal',failed?'warn':'success');render();
+  for(const s of rows){
+    const d=getPoinDraft(s.id);
+    try{
+      if(d.ruleId)await api('savePointsMulti',[s.id],[{ruleId:parseInt(d.ruleId),multiplier:1}]);
+      if(String(d.customAmount).trim()!==''){
+        const amount=Number(d.customAmount);if(!Number.isFinite(amount))throw new Error('Poin custom tidak valid');
+        await api('saveCustomPoints',[s.id],amount,d.customNote||'');
+      }
+      d.saved=true;done++;
+    }catch(e){failed++;}
+    render();
+  }
+  S.submitting=false;dashCache.data=null;dashCache.ts=0;
+  showToast(done+' tersimpan, '+failed+' gagal. Periksa tanda status sebelum mencoba ulang.',failed?'warn':'success');
+  await loadData();render();
 }
 
 function viewPoin(fS) {
