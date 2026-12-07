@@ -500,7 +500,26 @@ function viewAbsensi(fS) {
   `;
 }
 
+
+function viewPoinIndividual(fS) {
+  const rows=fS.map(s=>{
+    const value=S.poinDrafts[s.id]||'';
+    return '<div class="bg-white dark:bg-gray-800 p-3 rounded-xl mb-2"><b>'+esc(s.name)+'</b><select class="w-full border p-2 mt-2" onchange="S.poinDrafts['+s.id+']=this.value"><option value="">Pilih aktivitas</option>'+S.rules.map(r=>'<option value="'+r.id+'" '+(value==r.id?'selected':'')+'>'+esc(r.name)+' ('+r.points+')</option>').join('')+'</select></div>';
+  }).join('');
+  const count=fS.filter(s=>S.poinDrafts[s.id]).length;
+  return '<div class="space-y-2">'+rows+'</div><button onclick="submitPoinIndividualBatch()" class="w-full bg-blue-500 text-white font-bold p-3 rounded-xl">Simpan Poin ('+count+')</button>';
+}
+async function submitPoinIndividualBatch() {
+  const rows=getFilteredStudents().filter(s=>S.poinDrafts[s.id]);
+  if(!rows.length)return showToast('Pilih aktivitas terlebih dahulu','warn');
+  S.submitting=true;render();let done=0,failed=0;
+  for(const s of rows){try{await api('savePointsMulti',[s.id],[{ruleId:parseInt(S.poinDrafts[s.id]),multiplier:1}]);delete S.poinDrafts[s.id];done++;}catch(e){failed++;}}
+  S.submitting=false;dashCache.data=null;await loadData();
+  showToast(done+' tersimpan, '+failed+' gagal',failed?'warn':'success');render();
+}
+
 function viewPoin(fS) {
+  if(S.poinMode==='individual') return viewPoinIndividual(fS);
   const renderRule = (r) => {
     const isSel = S.selectedRules[r.id] !== undefined;
     return `<div onclick="if(S.selectedRules[${r.id}] !== undefined) delete S.selectedRules[${r.id}]; else S.selectedRules[${r.id}]=1; render();" class="flex items-center justify-between p-2 rounded-lg border-2 cursor-pointer ${isSel?'bg-blue-50 dark:bg-blue-900/30 border-blue-400':'bg-gray-50 dark:bg-gray-700 border-transparent'}">
