@@ -181,8 +181,13 @@ async function apiLogin(fn, ...args) {
 }
 
 async function loadData() {
-  try { const d = await api('getInitialData'); S.students = d.students || []; S.rules = d.pointRules || []; S.error = ''; }
-  catch(e) { S.error = e.message || 'Data awal gagal dimuat.'; }
+  try {
+    const d = await api('getInitialData');
+    const roster = d.students || [];
+    S.students = isStudentSession() ? roster.filter(st => String(st.id) === String(currentStudentId())) : roster;
+    S.rules = isStudentSession() ? [] : (d.pointRules || []);
+    S.error = '';
+  } catch(e) { S.error = e.message || 'Data awal gagal dimuat.'; }
 }
 const dashCache = { data: null, ts: 0 };
 const DASH_TTL = 60000;
@@ -204,7 +209,8 @@ async function loadAbsensi() {
     S.absenLoading = false; S.absenError = e.message || 'Gagal memuat presensi.';
     showToast('Presensi gagal dimuat: ' + S.absenError, 'error');
     return false;
-  }}
+  }
+}
 async function loadRekap() {
   if (S.rekapStart > S.rekapEnd) return showToast('Rentang tanggal rekap tidak valid.', 'warn');
   S.loading = true; render();
@@ -449,6 +455,7 @@ async function goto(v) {
   S.view = v; 
   S.moreSheetOpen = false;
   if (v === 'dashboard') {
+    if (isStudentSession()) { render(); return; }
     if (dashCache.data) S.dashboard = dashCache.data;
     render();
     await loadDashboard();
@@ -1133,7 +1140,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   // Only request protected data after a valid saved session exists.
   if (S.user && token()) {
     await loadData();
-    await loadDashboard();
+    if (!isStudentSession()) await loadDashboard();
   }
   S.loading = false;
   render(); 
