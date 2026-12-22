@@ -34,14 +34,14 @@ Service worker menyimpan app shell agar halaman dapat dibuka kembali saat offlin
 
 1. Login sebagai guru dan pastikan halaman login tidak menunggu request data tanpa sesi.
 2. Login sebagai santri dan pastikan hanya Beranda/Rapor pribadi yang ditampilkan; akses API tetap wajib dibatasi di backend.
-2. Buka presensi untuk tanggal tanpa catatan: semua santri harus berstatus Belum Diisi.
-3. Pilih satu kelas, isi status, simpan; pastikan hanya kelas terpilih yang berubah.
-4. Ubah tanggal ketika halaman presensi terbuka; tombol status harus nonaktif selama data sedang dimuat.
-5. Coba setoran Iqra tanpa halaman dan Al-Quran dengan rentang ayat terbalik; aplikasi harus menolak penyimpanan.
-6. Simpan setoran/poin individual dan periksa jumlah catatan di backend, termasuk retry setelah kegagalan.
-7. Ubah rentang tanggal rapor; hasil baru dimuat hanya setelah menekan Tampilkan.
-8. Periksa PIN tidak tampak pada daftar santri dan penghapusan permanen tidak tersedia.
-9. Instal PWA dari HTTPS dan uji buka ulang setelah halaman pernah berhasil dimuat.
-10. Uji ulang semua alur pada salinan spreadsheet sebelum menerbitkan backend.
+3. Buka presensi untuk tanggal tanpa catatan: semua santri harus berstatus Belum Diisi.
+4. Pilih satu kelas, isi status, simpan; pastikan hanya kelas terpilih yang berubah.
+5. Ubah tanggal ketika halaman presensi terbuka; tombol status harus nonaktif selama data sedang dimuat.
+6. Coba setoran Iqra tanpa halaman dan Al-Quran dengan rentang ayat terbalik; aplikasi harus menolak penyimpanan.
+7. Simpan setoran/poin individual dan periksa jumlah catatan di backend, termasuk retry setelah kegagalan.
+8. Ubah rentang tanggal rapor; hasil baru dimuat hanya setelah menekan Tampilkan.
+9. Periksa PIN tidak tampak pada daftar santri dan penghapusan permanen tidak tersedia.
+10. Instal PWA dari HTTPS dan uji buka ulang setelah halaman pernah berhasil dimuat.
+11. Uji ulang semua alur pada salinan spreadsheet sebelum menerbitkan backend.
 
 Lihat `BACKEND_REQUIRED.md` untuk persyaratan yang belum dapat dipenuhi dari repository frontend saja.
