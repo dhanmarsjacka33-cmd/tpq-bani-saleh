@@ -1,73 +1,63 @@
 // Service Worker — TPQ Bani Saleh Cicadas
-const CACHE_NAME = 'tpq-bani-saleh-v1';
-const ASSETS = [
-  './',
-  './index.html',
-  './manifest.json'
-];
+// Cache version incremented so installed clients discard the older shell.
+const CACHE_NAME = 'tpq-bani-saleh-v2';
+const APP_SHELL = ['./', './index.html', './manifest.json'];
 
-// Install: cache assets
-self.addEventListener('install', function(e) {
-  e.waitUntil(
-    caches.open(CACHE_NAME).then(function(cache) {
-      return cache.addAll(ASSETS).catch(function(err) {
-        console.warn('[SW] Partial cache fail:', err);
-      });
-    }).then(function() {
-      return self.skipWaiting();
-    })
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(APP_SHELL).catch(err => {
+        console.warn('[SW] Sebagian app shell gagal di-cache:', err);
+      }))
+      .then(() => self.skipWaiting())
   );
 });
 
-// Activate: hapus cache lama
-self.addEventListener('activate', function(e) {
-  e.waitUntil(
-    caches.keys().then(function(keys) {
-      return Promise.all(
-        keys.filter(function(k) { return k !== CACHE_NAME; })
-          .map(function(k) { return caches.delete(k); })
-      );
-    }).then(function() {
-      return self.clients.claim();
-    })
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
   );
 });
 
-// Fetch: cache-first untuk assets, network-first untuk API
-self.addEventListener('fetch', function(e) {
-  const url = e.request.url;
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
 
-  // Jangan cache request ke Google Apps Script (API)
-  if (url.indexOf('script.google.com') !== -1 || url.indexOf('script.googleusercontent.com') !== -1) {
-    return; // biarkan browser handle langsung
+  // Never cache Google Apps Script requests or any non-GET request.
+  if (url.hostname === 'script.google.com' || url.hostname === 'script.googleusercontent.com') return;
+  if (request.method !== 'GET') return;
+  if (url.origin !== self.location.origin) return;
+
+  // HTML navigations use network-first so a deployment is not hidden behind
+  // a stale app shell. Cached HTML is only the offline fallback.
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put('./index.html', copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match('./index.html').then(cached => cached || caches.match('./')))
+    );
+    return;
   }
 
-  // Jangan cache request non-GET
-  if (e.request.method !== 'GET') return;
-
-  e.respondWith(
-    caches.match(e.request).then(function(cached) {
-      if (cached) {
-        // Update cache di background
-        fetch(e.request).then(function(res) {
-          if (res && res.status === 200) {
-            caches.open(CACHE_NAME).then(function(c) { c.put(e.request, res.clone()); });
-          }
-        }).catch(function() {});
-        return cached;
-      }
-      return fetch(e.request).then(function(res) {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const cloned = res.clone();
-          caches.open(CACHE_NAME).then(function(c) { c.put(e.request, cloned); });
+  // Same-origin static assets are cache-first with background refresh.
+  event.respondWith(
+    caches.match(request).then(cached => {
+      const network = fetch(request).then(response => {
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
         }
-        return res;
-      }).catch(function() {
-        // Fallback offline
-        if (e.request.destination === 'document') {
-          return caches.match('./index.html');
-        }
+        return response;
       });
+      return cached || network;
     })
   );
 });
