@@ -21,6 +21,7 @@ Frontend aplikasi manajemen dan mutabaah pembelajaran TPQ Bani Saleh Cicadas.
 - Daftar santri tidak lagi menampilkan PIN; penghapusan permanen dinonaktifkan pada antarmuka.
 - Semua kelas ditampilkan pada ringkasan dashboard, bukan hanya kelas Iqra/Al-Quran.
 - Login santri mendapat navigasi pribadi untuk Beranda dan Rapor; menu guru/admin serta daftar santri disembunyikan pada antarmuka santri.
+- Sesi santri tidak meminta roster umum; frontend hanya membentuk profil ringkas dari data akun untuk alur rapor pribadi.
 - Manifest ditautkan dan service worker didaftarkan dari halaman utama.
 - Cache app shell menggunakan versi baru dan navigasi HTML memakai strategi network-first dengan fallback cache.
 
