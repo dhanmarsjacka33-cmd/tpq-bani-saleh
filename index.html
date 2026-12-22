@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TPQ Bani Saleh - Aplikasi</title>
-<meta name="description" content="Aplikasi Manajemen TPQ Bani Saleh Cicadas">
+<meta name="description" content="Aplikasi Mutabaah dan manajemen pembelajaran TPQ Bani Saleh Cicadas">
+<meta name="theme-color" content="#f59e0b">
+<link rel="manifest" href="./manifest.json">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📖</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -77,6 +79,13 @@
 
   @keyframes fadeSlideIn { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: translateY(0) } }
   .toast-in { animation: fadeSlideIn 0.2s ease-out; }
+  button, input, select, textarea { touch-action: manipulation; }
+  button { -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid rgba(245,158,11,.55); outline-offset: 2px; }
+  input, select, textarea { min-height: 42px; }
+  .status-btn { min-height: 40px; font-size: 12px; }
+  [class~="text-[10px]"] { font-size: 12px !important; line-height: 1.35 !important; }
+  @media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
 </style>
 </head>
 <body>
@@ -96,21 +105,38 @@ const JUZ_SURAH = {1:['Al-Fatihah','Al-Baqarah'],2:['Al-Baqarah'],3:['Al-Baqarah
 const SURAH_AYAT = {'Al-Fatihah':7,'Al-Baqarah':286,"Ali 'Imran":200,'An-Nisa':176,"Al-Ma'idah":120,"Al-An'am":165,"Al-A'raf":206,'Al-Anfal':75,'At-Taubah':129,'Yunus':109,'Hud':123,'Yusuf':111,"Ar-Ra'd":43,'Ibrahim':52,'Al-Hijr':99,'An-Nahl':128,'Al-Isra':111,'Al-Kahf':110,'Maryam':98,'Ta-Ha':135,'Al-Anbiya':112,'Al-Hajj':78,"Al-Mu'minun":118,'An-Nur':64,'Al-Furqan':77,"Asy-Syu'ara":227,'An-Naml':93,'Al-Qasas':88,'Al-Ankabut':69,'Ar-Rum':60,'Luqman':34,'As-Sajdah':30,'Al-Ahzab':73,"Saba'":54,'Fatir':45,'Yasin':83,'As-Saffat':182,'Sad':88,'Az-Zumar':75,'Ghafir':85,'Fussilat':54,'Asy-Syura':53,'Az-Zukhruf':89,'Ad-Dukhan':59,'Al-Jatsiyah':37,'Al-Ahqaf':35,'Muhammad':38,'Al-Fath':29,'Al-Hujurat':18,'Qaf':45,'Az-Zariyat':60,'At-Tur':49,'An-Najm':62,'Al-Qamar':55,'Ar-Rahman':78,"Al-Waqi'ah":96,'Al-Hadid':29,'Al-Mujadilah':22,'Al-Hasyr':24,'Al-Mumtahanah':13,'As-Saff':14,"Al-Jumu'ah":11,'Al-Munafiqun':11,'At-Taghabun':18,'At-Talaq':12,'At-Tahrim':12,'Al-Mulk':30,'Al-Qalam':52,'Al-Haqqah':52,"Al-Ma'arij":44,'Nuh':28,'Al-Jinn':28,'Al-Muzzammil':20,'Al-Muddassir':56,'Al-Qiyamah':40,'Al-Insan':31,'Al-Mursalat':50,'An-Naba':40,"An-Nazi'at":46,"'Abasa":42,'At-Takwir':29,'Al-Infitar':19,'Al-Mutaffifin':36,'Al-Insyiqaq':25,'Al-Buruj':22,'At-Tariq':17,"Al-A'la":19,'Al-Gasyiyah':26,'Al-Fajr':30,'Al-Balad':20,'Asy-Syams':15,'Al-Lail':21,'Ad-Duha':11,'Asy-Syarh':8,'At-Tin':8,"Al-'Alaq":19,'Al-Qadr':5,'Al-Bayyinah':8,'Az-Zalzalah':8,"Al-'Adiyat":11,"Al-Qari'ah":11,'At-Takasur':8,"Al-'Asr":3,'Al-Humazah':9,'Al-Fil':5,'Quraisy':4,"Al-Ma'un":7,'Al-Kausar':3,'Al-Kafirun':6,'An-Nasr':3,'Al-Lahab':5,'Al-Ikhlas':4,'Al-Falaq':5,'An-Nas':6};
 
 const S = {
-  user: null, view: 'dashboard', loading: true, error: '',
+  user: null, view: 'dashboard', loading: true, error: '', absenError: '',
   students: [], rules: [], dashboard: null,
   filterKelas: '', searchTerm: '', darkMode: false,
   loginView: 'selection', loginUser: '', loginPass: '', loginStudent: '', loginError: '', isLoggingIn: false,
-  absenTanggal: new Date().toISOString().slice(0,10), absenData: {},
+  absenTanggal: todayLocalISO(), absenData: {},
   poinTab: 'aturan', poinMode: 'individual', poinDrafts: {}, selectedStudents: [], selectedRules: {}, customAmount: '', customNote: '',
   setoranMode: 'individual', setoranDrafts: {},
   setoranData: { studentIds: [], tipe: 'Bacaan', subTipe: 'Iqra Hitam', jilid: '1', halaman: '', juz: '30', surah: '', ayatStart: '', ayatEnd: '', detailManual: '', status: 'Lancar', catatan: '' },
-  rekapTab: 'kehadiran', rekapView: 'tabel', rekapStart: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0,10), rekapEnd: new Date().toISOString().slice(0,10), rekapData: [], rekapCalendar: {}, rekapSetoranData: [], rekapTanggal: new Date().toISOString().slice(0,10),
-  raporStudent: '', raporStart: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0,10), raporEnd: new Date().toISOString().slice(0,10), raporData: null,
+  rekapTab: 'kehadiran', rekapView: 'tabel', rekapStart: firstDayOfMonthLocalISO(), rekapEnd: todayLocalISO(), rekapData: [], rekapCalendar: {}, rekapSetoranData: [], rekapTanggal: todayLocalISO(),
+  raporStudent: '', raporStart: firstDayOfMonthLocalISO(), raporEnd: todayLocalISO(), raporData: null,
   editingSantri: null, newAturan: { name: '', points: 1 },
   submitting: false,
   moreSheetOpen: false
 };
 const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+function todayLocalISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function firstDayOfMonthLocalISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`;
+}
+function parseLocalDate(value) { return new Date(`${value}T00:00:00`); }
+function localDateKey(value) {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function normalizeStudentName(value) {
+  return String(value || '').normalize('NFKC').toLowerCase().replace(/[\\p{P}\\p{S}]+/gu,' ').replace(/\\s+/g,' ').trim();
+}
 
 const esc = s => String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const showToast = (msg, type='info') => { 
@@ -156,7 +182,19 @@ async function loadDashboard() {
     S.dashboard = d; dashCache.data = d; dashCache.ts = Date.now();
   } catch(e){}
 }
-async function loadAbsensi() { try { const r = await api('getAttendanceByDate', S.absenTanggal); S.absenData={}; S.students.forEach(s=>S.absenData[s.id]={status:'Hadir',keterangan:''}); r.forEach(x=>S.absenData[x.studentId]={status:x.status,keterangan:x.keterangan}); } catch(e){} }
+async function loadAbsensi() {
+  S.absenError = ''; S.absenData = {};
+  S.students.forEach(s => { S.absenData[s.id] = {status:'',keterangan:''}; });
+  try {
+    const rows = await api('getAttendanceByDate', S.absenTanggal);
+    (rows || []).forEach(x => { if (S.absenData[x.studentId]) S.absenData[x.studentId] = {status:x.status || '',keterangan:x.keterangan || ''}; });
+    return true;
+  } catch(e) {
+    S.absenError = e.message || 'Gagal memuat presensi.';
+    showToast('Presensi gagal dimuat: ' + S.absenError, 'error');
+    return false;
+  }
+}
 async function loadRekap() { S.loading=true; render(); try { S.rekapData = await api('getRekapKehadiran', S.rekapStart, S.rekapEnd, S.filterKelas); } catch(e){} S.loading=false; render(); }
 async function loadCalendar() { 
   if(S.rekapView !== 'kalender') return;
@@ -165,7 +203,14 @@ async function loadCalendar() {
   S.loading=false; render(); 
 }
 async function loadRekapSetoran() { S.loading=true; render(); try { S.rekapSetoranData = await api('getRekapSetoran'); } catch(e){} S.loading=false; render(); }
-async function loadRapor() { if(!S.raporStudent) return showToast('Pilih santri','warn'); S.loading=true; render(); try { S.raporData = await api('getRaporSantri', S.raporStudent, S.raporStart, S.raporEnd); } catch(e){} S.loading=false; render(); }
+async function loadRapor() {
+  if (!S.raporStudent) return showToast('Pilih santri', 'warn');
+  if (!S.raporStart || !S.raporEnd || S.raporStart > S.raporEnd) return showToast('Rentang tanggal rapor tidak valid.', 'warn');
+  S.loading = true; render();
+  try { S.raporData = await api('getRaporSantri', S.raporStudent, S.raporStart, S.raporEnd); }
+  catch(e) { showToast('Rapor gagal dimuat: ' + (e.message || 'kesalahan server'), 'error'); }
+  S.loading = false; render();
+}
 
 async function doLogin() {
   S.loginError=''; S.isLoggingIn=true; render();
@@ -177,13 +222,22 @@ async function doLogin() {
 }
 async function doLogout() { try { await api('logoutUser'); } catch(e){} setToken(''); saveUser(null); S.user=null; render(); }
 async function submitAbsen() {
-  S.submitting=true; render();
+  if (S.submitting) return;
+  const target = getFilteredStudents();
+  if (!target.length) return showToast('Tidak ada santri pada filter ini.', 'warn');
+  const incomplete = target.filter(s => !['Hadir','Sakit','Izin','Alfa'].includes((S.absenData[s.id] || {}).status));
+  if (incomplete.length) return showToast(`${incomplete.length} santri belum ditentukan statusnya. Lengkapi sebelum menyimpan.`, 'warn');
+  if (S.absenError) return showToast('Muat ulang presensi terlebih dahulu sebelum menyimpan.', 'error');
+  const recs = target.map(s => ({studentId:Number(s.id),status:S.absenData[s.id].status,keterangan:S.absenData[s.id].keterangan || ''}));
+  if (!confirm(`Simpan presensi ${target.length} santri untuk ${S.absenTanggal}${S.filterKelas ? ' · kelas ' + S.filterKelas : ' · semua kelas'}?`)) return;
+  S.submitting = true; render();
   try {
-    const recs = Object.keys(S.absenData).map(id=>({studentId:parseInt(id), status:S.absenData[id].status, keterangan:S.absenData[id].keterangan||''}));
-    await api('saveAttendance', {tanggal:S.absenTanggal, records:recs}); dashCache.data=null; dashCache.ts=0; 
-    const cnt = recs.filter(r=>r.status==='Hadir').length;
-    showToast(`✅ ${cnt} Hadir, ${recs.length-cnt} lainnya tersimpan`,'success'); await loadData();
-  } catch(e){ showToast(e.message,'error'); } S.submitting=false; render();
+    await api('saveAttendance', {tanggal:S.absenTanggal, records:recs});
+    dashCache.data = null; dashCache.ts = 0;
+    showToast(`Presensi tersimpan: ${recs.filter(r=>r.status==='Hadir').length} hadir, ${recs.length-recs.filter(r=>r.status==='Hadir').length} lainnya.`, 'success');
+    await loadAbsensi();
+  } catch(e) { showToast(e.message || 'Presensi gagal disimpan.', 'error'); }
+  S.submitting = false; render();
 }
 async function submitPoin() {
   if(!S.selectedStudents.length) return showToast('Pilih santri','warn');
@@ -202,23 +256,28 @@ async function submitPoin() {
 }
 async function submitSetoran(e) {
   e.preventDefault();
-  if(!S.setoranData.studentIds.length) return showToast('Pilih minimal 1 santri','warn');
-  let detail = S.setoranData.detailManual;
-  if(S.setoranData.tipe==='Bacaan') {
-    if(S.setoranData.subTipe.includes('Iqra')) detail = `Jilid ${S.setoranData.jilid}, Hal ${S.setoranData.halaman}`;
-    if(S.setoranData.subTipe==='Al-Quran') detail = `Juz ${S.setoranData.juz}, ${S.setoranData.surah} Ayat ${S.setoranData.ayatStart}-${S.setoranData.ayatEnd}`;
+  if (S.submitting) return;
+  if (!S.setoranData.studentIds.length) return showToast('Pilih minimal 1 santri', 'warn');
+  let detail = String(S.setoranData.detailManual || '').trim();
+  if (S.setoranData.tipe === 'Bacaan' && S.setoranData.subTipe.includes('Iqra')) {
+    const page = Number(S.setoranData.halaman);
+    if (!Number.isInteger(page) || page < 1) return showToast('Isi halaman Iqra dengan angka minimal 1.', 'warn');
+    detail = `Jilid ${S.setoranData.jilid}, Hal ${page}`;
+  } else if (S.setoranData.tipe === 'Bacaan' && S.setoranData.subTipe === 'Al-Quran') {
+    const from = Number(S.setoranData.ayatStart), to = Number(S.setoranData.ayatEnd), maxAyat = SURAH_AYAT[S.setoranData.surah] || 0;
+    if (!S.setoranData.surah || !Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from || to > maxAyat) return showToast('Pilih surah dan rentang ayat yang valid.', 'warn');
+    detail = `Juz ${S.setoranData.juz}, ${S.setoranData.surah} Ayat ${from}-${to}`;
   }
-  if(!detail || detail.includes('undefined') || detail.includes('null')) return showToast('Lengkapi detail setoran','warn');
-  
-  S.submitting=true; render();
+  if (!detail || /undefined|null/.test(detail)) return showToast('Lengkapi detail setoran.', 'warn');
+  const studentIds = [...new Set(S.setoranData.studentIds.map(Number))];
+  S.submitting = true; render();
   try {
-    await api('saveSetoranMassal', {
-      studentIds: S.setoranData.studentIds, tipe: S.setoranData.tipe, subTipe: S.setoranData.subTipe,
-      detail: detail, status: S.setoranData.status, catatan: S.setoranData.catatan
-    });
-    dashCache.data=null; dashCache.ts=0; showToast(`✅ Setoran disimpan untuk ${S.setoranData.studentIds.length} santri`,'success');
-    S.setoranData.studentIds=[]; render();
-  } catch(e){ showToast(e.message,'error'); } S.submitting=false; render();
+    await api('saveSetoranMassal', {studentIds,tipe:S.setoranData.tipe,subTipe:S.setoranData.subTipe,detail,status:S.setoranData.status,catatan:S.setoranData.catatan || ''});
+    dashCache.data = null; dashCache.ts = 0;
+    showToast(`Setoran tersimpan untuk ${studentIds.length} santri.`, 'success');
+    S.setoranData.studentIds = [];
+  } catch(e) { showToast(e.message || 'Setoran gagal disimpan.', 'error'); }
+  S.submitting = false; render();
 }
 
 function toggleDarkMode() {
@@ -298,6 +357,7 @@ function render() {
       </div>
 
       <main class="fade-in text-gray-800 dark:text-gray-200">
+        ${S.error ? `<div class="mb-3 rounded-xl border border-red-200 bg-red-50 dark:bg-red-900/20 dark:border-red-800 p-3 text-sm text-red-700 dark:text-red-300">Data belum berhasil dimuat: ${esc(S.error)}. Periksa koneksi lalu muat ulang aplikasi.</div>` : ''}
         ${S.view==='dashboard' ? viewDashboard(fStudents) : ''}
         ${S.view==='absensi' ? viewAbsensi(fStudents) : ''}
         ${S.view==='poin' ? viewPoin(fStudents) : ''}
@@ -422,9 +482,7 @@ function viewDashboard(fS) {
     </div>`;
   const d = S.dashboard;
   const bd = d.breakdown || [];
-  const iqra = bd.find(b => /iqra/i.test(b.kelas));
-  const quran = bd.find(b => /qur/i.test(b.kelas));
-  const targets = (iqra || quran) ? [iqra, quran].filter(Boolean) : bd;
+  const targets = bd;
   const colorMap = { iqra: { border: 'border-emerald-400', text: 'text-emerald-600 dark:text-emerald-400' }, quran: { border: 'border-purple-400', text: 'text-purple-600 dark:text-purple-400' } };
   return `
     <div class="grid grid-cols-2 gap-2 mb-3">
@@ -434,7 +492,8 @@ function viewDashboard(fS) {
     ${targets.length ? `<div class="grid ${targets.length===1?'grid-cols-1':'grid-cols-2'} gap-2 mb-3">
       ${targets.map(b => {
         const isIqra = /iqra/i.test(b.kelas);
-        const c = isIqra ? colorMap.iqra : colorMap.quran;
+        const isQuran = /qur/i.test(b.kelas);
+        const c = isIqra ? colorMap.iqra : isQuran ? colorMap.quran : {border:'border-blue-400',text:'text-blue-600 dark:text-blue-400'};
         return `<button onclick="S.filterKelas=this.dataset.k;goto('absensi')" data-k="${esc(b.kelas)}" class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border-l-4 ${c.border} text-left active:scale-95 transition">
           <div class="text-xl font-black ${c.text}">${b.hadir}<span class="text-sm text-gray-400">/${b.total}</span></div>
           <div class="text-xs font-bold text-gray-500 dark:text-gray-400">Hadir ${esc(b.kelas)}</div>
@@ -468,22 +527,25 @@ function viewDashboard(fS) {
 
 function viewAbsensi(fS) {
   let cards = fS.map(s=>{
-    const d = S.absenData[s.id]||{status:'Hadir',keterangan:''};
+    const d = S.absenData[s.id]||{status:'',keterangan:''};
     return `<div class="bg-white dark:bg-gray-800 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-1">
       <div class="font-bold text-sm text-gray-800 dark:text-white">${esc(s.name)}</div>
       <div class="grid grid-cols-4 gap-1">
         ${['Hadir','Sakit','Izin','Alfa'].map(st=>`<button onclick="S.absenData[${s.id}].status='${st}';render()" class="status-btn status-${st.toLowerCase()} ${d.status===st?'active':''}">${st}</button>`).join('')}
       </div>
-      ${d.status!=='Hadir'?`<input type="text" value="${esc(d.keterangan)}" oninput="S.absenData[${s.id}].keterangan=this.value" placeholder="Ket..." class="w-full text-xs border rounded px-2 py-1 dark:bg-gray-700 dark:border-gray-600">`:''}
+      ${d.status && d.status!=='Hadir'?`<input type="text" aria-label="Keterangan ${esc(s.name)}" value="${esc(d.keterangan)}" oninput="S.absenData[${s.id}].keterangan=this.value" placeholder="Keterangan ${d.status.toLowerCase()} (opsional)" class="w-full text-xs border rounded px-2 py-1 dark:bg-gray-700 dark:border-gray-600">`:''}
+      ${!d.status?'<div class="text-xs text-amber-700 dark:text-amber-300 font-semibold">Belum diisi</div>':''}
     </div>`;
   }).join('');
   const hc = fS.filter(s=>S.absenData[s.id]?.status==='Hadir').length;
   const sc = fS.filter(s=>S.absenData[s.id]?.status==='Sakit').length;
   const ic = fS.filter(s=>S.absenData[s.id]?.status==='Izin').length;
   const ac = fS.filter(s=>S.absenData[s.id]?.status==='Alfa').length;
+  const uc = fS.filter(s=>!['Hadir','Sakit','Izin','Alfa'].includes(S.absenData[s.id]?.status || '')).length;
   return `
     <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mb-3 space-y-2">
-      <input type="date" aria-label="Tanggal Absensi" value="${S.absenTanggal}" onchange="S.absenTanggal=this.value;loadAbsensi().then(render)" class="w-full border rounded px-3 py-2 font-bold text-sm dark:bg-gray-700 dark:border-gray-600">
+      <label class="block text-xs font-bold text-gray-600 dark:text-gray-300">Tanggal presensi<input type="date" aria-label="Tanggal Absensi" value="${S.absenTanggal}" onchange="S.absenTanggal=this.value;loadAbsensi().then(render)" class="w-full border rounded px-3 py-2 font-bold text-sm dark:bg-gray-700 dark:border-gray-600 mt-1"></label>
+      <div class="text-xs text-gray-500">Daftar aktif: ${fS.length} santri${S.filterKelas ? ' · ' + esc(S.filterKelas) : ' · semua kelas'}. Status yang belum dipilih tidak akan otomatis dianggap hadir.</div>
       <div class="grid grid-cols-3 gap-1">
         <button onclick="if(confirm('Set semua menjadi HADIR?')){getFilteredStudents().forEach(s=>S.absenData[s.id].status='Hadir');render()}" class="bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300 text-xs font-bold py-2 rounded-lg">✅ Semua</button>
         <button onclick="if(confirm('Set semua Iqra menjadi HADIR?')){getFilteredStudents().filter(s=>/iqra/i.test(s.kelas)).forEach(s=>S.absenData[s.id].status='Hadir');render()}" class="bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold py-2 rounded-lg">✅ Iqra</button>
@@ -494,10 +556,11 @@ function viewAbsensi(fS) {
       <span class="text-green-700 dark:text-green-300">H:${hc}</span> · 
       <span class="text-amber-700 dark:text-amber-300">S:${sc}</span> · 
       <span class="text-blue-700 dark:text-blue-300">I:${ic}</span> · 
-      <span class="text-red-700 dark:text-red-300">A:${ac}</span>
+      <span class="text-red-700 dark:text-red-300">A:${ac}</span> · 
+      <span class="text-gray-700 dark:text-gray-200">Belum:${uc}</span>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3 max-h-[60vh] overflow-y-auto" data-scroll="absen-list">${cards || '<div class="col-span-full text-center py-8"><div class="text-4xl mb-2">📭</div><div class="text-sm text-gray-500">Tidak ada santri di kelas ini</div></div>'}</div>
-    <button onclick="submitAbsen()" class="w-full bg-blue-500 text-white font-black py-4 rounded-xl shadow-lg sticky bottom-2">💾 SIMPAN ABSEN</button>
+    <button onclick="submitAbsen()" ${uc || S.submitting || !fS.length || S.absenError ? 'disabled' : ''} class="w-full bg-blue-500 disabled:opacity-50 text-white font-black py-4 rounded-xl shadow-lg sticky bottom-2">${S.submitting ? 'Menyimpan...' : uc ? `Lengkapi ${uc} status lagi` : '💾 SIMPAN ABSEN'}</button>
   `;
 }
 
@@ -518,25 +581,38 @@ function viewPoinIndividual(fS) {
   return '<div class="flex gap-2 mb-3"><button onclick="S.poinMode=\'individual\';render()" class="flex-1 bg-amber-100 text-amber-700 p-2 rounded-lg text-xs font-bold">Per Santri</button><button onclick="S.poinMode=\'massal\';render()" class="flex-1 bg-gray-100 text-gray-600 p-2 rounded-lg text-xs font-bold">Massal (Lama)</button></div><p class="text-xs text-gray-500 mb-2">Pilih aktivitas atau masukkan poin custom untuk masing-masing santri.</p>'+cards+'<button onclick="submitPoinIndividualBatch()" '+(!count||S.submitting?'disabled':'')+' class="w-full bg-blue-500 disabled:opacity-50 text-white font-bold p-3 rounded-xl">Simpan Poin ('+count+' santri)</button>';
 }
 async function submitPoinIndividualBatch() {
-  const rows=getFilteredStudents().filter(s=>{const d=getPoinDraft(s.id);return !d.saved&&(d.ruleId||String(d.customAmount).trim()!=='');});
-  if(!rows.length)return showToast('Isi poin minimal satu santri','warn');
-  S.submitting=true;render();let done=0,failed=0;
-  for(const s of rows){
-    const d=getPoinDraft(s.id);
-    try{
-      if(d.ruleId && d.ruleSavedId!==d.ruleId){await api('savePointsMulti',[s.id],[{ruleId:parseInt(d.ruleId),multiplier:1}]);d.ruleSavedId=d.ruleId;}
-      if(String(d.customAmount).trim()!==''){
-        const amount=Number(d.customAmount);if(!Number.isFinite(amount))throw new Error('Poin custom tidak valid');
-        const customKey=String(amount)+'|'+(d.customNote||'');
-        if(d.customSavedKey!==customKey){await api('saveCustomPoints',[s.id],amount,d.customNote||'');d.customSavedKey=customKey;}
-      }
-      d.saved=true;done++;
-    }catch(e){failed++;}
-    render();
+  if (S.submitting) return;
+  const rows = getFilteredStudents().filter(s => { const d=getPoinDraft(s.id); return !d.saved && (d.ruleId || String(d.customAmount).trim() !== ''); });
+  if (!rows.length) return showToast('Isi poin minimal satu santri', 'warn');
+  const ruleGroups = new Map(), customGroups = new Map();
+  for (const s of rows) {
+    const d = getPoinDraft(s.id);
+    if (d.ruleId && d.ruleSavedId !== d.ruleId) { if (!ruleGroups.has(d.ruleId)) ruleGroups.set(d.ruleId, []); ruleGroups.get(d.ruleId).push(s.id); }
+    if (String(d.customAmount).trim() !== '') {
+      const amount = Number(d.customAmount);
+      if (!Number.isFinite(amount)) return showToast(`Poin custom untuk ${s.name} tidak valid.`, 'warn');
+      const key = String(amount) + '|' + (d.customNote || '');
+      if (d.customSavedKey !== key) { if (!customGroups.has(key)) customGroups.set(key, {amount,note:d.customNote || '',ids:[]}); customGroups.get(key).ids.push(s.id); }
+    }
   }
-  S.submitting=false;dashCache.data=null;dashCache.ts=0;
-  showToast(done+' tersimpan, '+failed+' gagal. Periksa tanda status sebelum mencoba ulang.',failed?'warn':'success');
-  await loadData();render();
+  S.submitting = true; render();
+  for (const [ruleId, ids] of ruleGroups) {
+    try { await api('savePointsMulti', ids, [{ruleId:Number(ruleId),multiplier:1}]); ids.forEach(id => { getPoinDraft(id).ruleSavedId = ruleId; }); }
+    catch(e) { }
+  }
+  for (const [key, group] of customGroups) {
+    try { await api('saveCustomPoints', group.ids, group.amount, group.note); group.ids.forEach(id => { getPoinDraft(id).customSavedKey = key; }); }
+    catch(e) { }
+  }
+  let done = 0;
+  rows.forEach(s => {
+    const d = getPoinDraft(s.id), customKey = String(d.customAmount).trim() === '' ? '' : String(Number(d.customAmount)) + '|' + (d.customNote || '');
+    d.saved = (!d.ruleId || d.ruleSavedId === d.ruleId) && (!customKey || d.customSavedKey === customKey);
+    if (d.saved) done++;
+  });
+  S.submitting = false; dashCache.data = null; dashCache.ts = 0;
+  showToast(`${done} santri tersimpan; ${rows.length-done} perlu diperiksa dan dicoba ulang.`, rows.length===done?'success':'warn');
+  await loadData(); render();
 }
 
 function viewPoin(fS) {
@@ -617,19 +693,26 @@ function viewSetoranIndividual(fS) {
   cards+'<button onclick="submitSetoranIndividualBatch()" '+(!selected.length||invalid||S.submitting?'disabled':'')+' class="w-full bg-green-500 disabled:opacity-50 text-white font-bold p-4 rounded-xl">Simpan Setoran ('+selected.length+')</button>';
 }
 async function submitSetoranIndividualBatch() {
-  const selected=getFilteredStudents().filter(s=>{const d=getSetoranDraft(s);return d.include&&!d.saved;});
-  if(!selected.length)return showToast('Pilih santri yang menyetor','warn');
-  if(selected.some(s=>!String(getSetoranDraft(s).detail).trim()))return showToast('Lengkapi materi setiap santri','warn');
-  S.submitting=true;render();let done=0,failed=0;
-  for(const s of selected){
-    const d=getSetoranDraft(s);
-    try{await api('saveSetoranMassal',{studentIds:[s.id],tipe:d.tipe,subTipe:d.subTipe,detail:d.detail.trim(),status:d.status,catatan:d.catatan||''});d.saved=true;done++;}
-    catch(e){failed++;}
-    render();
+  if (S.submitting) return;
+  const selected = getFilteredStudents().filter(s => { const d=getSetoranDraft(s); return d.include && !d.saved; });
+  if (!selected.length) return showToast('Pilih santri yang menyetor', 'warn');
+  if (selected.some(s => !String(getSetoranDraft(s).detail).trim())) return showToast('Lengkapi materi setiap santri', 'warn');
+  const groups = new Map();
+  selected.forEach(s => {
+    const d = getSetoranDraft(s), payload = {tipe:d.tipe,subTipe:d.subTipe,detail:String(d.detail).trim(),status:d.status,catatan:d.catatan || ''};
+    const key = JSON.stringify(payload);
+    if (!groups.has(key)) groups.set(key, {payload,ids:[],students:[]});
+    groups.get(key).ids.push(Number(s.id)); groups.get(key).students.push(s);
+  });
+  S.submitting = true; render();
+  let done = 0, failed = 0;
+  for (const group of groups.values()) {
+    try { await api('saveSetoranMassal', {studentIds:group.ids,...group.payload}); group.students.forEach(s => { getSetoranDraft(s).saved = true; }); done += group.students.length; }
+    catch(e) { failed += group.students.length; }
   }
-  S.submitting=false;dashCache.data=null;dashCache.ts=0;
-  showToast(done+' tersimpan, '+failed+' gagal. Yang berhasil ditandai agar tidak terkirim ulang.',failed?'warn':'success');
-  await loadData();render();
+  S.submitting = false; dashCache.data = null; dashCache.ts = 0;
+  showToast(`${done} setoran tersimpan; ${failed} gagal. Catatan yang berhasil ditandai agar tidak terkirim ulang.`, failed ? 'warn' : 'success');
+  await loadData(); render();
 }
 
 function viewSetoran(fS) {
@@ -711,13 +794,13 @@ function viewSetoran(fS) {
       ` : ''}
 
       <div class="grid grid-cols-2 gap-2">
-        <select onchange="S.setoranData.status=this.value" class="border rounded p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600"><option value="Lancar">Lancar</option><option value="Tidak Lancar">Tidak Lancar</option></select>
+        <select aria-label="Status kelancaran setoran" onchange="S.setoranData.status=this.value" class="border rounded p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600"><option value="Lancar" ${d.status==='Lancar'?'selected':''}>Lancar</option><option value="Tidak Lancar" ${d.status==='Tidak Lancar'?'selected':''}>Tidak Lancar</option></select>
         <input type="text" oninput="S.setoranData.catatan=this.value" value="${d.catatan}" placeholder="Catatan" class="border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600">
       </div>
     </div>
 
 
-    <button onclick="submitSetoran(event)" class="w-full bg-green-500 text-white font-black py-4 rounded-xl shadow-lg mt-3">💾 SIMPAN SETORAN (${d.studentIds.length})</button>
+    <button onclick="submitSetoran(event)" ${S.submitting || !d.studentIds.length ? 'disabled' : ''} class="w-full bg-green-500 disabled:opacity-50 text-white font-black py-4 rounded-xl shadow-lg mt-3">${S.submitting ? 'Menyimpan setoran...' : `💾 SIMPAN SETORAN (${d.studentIds.length})`}</button>
   `;
 }
 
@@ -725,14 +808,14 @@ function viewRekap() {
   let content = '';
   const renderCalendarView = () => {
     if(!S.rekapCalendar || Object.keys(S.rekapCalendar).length === 0) return '<div class="text-center py-4 text-gray-500">Belum ada data kehadiran pada periode ini</div>';
-    const start = new Date(S.rekapStart);
-    const end = new Date(S.rekapEnd);
+    const start = parseLocalDate(S.rekapStart);
+    const end = parseLocalDate(S.rekapEnd);
     let days = '';
     let curr = new Date(start);
     const firstDay = start.getDay();
     for(let i=0; i<firstDay; i++) days += `<div></div>`;
     while(curr <= end) {
-      const k = curr.toISOString().slice(0,10);
+      const k = localDateKey(curr);
       const d = S.rekapCalendar[k] || {hadir:0, sakit:0, izin:0, alfa:0};
       const total = d.hadir + d.sakit + d.izin + d.alfa;
       let bg = 'bg-gray-100 dark:bg-gray-700 text-gray-400';
@@ -881,14 +964,14 @@ function viewRapor() {
     // Generate Kalender Kehadiran
     let calendarHtml = '';
     if (r.dailyAttendance) {
-      const start = new Date(S.raporStart);
-      const end = new Date(S.raporEnd);
+      const start = parseLocalDate(S.raporStart);
+      const end = parseLocalDate(S.raporEnd);
       let daysHtml = '';
       let curr = new Date(start);
       const firstDay = start.getDay(); 
       for(let i=0; i<firstDay; i++) daysHtml += `<div></div>`;
       while (curr <= end) {
-        const k = curr.toISOString().slice(0,10);
+        const k = localDateKey(curr);
         const st = r.dailyAttendance[k] || '';
         let bg = 'bg-gray-100 dark:bg-gray-700 text-gray-400';
         if (st === 'Hadir') bg = 'bg-green-500 text-white';
@@ -930,7 +1013,8 @@ function viewRapor() {
         <h2 class="font-black text-lg text-amber-600">RAPOR SANTRI</h2>
         <p class="text-xs text-gray-500">${r.periode.start} s/d ${r.periode.end}</p>
       </div>
-      <div class="text-sm font-bold mb-3">Nama: ${esc(r.student.name)} <br>Kelas: ${esc(r.student.kelas)} <br>Rank: #${r.rank} dari ${r.totalSantri}</div>
+      <div class="text-sm font-bold mb-3">Nama: ${esc(r.student.name)} <br>Kelas: ${esc(r.student.kelas)}</div>
+      <div class="text-xs text-gray-500 mb-2">Persentase hadir dari catatan kehadiran yang tersedia: ${((Number(r.hadir)||0)+(Number(r.sakit)||0)+(Number(r.izin)||0)+(Number(r.alfa)||0)) ? Math.round((Number(r.hadir)||0)/((Number(r.hadir)||0)+(Number(r.sakit)||0)+(Number(r.izin)||0)+(Number(r.alfa)||0))*100) : '—'}%</div>
       <div class="grid grid-cols-4 gap-1 text-center mb-3">
         <div class="bg-green-50 dark:bg-green-900/30 rounded p-1"><div class="font-bold text-green-700 dark:text-green-400">${r.hadir}</div><div class="text-[10px] text-gray-600 dark:text-gray-400">Hadir</div></div>
         <div class="bg-amber-50 dark:bg-amber-900/30 rounded p-1"><div class="font-bold text-amber-700 dark:text-amber-400">${r.sakit}</div><div class="text-[10px] text-gray-600 dark:text-gray-400">Sakit</div></div>
@@ -946,10 +1030,10 @@ function viewRapor() {
   }
   return `<div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mb-3"><h2 class="font-bold mb-2">📝 Rapor</h2>
   <div class="space-y-2 mb-2">
-    <select onchange="S.raporStudent=this.value;if(this.value)loadRapor()" class="w-full border p-2 text-sm rounded dark:bg-gray-700 dark:border-gray-600">${opts}</select>
+    <select aria-label="Pilih santri untuk rapor" onchange="S.raporStudent=this.value;S.raporData=null;if(this.value)loadRapor()" class="w-full border p-2 text-sm rounded dark:bg-gray-700 dark:border-gray-600">${opts}</select>
     <div class="flex gap-2">
-      <input type="date" value="${S.raporStart}" onchange="S.raporStart=this.value;if(S.raporStudent)loadRapor()" class="flex-1 border p-2 text-sm rounded dark:bg-gray-700 dark:border-gray-600">
-      <input type="date" value="${S.raporEnd}" onchange="S.raporEnd=this.value;if(S.raporStudent)loadRapor()" class="flex-1 border p-2 text-sm rounded dark:bg-gray-700 dark:border-gray-600">
+      <input type="date" aria-label="Tanggal awal rapor" value="${S.raporStart}" onchange="S.raporStart=this.value;S.raporData=null" class="flex-1 border p-2 text-sm rounded dark:bg-gray-700 dark:border-gray-600">
+      <input type="date" aria-label="Tanggal akhir rapor" value="${S.raporEnd}" onchange="S.raporEnd=this.value;S.raporData=null" class="flex-1 border p-2 text-sm rounded dark:bg-gray-700 dark:border-gray-600">
     </div>
   </div>
   <button onclick="loadRapor()" class="w-full bg-blue-500 text-white font-bold py-2 rounded">Tampilkan</button></div>${h}`;
@@ -964,11 +1048,20 @@ async function shareWA() {
 
 function viewSantri() {
   const fS = getFilteredStudents();
-  let list = fS.map(s=>`<div class="flex justify-between items-center p-2 border-b dark:border-gray-700"><div><div class="font-bold text-sm text-gray-800 dark:text-white">${esc(s.name)}</div><div class="text-xs text-gray-500 dark:text-gray-400">${esc(s.kelas)} | PIN: ${esc(s.pin)}</div></div><div class="flex gap-1"><button onclick="S.editingSantri={id:${s.id},name:'${esc(s.name)}',kelas:'${esc(s.kelas)}',pin:'${esc(s.pin)}'};render()" class="bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-300 text-xs px-2 py-1 rounded">Edit</button><button onclick="if(confirm('Hapus?'))api('deleteSantri',${s.id}).then(()=>loadData()).then(render)" class="bg-red-100 dark:bg-red-900/50 text-red-600 dark:text-red-300 text-xs px-2 py-1 rounded">X</button></div></div>`).join('');
-  let modal = S.editingSantri ? `<div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"><form onsubmit="event.preventDefault();saveSantri()" class="bg-white dark:bg-gray-800 p-4 rounded-xl w-full max-w-sm"><input type="text" required value="${esc(S.editingSantri.name)}" oninput="S.editingSantri.name=this.value" placeholder="Nama" class="w-full border rounded p-2 mb-2 text-sm dark:bg-gray-700 dark:border-gray-600"><input type="text" value="${esc(S.editingSantri.kelas)}" oninput="S.editingSantri.kelas=this.value" placeholder="Kelas (cth: Al-Quran)" class="w-full border rounded p-2 mb-2 text-sm dark:bg-gray-700 dark:border-gray-600"><input type="text" value="${esc(S.editingSantri.pin)}" oninput="S.editingSantri.pin=this.value" placeholder="PIN" class="w-full border rounded p-2 mb-3 text-sm dark:bg-gray-700 dark:border-gray-600"><div class="flex gap-2"><button type="button" onclick="S.editingSantri=null;render()" class="flex-1 bg-gray-200 dark:bg-gray-600 font-bold py-2 rounded text-sm">Batal</button><button type="submit" class="flex-1 bg-blue-500 text-white font-bold py-2 rounded text-sm">Simpan</button></div></form></div>` : '';
-  return `${modal}<div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700"><div class="flex justify-between mb-2"><h2 class="font-bold dark:text-white">Data Santri</h2><button onclick="S.editingSantri={name:'',kelas:'',pin:''};render()" class="bg-amber-400 text-white px-2 py-1 rounded text-xs font-bold">+ Tambah</button></div><div class="max-h-[70vh] overflow-y-auto">${list}</div></div>`;
+  let list = fS.map(s=>`<div class="flex justify-between items-center p-3 border-b dark:border-gray-700"><div class="min-w-0"><div class="font-bold text-sm text-gray-800 dark:text-white">${esc(s.name)}</div><div class="text-xs text-gray-500 dark:text-gray-400">${esc(s.kelas)}</div></div><button onclick="S.editingSantri={id:${s.id},name:'${esc(s.name)}',kelas:'${esc(s.kelas)}',pin:'${esc(s.pin)}'};render()" class="bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-300 text-sm px-3 py-2 rounded-lg">Edit</button></div>`).join('');
+  let modal = S.editingSantri ? `<div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"><form onsubmit="event.preventDefault();saveSantri()" class="bg-white dark:bg-gray-800 p-4 rounded-xl w-full max-w-sm"><input type="text" required value="${esc(S.editingSantri.name)}" oninput="S.editingSantri.name=this.value" placeholder="Nama" class="w-full border rounded p-2 mb-2 text-sm dark:bg-gray-700 dark:border-gray-600"><input type="text" value="${esc(S.editingSantri.kelas)}" oninput="S.editingSantri.kelas=this.value" placeholder="Kelas (cth: Al-Quran)" class="w-full border rounded p-2 mb-2 text-sm dark:bg-gray-700 dark:border-gray-600"><input type="password" autocomplete="new-password" value="${esc(S.editingSantri.pin)}" oninput="S.editingSantri.pin=this.value" placeholder="PIN (tidak ditampilkan di daftar)" class="w-full border rounded p-2 mb-3 text-sm dark:bg-gray-700 dark:border-gray-600"><div class="flex gap-2"><button type="button" onclick="S.editingSantri=null;render()" class="flex-1 bg-gray-200 dark:bg-gray-600 font-bold py-2 rounded text-sm">Batal</button><button type="submit" class="flex-1 bg-blue-500 text-white font-bold py-2 rounded text-sm">Simpan</button></div></form></div>` : '';
+  return `${modal}<div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700"><div class="flex justify-between items-center mb-2"><h2 class="font-bold dark:text-white">Data Santri</h2><button onclick="S.editingSantri={name:'',kelas:'',pin:''};render()" class="bg-amber-400 text-white px-3 py-2 rounded-lg text-sm font-bold">+ Tambah</button></div><p class="text-xs text-gray-500 mb-2">PIN tidak ditampilkan pada daftar. Penghapusan permanen dinonaktifkan pada antarmuka agar riwayat tidak terhapus tanpa dukungan arsip di backend.</p><div class="max-h-[70vh] overflow-y-auto">${list}</div></div>`;
 }
-async function saveSantri() { const p = S.editingSantri; try { if(p.id) await api('updateSantri', p.id, p); else await api('addSantri', p); S.editingSantri=null; await loadData(); showToast('Tersimpan','success'); } catch(e){ showToast(e.message,'error'); } render(); }
+async function saveSantri() {
+  const p = {...S.editingSantri}; p.name = String(p.name || '').trim(); p.kelas = String(p.kelas || '').trim(); p.pin = String(p.pin || '').trim();
+  if (!p.name) return showToast('Nama santri wajib diisi.', 'warn');
+  if (!p.kelas) return showToast('Kelas wajib diisi.', 'warn');
+  const duplicate = S.students.find(s => String(s.id) !== String(p.id || '') && normalizeStudentName(s.name) === normalizeStudentName(p.name) && String(s.kelas || '').trim().toLowerCase() === p.kelas.toLowerCase());
+  if (duplicate && !confirm(`Nama ${p.name} sudah tercatat pada kelas ${duplicate.kelas}. Pastikan ini bukan data ganda. Tetap simpan?`)) return;
+  try { if (p.id) await api('updateSantri', p.id, p); else await api('addSantri', p); S.editingSantri = null; await loadData(); showToast('Data santri tersimpan.', 'success'); }
+  catch(e) { showToast(e.message || 'Data santri gagal disimpan.', 'error'); }
+  render();
+}
 
 function viewPengaturan() {
   const renderRule = (r) => `<div class="flex justify-between items-center p-2 border-b dark:border-gray-700"><div class="text-xs font-bold text-gray-700 dark:text-gray-300">${esc(r.name)}</div><div class="flex items-center gap-2"><span class="text-xs font-black ${r.points>0?'text-green-600':'text-red-600'}">${r.points>0?'+':''}${r.points}</span><button onclick="if(confirm('Hapus?'))api('deleteAturan',${r.id}).then(()=>loadData()).then(render)" class="text-red-500 text-xs font-bold bg-red-50 dark:bg-red-900/30 px-2 rounded">X</button></div></div>`;
@@ -996,6 +1089,11 @@ function viewPengaturan() {
   </div>`;
 }
 async function saveAturan() { try { await api('addAturan', S.newAturan); S.newAturan={name:'',points:1}; await loadData(); showToast('Tersimpan','success'); } catch(e){ showToast(e.message,'error'); } render(); }
+
+// PWA: manifest and service worker enable installability on HTTPS hosting.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('[PWA] Service worker gagal didaftarkan:', err)));
+}
 
 // BOOT: Render UI instan, lalu ambil data di background
 (async()=>{ 
