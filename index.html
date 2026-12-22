@@ -181,12 +181,16 @@ async function apiLogin(fn, ...args) {
 }
 
 async function loadData() {
+  if (isStudentSession()) {
+    const id = currentStudentId();
+    const data = S.user && S.user.data || {};
+    S.students = id ? [{id:Number(id),name:data.name || 'Santri',kelas:data.kelas || ''}] : [];
+    S.rules = []; S.error = '';
+    return;
+  }
   try {
     const d = await api('getInitialData');
-    const roster = d.students || [];
-    S.students = isStudentSession() ? roster.filter(st => String(st.id) === String(currentStudentId())) : roster;
-    S.rules = isStudentSession() ? [] : (d.pointRules || []);
-    S.error = '';
+    S.students = d.students || []; S.rules = d.pointRules || []; S.error = '';
   } catch(e) { S.error = e.message || 'Data awal gagal dimuat.'; }
 }
 const dashCache = { data: null, ts: 0 };
