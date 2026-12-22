@@ -20,6 +20,7 @@ Frontend aplikasi manajemen dan mutabaah pembelajaran TPQ Bani Saleh Cicadas.
 - Tanggal dan kalender memakai tanggal lokal perangkat, bukan tanggal UTC.
 - Daftar santri tidak lagi menampilkan PIN; penghapusan permanen dinonaktifkan pada antarmuka.
 - Semua kelas ditampilkan pada ringkasan dashboard, bukan hanya kelas Iqra/Al-Quran.
+- Login santri mendapat navigasi pribadi untuk Beranda dan Rapor; menu guru/admin serta daftar santri disembunyikan pada antarmuka santri.
 - Manifest ditautkan dan service worker didaftarkan dari halaman utama.
 - Cache app shell menggunakan versi baru dan navigasi HTML memakai strategi network-first dengan fallback cache.
 
@@ -32,6 +33,7 @@ Service worker menyimpan app shell agar halaman dapat dibuka kembali saat offlin
 ## Smoke test sebelum merge / deploy
 
 1. Login sebagai guru dan pastikan halaman login tidak menunggu request data tanpa sesi.
+2. Login sebagai santri dan pastikan hanya Beranda/Rapor pribadi yang ditampilkan; akses API tetap wajib dibatasi di backend.
 2. Buka presensi untuk tanggal tanpa catatan: semua santri harus berstatus Belum Diisi.
 3. Pilih satu kelas, isi status, simpan; pastikan hanya kelas terpilih yang berubah.
 4. Ubah tanggal ketika halaman presensi terbuka; tombol status harus nonaktif selama data sedang dimuat.
