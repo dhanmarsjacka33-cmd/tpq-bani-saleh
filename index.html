@@ -263,6 +263,7 @@ async function submitAbsen() {
   S.submitting = false; render();
 }
 async function submitPoin() {
+  if (S.submitting) return;
   if(!S.selectedStudents.length) return showToast('Pilih santri','warn');
   S.submitting=true; render();
   try {
@@ -569,7 +570,7 @@ function viewAbsensi(fS) {
   return `
     <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mb-3 space-y-2">
       <label class="block text-xs font-bold text-gray-600 dark:text-gray-300">Tanggal presensi<input type="date" aria-label="Tanggal Absensi" value="${S.absenTanggal}" onchange="S.absenTanggal=this.value;loadAbsensi().then(render);render()" class="w-full border rounded px-3 py-2 font-bold text-sm dark:bg-gray-700 dark:border-gray-600 mt-1"></label>
-      ${S.absenError ? `<div class="rounded-lg bg-red-50 dark:bg-red-900/20 p-2 text-xs text-red-700 dark:text-red-300">Presensi gagal dimuat: ${esc(S.absenError)} <button onclick="loadAbsensi().then(render)" class="font-bold underline ml-1">Coba lagi</button></div>` : `<div class="text-xs text-gray-500">${S.absenLoading ? 'Memuat presensi...' : 'Daftar aktif: ' + fS.length + ' santri' + (S.filterKelas ? ' · ' + esc(S.filterKelas) : ' · semua kelas') + '. Status yang belum dipilih tidak akan otomatis dianggap hadir.'}</div>`}
+      ${S.absenError ? `<div class="rounded-lg bg-red-50 dark:bg-red-900/20 p-2 text-xs text-red-700 dark:text-red-300">Presensi gagal dimuat: ${esc(S.absenError)} <button onclick="loadAbsensi().then(render);render()" class="font-bold underline ml-1">Coba lagi</button></div>` : `<div class="text-xs text-gray-500">${S.absenLoading ? 'Memuat presensi...' : 'Daftar aktif: ' + fS.length + ' santri' + (S.filterKelas ? ' · ' + esc(S.filterKelas) : ' · semua kelas') + '. Status yang belum dipilih tidak akan otomatis dianggap hadir.'}</div>`}
       <div class="grid grid-cols-3 gap-1">
         <button ${S.absenLoading ? 'disabled' : ''} onclick="if(confirm('Set semua menjadi HADIR?')){getFilteredStudents().forEach(s=>{S.absenData[s.id] ||= {status:'',keterangan:''};S.absenData[s.id].status='Hadir'});render()}" class="bg-green-100 disabled:opacity-50 dark:bg-green-900/50 text-green-700 dark:text-green-300 text-xs font-bold py-2 rounded-lg">✅ Semua</button>
         <button ${S.absenLoading ? 'disabled' : ''} onclick="if(confirm('Set semua Iqra menjadi HADIR?')){getFilteredStudents().filter(s=>/iqra/i.test(s.kelas)).forEach(s=>{S.absenData[s.id] ||= {status:'',keterangan:''};S.absenData[s.id].status='Hadir'});render()}" class="bg-emerald-100 disabled:opacity-50 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold py-2 rounded-lg">✅ Iqra</button>
@@ -674,10 +675,10 @@ function viewPoin(fS) {
     <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
       <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 h-fit space-y-2">
         <div class="flex gap-1 mb-2"><button onclick="S.poinTab='aturan';render()" class="flex-1 text-xs font-bold py-1 rounded ${S.poinTab==='aturan'?'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300':'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'}">Pilih Aktivitas</button><button onclick="S.poinTab='custom';render()" class="flex-1 text-xs font-bold py-1 rounded ${S.poinTab==='custom'?'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300':'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'}">Custom</button></div>
-        ${S.poinTab==='aturan'?`<div class="max-h-[40vh] overflow-y-auto space-y-1">${rules}</div><button onclick="submitPoin()" class="w-full bg-blue-500 text-white font-bold py-2 rounded-lg text-sm mt-2">Terapkan (${S.selectedStudents.length})</button>`:`
+        ${S.poinTab==='aturan'?`<div class="max-h-[40vh] overflow-y-auto space-y-1">${rules}</div><button onclick="submitPoin()" ${S.submitting || !S.selectedStudents.length ? 'disabled' : ''} class="w-full bg-blue-500 disabled:opacity-50 text-white font-bold py-2 rounded-lg text-sm mt-2">${S.submitting ? 'Menyimpan...' : `Terapkan (${S.selectedStudents.length})`}</button>`:`
           <input type="number" oninput="S.customAmount=this.value" placeholder="Poin (+/-)" class="w-full border rounded p-2 text-sm mb-1 dark:bg-gray-700 dark:border-gray-600">
           <input type="text" oninput="S.customNote=this.value" placeholder="Keterangan" class="w-full border rounded p-2 text-sm mb-2 dark:bg-gray-700 dark:border-gray-600">
-          <button onclick="submitPoin()" class="w-full bg-blue-500 text-white font-bold py-2 rounded-lg text-sm">Terapkan (${S.selectedStudents.length})</button>
+          <button onclick="submitPoin()" ${S.submitting || !S.selectedStudents.length ? 'disabled' : ''} class="w-full bg-blue-500 disabled:opacity-50 text-white font-bold py-2 rounded-lg text-sm">${S.submitting ? 'Menyimpan...' : `Terapkan (${S.selectedStudents.length})`}</button>
         `}
       </div>
       <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
@@ -779,7 +780,7 @@ function viewSetoran(fS) {
     <div class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-3">
       <h2 class="font-bold text-lg text-gray-800 dark:text-white">📖 Input Setoran (Massal)</h2>
       <div class="grid grid-cols-2 gap-2">
-        <select onchange="S.setoranData.tipe=this.value;render()" class="border rounded p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600">
+        <select onchange="S.setoranData.tipe=this.value;S.setoranData.subTipe=this.value==='Bacaan'?'Iqra Hitam':'Hafalan Surah';render()" class="border rounded p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600">
           <option value="Bacaan" ${d.tipe==='Bacaan'?'selected':''}>Bacaan</option>
           <option value="Hafalan" ${d.tipe==='Hafalan'?'selected':''}>Hafalan</option>
         </select>
