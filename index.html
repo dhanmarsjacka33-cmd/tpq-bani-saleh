@@ -1023,7 +1023,7 @@ function viewRapor() {
         <p class="text-xs text-gray-500">${r.periode.start} s/d ${r.periode.end}</p>
       </div>
       <div class="text-sm font-bold mb-3">Nama: ${esc(r.student.name)} <br>Kelas: ${esc(r.student.kelas)}</div>
-      <div class="text-xs text-gray-500 mb-2">Persentase hadir dari catatan kehadiran yang tersedia: ${((Number(r.hadir)||0)+(Number(r.sakit)||0)+(Number(r.izin)||0)+(Number(r.alfa)||0)) ? Math.round((Number(r.hadir)||0)/((Number(r.hadir)||0)+(Number(r.sakit)||0)+(Number(r.izin)||0)+(Number(r.alfa)||0))*100) : '—'}%</div>
+      <div class="text-xs text-gray-500 mb-2">Persentase hadir dari catatan kehadiran yang tersedia: ${((Number(r.hadir)||0)+(Number(r.sakit)||0)+(Number(r.izin)||0)+(Number(r.alfa)||0)) ? Math.round((Number(r.hadir)||0)/((Number(r.hadir)||0)+(Number(r.sakit)||0)+(Number(r.izin)||0)+(Number(r.alfa)||0))*100)+'%' : 'Belum tersedia'}</div>
       <div class="grid grid-cols-4 gap-1 text-center mb-3">
         <div class="bg-green-50 dark:bg-green-900/30 rounded p-1"><div class="font-bold text-green-700 dark:text-green-400">${r.hadir}</div><div class="text-[10px] text-gray-600 dark:text-gray-400">Hadir</div></div>
         <div class="bg-amber-50 dark:bg-amber-900/30 rounded p-1"><div class="font-bold text-amber-700 dark:text-amber-400">${r.sakit}</div><div class="text-[10px] text-gray-600 dark:text-gray-400">Sakit</div></div>
@@ -1033,7 +1033,7 @@ function viewRapor() {
       ${chartHtml}
       ${calendarHtml}
       <div class="font-bold text-sm mb-1 border-b dark:border-gray-600 pb-1">Setoran Terakhir:</div>
-      <ul class="text-xs space-y-1 mb-4">${r.setoranTerakhir.map(s=>`<li>• ${s.tipe} (${s.subTipe}): ${s.detail} - ${s.status}</li>`).join('') || '<li>Belum ada</li>'}</ul>
+      <ul class="text-xs space-y-1 mb-4">${(r.setoranTerakhir || []).map(s=>`<li>• ${s.tipe} (${s.subTipe}): ${s.detail} - ${s.status}</li>`).join('') || '<li>Belum ada</li>'}</ul>
       <div class="flex gap-2 no-print"><button onclick="window.print()" class="flex-1 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-white font-bold py-2 rounded-lg text-sm">Print</button><button onclick="shareWA()" class="flex-1 bg-green-500 text-white font-bold py-2 rounded-lg text-sm">Share WA</button></div>
     </div>`;
   }
@@ -1103,6 +1103,8 @@ async function saveAturan() { try { await api('addAturan', S.newAturan); S.newAt
 // PWA: manifest and service worker enable installability on HTTPS hosting.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('[PWA] Service worker gagal didaftarkan:', err)));
+  window.addEventListener('offline', () => showToast('Koneksi terputus. Penyimpanan presensi dan setoran memerlukan internet.', 'warn'));
+  window.addEventListener('online', () => showToast('Koneksi kembali tersedia.', 'success'));
 }
 
 // BOOT: Render UI instan, lalu ambil data di background
@@ -1117,12 +1119,12 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   // Render login screen atau loading screen langsung
   render(); 
   
-  // Fetch data
-  await loadData(); 
-  S.loading = false; 
-  if(S.user) await loadDashboard(); 
-  
-  // Render ulang dengan data lengkap
+  // Only request protected data after a valid saved session exists.
+  if (S.user && token()) {
+    await loadData();
+    await loadDashboard();
+  }
+  S.loading = false;
   render(); 
 })();
 </script>
