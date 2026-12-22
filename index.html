@@ -109,7 +109,7 @@ const S = {
   students: [], rules: [], dashboard: null,
   filterKelas: '', searchTerm: '', darkMode: false,
   loginView: 'selection', loginUser: '', loginPass: '', loginStudent: '', loginError: '', isLoggingIn: false,
-  absenTanggal: todayLocalISO(), absenData: {},
+  absenTanggal: todayLocalISO(), absenData: {}, absenLoading: false,
   poinTab: 'aturan', poinMode: 'individual', poinDrafts: {}, selectedStudents: [], selectedRules: {}, customAmount: '', customNote: '',
   setoranMode: 'individual', setoranDrafts: {},
   setoranData: { studentIds: [], tipe: 'Bacaan', subTipe: 'Iqra Hitam', jilid: '1', halaman: '', juz: '30', surah: '', ayatStart: '', ayatEnd: '', detailManual: '', status: 'Lancar', catatan: '' },
@@ -186,18 +186,17 @@ async function loadDashboard() {
   } catch(e){}
 }
 async function loadAbsensi() {
-  S.absenError = ''; S.absenData = {};
+  S.absenLoading = true; S.absenError = ''; S.absenData = {};
   S.students.forEach(s => { S.absenData[s.id] = {status:'',keterangan:''}; });
   try {
     const rows = await api('getAttendanceByDate', S.absenTanggal);
     (rows || []).forEach(x => { if (S.absenData[x.studentId]) S.absenData[x.studentId] = {status:x.status || '',keterangan:x.keterangan || ''}; });
-    return true;
+    S.absenLoading = false; return true;
   } catch(e) {
-    S.absenError = e.message || 'Gagal memuat presensi.';
+    S.absenLoading = false; S.absenError = e.message || 'Gagal memuat presensi.';
     showToast('Presensi gagal dimuat: ' + S.absenError, 'error');
     return false;
-  }
-}
+  }}
 async function loadRekap() {
   if (S.rekapStart > S.rekapEnd) return showToast('Rentang tanggal rekap tidak valid.', 'warn');
   S.loading = true; render();
@@ -541,7 +540,7 @@ function viewAbsensi(fS) {
     return `<div class="bg-white dark:bg-gray-800 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-1">
       <div class="font-bold text-sm text-gray-800 dark:text-white">${esc(s.name)}</div>
       <div class="grid grid-cols-4 gap-1">
-        ${['Hadir','Sakit','Izin','Alfa'].map(st=>`<button onclick="S.absenData[${s.id}].status='${st}';render()" class="status-btn status-${st.toLowerCase()} ${d.status===st?'active':''}">${st}</button>`).join('')}
+        ${['Hadir','Sakit','Izin','Alfa'].map(st=>`<button onclick="S.absenData[${s.id}] ||= {status:'',keterangan:''};S.absenData[${s.id}].status='${st}';render()" ${S.absenLoading ? 'disabled' : ''} class="status-btn status-${st.toLowerCase()} ${d.status===st?'active':''}">${st}</button>`).join('')}
       </div>
       ${d.status && d.status!=='Hadir'?`<input type="text" aria-label="Keterangan ${esc(s.name)}" value="${esc(d.keterangan)}" oninput="S.absenData[${s.id}].keterangan=this.value" placeholder="Keterangan ${d.status.toLowerCase()} (opsional)" class="w-full text-xs border rounded px-2 py-1 dark:bg-gray-700 dark:border-gray-600">`:''}
       ${!d.status?'<div class="text-xs text-amber-700 dark:text-amber-300 font-semibold">Belum diisi</div>':''}
@@ -554,8 +553,8 @@ function viewAbsensi(fS) {
   const uc = fS.filter(s=>!['Hadir','Sakit','Izin','Alfa'].includes(S.absenData[s.id]?.status || '')).length;
   return `
     <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mb-3 space-y-2">
-      <label class="block text-xs font-bold text-gray-600 dark:text-gray-300">Tanggal presensi<input type="date" aria-label="Tanggal Absensi" value="${S.absenTanggal}" onchange="S.absenTanggal=this.value;loadAbsensi().then(render)" class="w-full border rounded px-3 py-2 font-bold text-sm dark:bg-gray-700 dark:border-gray-600 mt-1"></label>
-      <div class="text-xs text-gray-500">Daftar aktif: ${fS.length} santri${S.filterKelas ? ' · ' + esc(S.filterKelas) : ' · semua kelas'}. Status yang belum dipilih tidak akan otomatis dianggap hadir.</div>
+      <label class="block text-xs font-bold text-gray-600 dark:text-gray-300">Tanggal presensi<input type="date" aria-label="Tanggal Absensi" value="${S.absenTanggal}" onchange="S.absenTanggal=this.value;loadAbsensi().then(render);render()" class="w-full border rounded px-3 py-2 font-bold text-sm dark:bg-gray-700 dark:border-gray-600 mt-1"></label>
+      <div class="text-xs text-gray-500">${S.absenLoading ? 'Memuat presensi...' : 'Daftar aktif: ' + fS.length + ' santri'${S.filterKelas ? ' · ' + esc(S.filterKelas) : ' · semua kelas'}. Status yang belum dipilih tidak akan otomatis dianggap hadir.</div>
       <div class="grid grid-cols-3 gap-1">
         <button onclick="if(confirm('Set semua menjadi HADIR?')){getFilteredStudents().forEach(s=>S.absenData[s.id].status='Hadir');render()}" class="bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300 text-xs font-bold py-2 rounded-lg">✅ Semua</button>
         <button onclick="if(confirm('Set semua Iqra menjadi HADIR?')){getFilteredStudents().filter(s=>/iqra/i.test(s.kelas)).forEach(s=>S.absenData[s.id].status='Hadir');render()}" class="bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold py-2 rounded-lg">✅ Iqra</button>
@@ -570,7 +569,7 @@ function viewAbsensi(fS) {
       <span class="text-gray-700 dark:text-gray-200">Belum:${uc}</span>
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3 max-h-[60vh] overflow-y-auto" data-scroll="absen-list">${cards || '<div class="col-span-full text-center py-8"><div class="text-4xl mb-2">📭</div><div class="text-sm text-gray-500">Tidak ada santri di kelas ini</div></div>'}</div>
-    <button onclick="submitAbsen()" ${uc || S.submitting || !fS.length || S.absenError ? 'disabled' : ''} class="w-full bg-blue-500 disabled:opacity-50 text-white font-black py-4 rounded-xl shadow-lg sticky bottom-2">${S.submitting ? 'Menyimpan...' : uc ? `Lengkapi ${uc} status lagi` : '💾 SIMPAN ABSEN'}</button>
+    <button onclick="submitAbsen()" ${uc || S.submitting || S.absenLoading || !fS.length || S.absenError ? 'disabled' : ''} class="w-full bg-blue-500 disabled:opacity-50 text-white font-black py-4 rounded-xl shadow-lg sticky bottom-2">${S.submitting ? 'Menyimpan...' : uc ? `Lengkapi ${uc} status lagi` : '💾 SIMPAN ABSEN'}</button>
   `;
 }
 
@@ -1066,7 +1065,8 @@ async function saveSantri() {
   const p = {...S.editingSantri}; p.name = String(p.name || '').trim(); p.kelas = String(p.kelas || '').trim(); p.pin = String(p.pin || '').trim();
   if (!p.name) return showToast('Nama santri wajib diisi.', 'warn');
   if (!p.kelas) return showToast('Kelas wajib diisi.', 'warn');
-  const duplicate = S.students.find(s => String(s.id) !== String(p.id || '') && normalizeStudentName(s.name) === normalizeStudentName(p.name) && String(s.kelas || '').trim().toLowerCase() === p.kelas.toLowerCase());
+  if (!p.id && !p.pin) return showToast('PIN wajib diisi untuk santri baru.', 'warn');
+  const duplicate = S.students.find(s => String(s.id) !== String(p.id || '') && normalizeStudentName(s.name) === normalizeStudentName(p.name));
   if (duplicate && !confirm(`Nama ${p.name} sudah tercatat pada kelas ${duplicate.kelas}. Pastikan ini bukan data ganda. Tetap simpan?`)) return;
   try { if (p.id) await api('updateSantri', p.id, p); else await api('addSantri', p); S.editingSantri = null; await loadData(); showToast('Data santri tersimpan.', 'success'); }
   catch(e) { showToast(e.message || 'Data santri gagal disimpan.', 'error'); }
