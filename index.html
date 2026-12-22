@@ -135,7 +135,7 @@ function localDateKey(value) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 function normalizeStudentName(value) {
-  return String(value || '').normalize('NFKC').toLowerCase().replace(/[\\p{P}\\p{S}]+/gu,' ').replace(/\\s+/g,' ').trim();
+  return String(value || '').normalize('NFKC').toLowerCase().replace(/[\p{P}\p{S}]+/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
 const esc = s => String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -172,7 +172,10 @@ async function apiLogin(fn, ...args) {
   } catch(e) { throw new Error(e.message); }
 }
 
-async function loadData() { try { const d = await api('getInitialData'); S.students=d.students||[]; S.rules=d.pointRules||[]; } catch(e){ S.error=e.message; } }
+async function loadData() {
+  try { const d = await api('getInitialData'); S.students = d.students || []; S.rules = d.pointRules || []; S.error = ''; }
+  catch(e) { S.error = e.message || 'Data awal gagal dimuat.'; }
+}
 const dashCache = { data: null, ts: 0 };
 const DASH_TTL = 60000;
 async function loadDashboard() {
@@ -195,14 +198,20 @@ async function loadAbsensi() {
     return false;
   }
 }
-async function loadRekap() { S.loading=true; render(); try { S.rekapData = await api('getRekapKehadiran', S.rekapStart, S.rekapEnd, S.filterKelas); } catch(e){} S.loading=false; render(); }
+async function loadRekap() {
+  if (S.rekapStart > S.rekapEnd) return showToast('Rentang tanggal rekap tidak valid.', 'warn');
+  S.loading = true; render();
+  try { S.rekapData = await api('getRekapKehadiran', S.rekapStart, S.rekapEnd, S.filterKelas); }
+  catch(e) { showToast('Rekap kehadiran gagal dimuat: ' + (e.message || 'kesalahan server'), 'error'); }
+  S.loading = false; render();
+}
 async function loadCalendar() { 
   if(S.rekapView !== 'kalender') return;
   S.loading=true; render(); 
-  try { S.rekapCalendar = await api('getCalendarData', S.rekapStart, S.rekapEnd); } catch(e){} 
+  try { S.rekapCalendar = await api('getCalendarData', S.rekapStart, S.rekapEnd); } catch(e) { showToast('Kalender gagal dimuat: ' + (e.message || 'kesalahan server'), 'error'); } 
   S.loading=false; render(); 
 }
-async function loadRekapSetoran() { S.loading=true; render(); try { S.rekapSetoranData = await api('getRekapSetoran'); } catch(e){} S.loading=false; render(); }
+async function loadRekapSetoran() { S.loading = true; render(); try { S.rekapSetoranData = await api('getRekapSetoran'); } catch(e) { showToast('Rekap setoran gagal dimuat: ' + (e.message || 'kesalahan server'), 'error'); } S.loading = false; render(); }
 async function loadRapor() {
   if (!S.raporStudent) return showToast('Pilih santri', 'warn');
   if (!S.raporStart || !S.raporEnd || S.raporStart > S.raporEnd) return showToast('Rentang tanggal rapor tidak valid.', 'warn');
@@ -303,11 +312,12 @@ function handleSearchInput(el) {
   searchTimer = setTimeout(() => render(), 150);
 }
 function getHadirIds() {
-  if (S.dashboard && S.dashboard.belumHadir) {
-    const belumIds = S.dashboard.belumHadir.map(b => b.id);
-    return S.students.filter(s => !belumIds.includes(s.id)).map(s => s.id);
+  if (Object.keys(S.absenData || {}).length) return S.students.filter(s => S.absenData[s.id]?.status === 'Hadir').map(s => s.id);
+  if (S.absenTanggal === todayLocalISO() && S.dashboard && Array.isArray(S.dashboard.belumHadir)) {
+    const belumIds = S.dashboard.belumHadir.map(b => Number(b.id));
+    return S.students.filter(s => !belumIds.includes(Number(s.id))).map(s => s.id);
   }
-  return S.students.filter(s => S.absenData[s.id]?.status === 'Hadir').map(s => s.id);
+  return [];
 }
 
 let lastView = '';
@@ -720,7 +730,7 @@ function viewSetoran(fS) {
   const d = S.setoranData;
   let juzOpts = ''; for(let i=1; i<=30; i++) juzOpts += `<option value="${i}" ${d.juz==i?'selected':''}>Juz ${i}</option>`;
   let surahOpts = '<option value="">Pilih Surah</option>'; if(d.juz) JUZ_SURAH[d.juz].forEach(s=>surahOpts+=`<option value="${s}" ${d.surah===s?'selected':''}>${s}</option>`);
-  let ayatOpts = ''; if(d.surah) { const max=SURAH_AYAT[d.surah]||0; for(let i=1; i<=max; i++) ayatOpts+=`<option value="${i}">${i}</option>`; }
+  let ayatOptsStart = '', ayatOptsEnd = ''; if(d.surah) { const max=SURAH_AYAT[d.surah]||0; for(let i=1; i<=max; i++) { ayatOptsStart+=`<option value="${i}" ${d.ayatStart==i?'selected':''}>${i}</option>`; ayatOptsEnd+=`<option value="${i}" ${d.ayatEnd==i?'selected':''}>${i}</option>`; } }
 
   let pilihanSantri = fS.map(s=>{
     const isSel = d.studentIds.includes(s.id);
@@ -783,8 +793,8 @@ function viewSetoran(fS) {
           <select onchange="S.setoranData.juz=this.value;S.setoranData.surah='';render()" class="w-full border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600">${juzOpts}</select>
           <select onchange="S.setoranData.surah=this.value;render()" class="w-full border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600">${surahOpts}</select>
           <div class="grid grid-cols-2 gap-2">
-            <select onchange="S.setoranData.ayatStart=this.value" class="border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600"><option value="">Dari Ayat</option>${ayatOpts}</select>
-            <select onchange="S.setoranData.ayatEnd=this.value" class="border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600"><option value="">Sampai Ayat</option>${ayatOpts}</select>
+            <select aria-label="Dari ayat" onchange="S.setoranData.ayatStart=this.value" class="border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600"><option value="">Dari Ayat</option>${ayatOptsStart}</select>
+            <select aria-label="Sampai ayat" onchange="S.setoranData.ayatEnd=this.value" class="border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600"><option value="">Sampai Ayat</option>${ayatOptsEnd}</select>
           </div>
         </div>
       ` : ''}
