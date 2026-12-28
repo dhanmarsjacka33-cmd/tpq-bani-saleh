@@ -737,7 +737,11 @@ function viewPoin(fS) {
       <div class="space-y-1">${negRules}</div>
     </div>
   `;
-  let stus = fS.map(s=>{
+  const pageSize = 30;
+  const pageCount = Math.max(1, Math.ceil(fS.length / pageSize));
+  S.poinPage = Math.min(Math.max(0, Number(S.poinPage) || 0), pageCount - 1);
+  const visible = fS.slice(S.poinPage * pageSize, (S.poinPage + 1) * pageSize);
+  let stus = visible.map(s=>{
     const isSel = S.selectedStudents.includes(s.id);
     return `<div onclick="if(S.selectedStudents.includes(${s.id})) S.selectedStudents=S.selectedStudents.filter(i=>i!==${s.id}); else S.selectedStudents.push(${s.id}); render();" class="flex justify-between p-2 rounded-lg border cursor-pointer ${isSel?'bg-blue-50 dark:bg-blue-900/30 border-blue-300':'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700'}">
       <div class="text-xs font-bold text-gray-700 dark:text-gray-300">${esc(s.name)}</div><div class="text-xs font-bold">${s.points}</div>
@@ -761,7 +765,9 @@ function viewPoin(fS) {
           <button onclick="const h=getHadirIds();S.selectedStudents=getFilteredStudents().filter(s=>h.includes(s.id)&&/iqra/i.test(s.kelas)).map(s=>s.id);render()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Hadir Iqra</button>
           <button onclick="const h=getHadirIds();S.selectedStudents=getFilteredStudents().filter(s=>h.includes(s.id)&&/qur/i.test(s.kelas)).map(s=>s.id);render()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Hadir Quran</button>
         </div>
-        <div class="max-h-[50vh] overflow-y-auto space-y-1" data-scroll="poin-list">${stus || '<div class="text-center py-8"><div class="text-4xl mb-2">📭</div><div class="text-sm text-gray-500">Tidak ada santri</div></div>'}</div>
+        ${rosterPager(fS.length,'poinPage',pageSize)}
+        <div class="overflow-y-auto space-y-1" data-scroll="poin-list">${stus || '<div class="text-center py-8"><div class="text-4xl mb-2">📭</div><div class="text-sm text-gray-500">Tidak ada santri</div></div>'}</div>
+        ${rosterPager(fS.length,'poinPage',pageSize)}
       </div>
     </div>
   `;
@@ -825,7 +831,11 @@ function viewSetoran(fS) {
   let surahOpts = '<option value="">Pilih Surah</option>'; if(d.juz) JUZ_SURAH[d.juz].forEach(s=>surahOpts+=`<option value="${s}" ${d.surah===s?'selected':''}>${s}</option>`);
   let ayatOptsStart = '', ayatOptsEnd = ''; if(d.surah) { const max=SURAH_AYAT[d.surah]||0; for(let i=1; i<=max; i++) { ayatOptsStart+=`<option value="${i}" ${d.ayatStart==i?'selected':''}>${i}</option>`; ayatOptsEnd+=`<option value="${i}" ${d.ayatEnd==i?'selected':''}>${i}</option>`; } }
 
-  let pilihanSantri = fS.map(s=>{
+  const pageSize = 30;
+  const pageCount = Math.max(1, Math.ceil(fS.length / pageSize));
+  S.setoranPage = Math.min(Math.max(0, Number(S.setoranPage) || 0), pageCount - 1);
+  const visible = fS.slice(S.setoranPage * pageSize, (S.setoranPage + 1) * pageSize);
+  let pilihanSantri = visible.map(s=>{
     const isSel = d.studentIds.includes(s.id);
     const last = s.lastSetoran;
     return `<div onclick="if(S.setoranData.studentIds.includes(${s.id}))S.setoranData.studentIds=S.setoranData.studentIds.filter(i=>i!==${s.id});else S.setoranData.studentIds.push(${s.id});render()" class="flex flex-col p-2 rounded-lg border cursor-pointer ${isSel?'bg-green-50 dark:bg-green-900/30 border-green-300':'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700'}">
@@ -853,7 +863,9 @@ function viewSetoran(fS) {
         <button onclick="const h=getHadirIds();S.setoranData.studentIds=getFilteredStudents().filter(s=>h.includes(s.id)&&/iqra/i.test(s.kelas)).map(s=>s.id);render()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Hadir Iqra</button>
         <button onclick="const h=getHadirIds();S.setoranData.studentIds=getFilteredStudents().filter(s=>h.includes(s.id)&&/qur/i.test(s.kelas)).map(s=>s.id);render()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Hadir Quran</button>
       </div>
-      <div class="max-h-[30vh] overflow-y-auto grid grid-cols-2 gap-1" data-scroll="setoran-list">${pilihanSantri || '<div class="col-span-full text-center py-4 text-sm text-gray-500">Tidak ada santri</div>'}</div>
+      ${rosterPager(fS.length,'setoranPage',pageSize)}
+      <div class="overflow-y-auto grid grid-cols-2 gap-1" data-scroll="setoran-list">${pilihanSantri || '<div class="col-span-full text-center py-4 text-sm text-gray-500">Tidak ada santri</div>'}</div>
+      ${rosterPager(fS.length,'setoranPage',pageSize)}
     </div>
     <div class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-3">
       <h2 class="font-bold text-lg text-gray-800 dark:text-white">📖 Input Setoran (Massal)</h2>
