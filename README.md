@@ -12,8 +12,8 @@ Aplikasi manajemen pembelajaran TPQ Bani Saleh Cicadas. GitHub Pages menyajikan 
 ## Alur utama guru
 
 1. **Beranda** — ringkasan santri dan status presensi hari ini, dengan satu tombol untuk memulai sesi.
-2. **Sesi Pembelajaran** — pilih tanggal, isi presensi, lalu lanjut ke daftar santri hadir.
-3. **Setoran** — secara default satu materi untuk beberapa santri; pilih mode per santri bila materi/detail berbeda. Satu sesi menyimpan tanggal kegiatan yang sama.
+2. **Sesi Pembelajaran** — pilih satu kelas/kelompok dan tanggal, isi presensi, lalu lanjut ke daftar santri hadir. Satu sesi tidak dapat mencampur beberapa kelas.
+3. **Setoran** — secara default satu materi untuk beberapa santri; pilih mode per santri bila materi/detail berbeda. Materi bersama disalin ke kartu individual yang detailnya belum diisi. Satu sesi menyimpan tanggal kegiatan yang sama.
 4. **Progres** — riwayat pembelajaran santri, ringkasan materi dan status penyimakan berdasarkan periode.
 5. **Laporan** — rapor santri, presensi, setoran dalam periode, cetak dan bagikan melalui WhatsApp.
 
@@ -36,6 +36,7 @@ Menu tambahan berisi apresiasi/poin, rekap, klasemen, data santri, dan pengatura
 - Profil santri memuat program, jenis kelamin, tanggal lahir, nama wali, dan WhatsApp wali (opsional).
 - Admin dapat mengelola akun guru/admin dan kelas tugas guru.
 - Font sistem digunakan; Google Fonts dihapus. Request API memiliki timeout dan pesan koneksi yang lebih jelas.
+- Pintasan PWA membuka Sesi Pembelajaran atau Laporan secara langsung; cache shell diperbarui ke versi v4.
 
 ## Deployment
 
