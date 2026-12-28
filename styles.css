@@ -365,3 +365,9 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{
  .app-entry-status{font-size:9px;min-height:40px}
  .app-session-student-detail{max-width:155px}
 }
+
+/* Solid buttons use deeper brand tones so white labels remain legible. */
+.bg-blue-500{background-color:#304da9}
+.bg-green-500,.bg-emerald-600{background-color:#12634b}
+.bg-amber-400,.bg-amber-500{background-color:#805000}
+.bg-red-500{background-color:#a33b43}
