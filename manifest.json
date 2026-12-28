@@ -2,7 +2,7 @@
   "name": "TPQ Bani Saleh Cicadas",
   "short_name": "TPQ Bani Saleh",
   "description": "Aplikasi manajemen santri TPQ Bani Saleh Cicadas",
-  "start_url": "./index.html",
+  "start_url": "./index.html#dashboard",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
@@ -25,16 +25,16 @@
   ],
   "shortcuts": [
     {
-      "name": "Absen & Poin",
-      "short_name": "Absen",
-      "url": "./index.html#absen",
-      "description": "Langsung buka menu absen"
+      "name": "Mulai Sesi Pembelajaran",
+      "short_name": "Sesi",
+      "url": "./index.html#sesi",
+      "description": "Langsung ke alur presensi dan setoran"
     },
     {
-      "name": "Scan QR",
-      "short_name": "QR",
-      "url": "./index.html#qr",
-      "description": "Langsung buka scanner QR"
+      "name": "Laporan Santri",
+      "short_name": "Laporan",
+      "url": "./index.html#rapor",
+      "description": "Langsung ke laporan dan rapor"
     }
   ]
 }
