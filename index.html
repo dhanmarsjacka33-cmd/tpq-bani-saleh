@@ -134,6 +134,13 @@ function isAdminSession() {
 function isGuruSession() {
   return String(S.user && S.user.role || '').trim().toLowerCase() === 'guru';
 }
+function getStartupView() {
+  const requested = String((typeof location !== 'undefined' && location.hash) || '').replace(/^#/, '');
+  const allowed = isStudentSession()
+    ? ['dashboard','progres','rapor']
+    : ['dashboard','sesi','progres','rapor','santri','rekap','poin','klasemen','pengaturan'];
+  return allowed.includes(requested) ? requested : 'dashboard';
+}
 function currentStudentId() {
   const d = S.user && S.user.data || {};
   return d.id || d.studentId || d.student_id || '';
@@ -321,9 +328,19 @@ async function doLogin() {
     setToken(res.token);
     S.user = { role:res.role, data:res.data };
     saveUser(S.user);
-    S.view = 'dashboard'; S.dashboard = null; S.error = '';
+    S.view = getStartupView(); S.dashboard = null; S.error = '';
     S.isLoggingIn = false; render();
     if (!isStudentSession()) await loadHomeData();
+    if (S.view === 'sesi') await loadAbsensi();
+    if (S.view === 'progres') {
+      if (!isStudentSession() && !S.progressStudent && S.students.length) S.progressStudent = String(S.students[0].id);
+      await loadProgress();
+    }
+    if (S.view === 'rapor') {
+      if (isStudentSession()) S.raporStudent = String(currentStudentId());
+      else if (!S.raporStudent && S.students.length) S.raporStudent = String(S.students[0].id);
+      if (S.raporStudent) await loadRapor();
+    }
   } catch(e) {
     S.loginError = e.message || 'Tidak dapat masuk.';
   }
@@ -594,6 +611,7 @@ async function goto(v) {
     if (!confirm('Ada santri yang sudah dipilih untuk setoran. Pindah halaman?')) return;
   }
   S.view = v;
+  if (typeof location !== 'undefined' && location.hash !== '#' + v) location.hash = v;
   S.moreSheetOpen = false;
   if (v === 'dashboard') {
     if (!isStudentSession() && dashCache.data) S.dashboard = dashCache.data;
@@ -1461,19 +1479,28 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   window.addEventListener('online', () => showToast('Koneksi kembali tersedia.', 'success'));
 }
 
-// BOOT: tampilkan app shell segera, lalu muat data beranda dalam satu request.
-(async()=>{ 
-  const d = localStorage.getItem('tpq_dark'); 
-  S.darkMode = d === 'true'; 
+// BOOT: render the app shell immediately and honour PWA shortcuts after session restore.
+(async()=>{
+  S.darkMode = localStorage.getItem('tpq_dark') === 'true';
   document.documentElement.classList.toggle('dark', S.darkMode);
-  const u = localStorage.getItem('tpq_user'); 
-  if(u && token()) try{ S.user=JSON.parse(u); }catch(e){} 
+  const storedUser = localStorage.getItem('tpq_user');
+  if (storedUser && token()) try { S.user = JSON.parse(storedUser); } catch(e) {}
+  if (S.user && token()) S.view = getStartupView();
   S.loading = false;
   render();
-  if (S.user && token() && !isStudentSession()) {
-    await loadHomeData();
-    render();
+  if (S.user && token() && !isStudentSession()) await loadHomeData();
+  if (S.user && token() && S.view === 'sesi' && !isStudentSession()) await loadAbsensi();
+  if (S.user && token() && S.view === 'progres') {
+    if (isStudentSession()) S.progressStudent = String(currentStudentId());
+    else if (!S.progressStudent && S.students.length) S.progressStudent = String(S.students[0].id);
+    if (S.progressStudent) await loadProgress();
   }
+  if (S.user && token() && S.view === 'rapor') {
+    if (isStudentSession()) S.raporStudent = String(currentStudentId());
+    else if (!S.raporStudent && S.students.length) S.raporStudent = String(S.students[0].id);
+    if (S.raporStudent) await loadRapor();
+  }
+  render();
 })();
 </script>
 </body>
