@@ -208,6 +208,27 @@ async function api(fn, ...args) {
 async function apiLogin(fn, ...args) {
   return postApi(fn, args);
 }
+function getTransactionRequestId(action, payload) {
+  const storageKey = 'tpq_txn_' + action;
+  const fingerprint = JSON.stringify(payload);
+  let previous = null;
+  try { previous = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch(e) {}
+  if (previous && previous.id && previous.fingerprint === fingerprint) return previous.id;
+  if (previous && previous.id && previous.fingerprint !== fingerprint) {
+    const proceed = confirm('Ada percobaan penyimpanan sebelumnya yang belum terkonfirmasi. Pastikan data tersebut belum masuk di Rekap sebelum membuat transaksi baru.');
+    if (!proceed) throw new Error('Penyimpanan sebelumnya perlu diperiksa terlebih dahulu.');
+  }
+  const id = 'web-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+  try { localStorage.setItem(storageKey, JSON.stringify({id, fingerprint, created:Date.now()})); } catch(e) {}
+  return id;
+}
+function clearTransactionRequestId(action, id) {
+  const storageKey = 'tpq_txn_' + action;
+  try {
+    const previous = JSON.parse(localStorage.getItem(storageKey) || 'null');
+    if (previous && previous.id === id) localStorage.removeItem(storageKey);
+  } catch(e) {}
+}
 
 async function loadData() {
   if (isStudentSession()) {
@@ -336,10 +357,16 @@ async function submitPoin() {
     if(S.poinTab==='aturan') {
       if(!Object.keys(S.selectedRules).length) throw new Error('Pilih aktivitas');
       const rl = Object.keys(S.selectedRules).map(id=>({ruleId:parseInt(id), multiplier:S.selectedRules[id]||1}));
-      await api('savePointsMulti', S.selectedStudents, rl);
+      const payload = { studentIds:S.selectedStudents, rules:rl };
+      const requestId = getTransactionRequestId('savePointsMulti', payload);
+      await api('savePointsMulti', S.selectedStudents, rl, requestId);
+      clearTransactionRequestId('savePointsMulti', requestId);
     } else {
       if(isNaN(parseInt(S.customAmount))) throw new Error('Poin tidak valid');
-      await api('saveCustomPoints', S.selectedStudents, parseInt(S.customAmount), S.customNote);
+      const payload = { studentIds:S.selectedStudents, points:parseInt(S.customAmount), note:S.customNote };
+      const requestId = getTransactionRequestId('saveCustomPoints', payload);
+      await api('saveCustomPoints', S.selectedStudents, parseInt(S.customAmount), S.customNote, requestId);
+      clearTransactionRequestId('saveCustomPoints', requestId);
     }
     dashCache.data=null; dashCache.ts=0; showToast('✅ Poin tersimpan','success'); S.selectedStudents=[]; S.selectedRules={}; S.customAmount=''; await loadData();
   } catch(e){ showToast(e.message,'error'); } S.submitting=false; render();
@@ -362,7 +389,10 @@ async function submitSetoran(e) {
   const studentIds = [...new Set(S.setoranData.studentIds.map(Number))];
   S.submitting = true; render();
   try {
-    await api('saveSetoranMassal', {studentIds,tipe:S.setoranData.tipe,subTipe:S.setoranData.subTipe,detail,status:S.setoranData.status,catatan:S.setoranData.catatan || '',tanggal:S.absenTanggal});
+    const payload = {studentIds,tipe:S.setoranData.tipe,subTipe:S.setoranData.subTipe,detail,status:S.setoranData.status,catatan:S.setoranData.catatan || '',tanggal:S.absenTanggal};
+    const requestId = getTransactionRequestId('saveSetoranMassal', payload);
+    await api('saveSetoranMassal', payload, requestId);
+    clearTransactionRequestId('saveSetoranMassal', requestId);
     dashCache.data = null; dashCache.ts = 0;
     showToast(`Setoran tersimpan untuk ${studentIds.length} santri.`, 'success');
     S.setoranData.studentIds = [];
@@ -851,7 +881,9 @@ async function submitPoinIndividualBatch() {
   }
   S.submitting = true; render();
   try {
-    await api('savePointsBatch', entries);
+    const requestId = getTransactionRequestId('savePointsBatch', entries);
+    await api('savePointsBatch', entries, requestId);
+    clearTransactionRequestId('savePointsBatch', requestId);
     rows.forEach(s => { getPoinDraft(s.id).saved = true; });
     dashCache.data = null; dashCache.ts = 0;
     showToast(`Poin untuk ${rows.length} santri tersimpan dalam satu proses.`, 'success');
@@ -962,7 +994,9 @@ async function submitSetoranIndividualBatch() {
   });
   S.submitting = true; render();
   try {
-    await api('saveSetoranBatch', entries);
+    const requestId = getTransactionRequestId('saveSetoranBatch', entries);
+    await api('saveSetoranBatch', entries, requestId);
+    clearTransactionRequestId('saveSetoranBatch', requestId);
     selected.forEach(s => { getSetoranDraft(s).saved = true; });
     dashCache.data = null; dashCache.ts = 0;
     S.sesiSaved = true;
