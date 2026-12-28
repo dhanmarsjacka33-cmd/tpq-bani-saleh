@@ -1011,20 +1011,50 @@ function getSetoranDraft(student) {
   }
   return S.setoranDrafts[student.id];
 }
+function getSharedSetoranDetail() {
+  const d = S.setoranData;
+  if (d.tipe === 'Bacaan' && String(d.subTipe).includes('Iqra')) {
+    const page = Number(d.halaman);
+    return Number.isInteger(page) && page > 0 ? 'Jilid ' + d.jilid + ', Hal ' + page : '';
+  }
+  if (d.tipe === 'Bacaan' && d.subTipe === 'Al-Quran') {
+    const from = Number(d.ayatStart), to = Number(d.ayatEnd), max = SURAH_AYAT[d.surah] || 0;
+    return d.surah && Number.isInteger(from) && Number.isInteger(to) && from > 0 && to >= from && to <= max
+      ? 'Juz ' + d.juz + ', ' + d.surah + ' Ayat ' + from + '-' + to
+      : '';
+  }
+  if (d.tipe === 'Hafalan') return String(d.detailManual || '').trim();
+  return '';
+}
 function switchSetoranMode(mode) {
   if (mode !== 'individual' && mode !== 'massal') return;
-  S.setoranMode = mode;
   if (mode === 'individual') {
     const selected = new Set((S.setoranData.studentIds || []).map(Number));
+    const sharedDetail = getSharedSetoranDetail();
     getFilteredStudents().forEach(student => {
       const draft = getSetoranDraft(student);
-      if (selected.has(Number(student.id)) && !draft.saved) draft.include = true;
+      if (!selected.has(Number(student.id)) || draft.saved) return;
+      draft.include = true;
+      if (!String(draft.detail || '').trim() && sharedDetail) {
+        draft.tipe = S.setoranData.tipe;
+        draft.subTipe = S.setoranData.subTipe;
+        draft.detail = sharedDetail;
+        draft.status = S.setoranData.status;
+        draft.catatan = S.setoranData.catatan || '';
+      }
     });
+    S.setoranMode = 'individual';
   } else {
+    const different = getFilteredStudents().filter(student => {
+      const draft = getSetoranDraft(student);
+      return draft.include && !draft.saved && (draft.detail !== getSharedSetoranDetail() || draft.tipe !== S.setoranData.tipe || draft.subTipe !== S.setoranData.subTipe);
+    });
+    if (different.length && !confirm('Mode materi bersama akan memakai satu materi untuk semua santri terpilih, termasuk yang saat ini memiliki detail berbeda. Lanjutkan?')) return;
     S.setoranData.studentIds = getFilteredStudents().filter(student => {
       const draft = getSetoranDraft(student);
       return draft.include && !draft.saved;
     }).map(student => Number(student.id));
+    S.setoranMode = 'massal';
   }
   render();
 }
@@ -1365,7 +1395,7 @@ function viewSantri() {
     '<h3 class="font-black mb-3">' + (S.editingSantri.id ? 'Edit santri' : 'Tambah santri') + '</h3>' +
     '<label class="block text-xs font-bold mb-2">Nama<input type="text" required value="' + esc(S.editingSantri.name) + '" oninput="S.editingSantri.name=this.value" class="mt-1 w-full rounded-lg border p-3 text-base dark:bg-gray-700 dark:border-gray-600"></label>' +
     '<label class="block text-xs font-bold mb-2">Kelas / kelompok<input type="text" required value="' + esc(S.editingSantri.kelas) + '" oninput="S.editingSantri.kelas=this.value" class="mt-1 w-full rounded-lg border p-3 text-base dark:bg-gray-700 dark:border-gray-600"></label>' +
-    '<label class="block text-xs font-bold mb-3">PIN ' + (S.editingSantri.id ? 'baru (kosongkan jika tidak diubah)' : 'santri') + '<details class="mb-3 rounded-xl bg-gray-50 dark:bg-gray-700 p-3"><summary class="cursor-pointer text-sm font-bold">Identitas & kontak wali (opsional)</summary>' +
+    '<details class="mb-3 rounded-xl bg-gray-50 dark:bg-gray-700 p-3"><summary class="cursor-pointer text-sm font-bold">Identitas & kontak wali (opsional)</summary>' +
     '<label class="block text-xs font-bold mt-3">Program<input type="text" value="' + esc(S.editingSantri.program || '') + '" oninput="S.editingSantri.program=this.value" placeholder="Iqra / Tahsin / Tahfidz / Al-Quran" class="mt-1 w-full rounded-lg border p-3 text-base dark:bg-gray-800 dark:border-gray-600"></label>' +
     '<label class="block text-xs font-bold mt-2">Jenis kelamin<select onchange="S.editingSantri.jenisKelamin=this.value" class="mt-1 w-full rounded-lg border p-3 text-base dark:bg-gray-800 dark:border-gray-600"><option value="">Belum diisi</option><option value="L" ' + (S.editingSantri.jenisKelamin==='L'?'selected':'') + '>Laki-laki</option><option value="P" ' + (S.editingSantri.jenisKelamin==='P'?'selected':'') + '>Perempuan</option></select></label>' +
     '<label class="block text-xs font-bold mt-2">Tanggal lahir<input type="date" value="' + esc(S.editingSantri.tanggalLahir || '') + '" oninput="S.editingSantri.tanggalLahir=this.value" class="mt-1 w-full rounded-lg border p-3 text-base dark:bg-gray-800 dark:border-gray-600"></label>' +
