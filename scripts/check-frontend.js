@@ -54,7 +54,7 @@ if (html.includes(leakedPinPattern)) throw new Error('PIN tidak boleh dimasukkan
 if (html.includes('cdn.tailwindcss.com')) throw new Error('Tailwind runtime CDN must not be loaded in production.');
 if (!html.includes('href="./styles.css"')) throw new Error('Local stylesheet is not linked.');
 if (serviceWorker.includes('tpq-bani-saleh-v7') === false || !serviceWorker.includes("'./styles.css'")) {
-  throw new Error('Service worker must cache the local stylesheet with cache v6.');
+  throw new Error('Service worker must cache the local stylesheet with cache v7.');
 }
 if (!html.includes('setTimeout(() => renderMainOnly(), 120)')) throw new Error('Search must update only the main content region.');
 if (!html.includes('S.rosterVersion || 0')) throw new Error('App shell reuse key must use roster version.');
@@ -80,6 +80,57 @@ for (const field of ['Jenis_Iqra','Jilid_Iqra','Halaman_Iqra','validateIqraPlace
 }
 if (!css.includes('.app-iqra-overview{') || !css.includes('.app-student-status.active{')) {
   throw new Error('Komponen distribusi Iqra/status santri belum memiliki styling.');
+}
+
+const helperStart = appScript.indexOf('function canonicalStudentProgram(');
+const helperEnd = appScript.indexOf('function getFilteredStudents(', helperStart);
+if (helperStart < 0 || helperEnd < 0) throw new Error('Fungsi pengelompokan santri tidak dapat diuji.');
+const helperSource = appScript.slice(helperStart, helperEnd);
+const sampleStudents = [
+  { id: 1, program: 'Iqra', jenisIqra: 'Iqra Hitam', jilidIqra: '2', halamanIqra: '10' },
+  { id: 2, program: 'Iqra Hijau', jenisIqra: 'Iqra Hijau', jilidIqra: '3', halamanIqra: '8' },
+  { id: 3, program: 'Tahsin', jenisIqra: '', jilidIqra: '' },
+  { id: 4, program: '', jenisIqra: '', jilidIqra: '' }
+];
+const testState = { santriProgramFilter: 'Iqra', santriBookFilter: 'Semua', santriJilidFilter: '2', absenData: {} };
+let confirmCalls = 0;
+const helpers = new Function('S','getFilteredStudents','showToast','confirm','render','esc',
+  helperSource + '\nreturn {canonicalStudentProgram,isIqraStudent,isQuranStudent,getFilteredSantriManagementRows,markAttendanceForProgram,renderIqraDistribution};'
+)(testState, () => sampleStudents, () => {}, () => { confirmCalls++; return true; }, () => {}, value => String(value));
+if (helpers.canonicalStudentProgram(sampleStudents[0]) !== 'Iqra' ||
+    helpers.canonicalStudentProgram(sampleStudents[2]) !== 'Tahsin' ||
+    !helpers.isQuranStudent(sampleStudents[2])) {
+  throw new Error('Normalisasi program santri gagal.');
+}
+const filteredIqra = helpers.getFilteredSantriManagementRows();
+if (filteredIqra.length !== 1 || filteredIqra[0].id !== 1) {
+  throw new Error('Filter program dan jilid Iqra tidak menghasilkan kelompok yang benar.');
+}
+if (!helpers.renderIqraDistribution(sampleStudents).includes('Iqra Hijau · Jilid 3')) {
+  throw new Error('Ringkasan distribusi jilid Iqra tidak terbentuk.');
+}
+helpers.markAttendanceForProgram('Iqra');
+if (confirmCalls !== 1 || Object.keys(testState.absenData).length !== 2 ||
+    testState.absenData[1].status !== 'Hadir' || testState.absenData[2].status !== 'Hadir') {
+  throw new Error('Aksi massal Iqra tidak memilih santri berdasarkan Program.');
+}
+
+const validatorStart = backend.indexOf('function validateIqraPlacement_(');
+const validatorEnd = backend.indexOf('\nfunction addSantri(', validatorStart);
+if (validatorStart < 0 || validatorEnd < 0) throw new Error('Validasi penempatan Iqra backend tidak ditemukan.');
+const validator = new Function('safeStr', backend.slice(validatorStart, validatorEnd) +
+  '\nreturn validateIqraPlacement_;')(value => String(value == null ? '' : value));
+validator('Iqra', 'Iqra Hitam', '4', '25');
+for (const invalid of [
+  ['Iqra', 'Kitab lain', '2', '10'],
+  ['Iqra', 'Iqra Hijau', '7', '10'],
+  ['Iqra', 'Iqra Hijau', '2', '0'],
+  ['Iqra', 'Iqra Hijau', '', '10'],
+  ['Tahsin', 'Iqra Hitam', '2', '10']
+]) {
+  let rejected = false;
+  try { validator(...invalid); } catch (error) { rejected = true; }
+  if (!rejected) throw new Error('Backend menerima penempatan Iqra yang tidak valid: ' + invalid.join('/'));
 }
 
 if (!manifest.theme_color || !manifest.background_color) throw new Error('PWA theme colors are missing.');
