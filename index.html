@@ -1509,43 +1509,43 @@ function renderSessionStudentCard(student) {
   };
   const statuses=['Lancar','Ada Koreksi','Perlu Ulang'];
   const statusButtons=statuses.map(status =>
-    \`<button type="button" onclick="setSessionEntry(\${student.id},'status','\${status}');setSessionEntry(\${student.id},'include',true);renderMainOnly()" class="app-entry-status \${value.include&&value.status===status?'active':''}">\${status}</button>\`
+    `<button type="button" onclick="setSessionEntry(${student.id},'status','${status}');setSessionEntry(${student.id},'include',true);renderMainOnly()" class="app-entry-status ${value.include&&value.status===status?'active':''}">${status}</button>`
   ).join('');
   const sub=value.tipe==='Bacaan'?['Iqra Hitam','Iqra Hijau','Al-Quran']:['Hafalan Surah','Hafalan Doa'];
   const editor=value.editing
-    ? \`<div class="app-session-editor">
+    ? `<div class="app-session-editor">
         <div class="grid grid-cols-2 gap-2">
-          <select aria-label="Jenis materi \${esc(student.name)}" onchange="setSessionEntry(\${student.id},'tipe',this.value);setSessionEntry(\${student.id},'subTipe',this.value==='Bacaan'?'Iqra Hitam':'Hafalan Surah');renderMainOnly()" class="app-select">
-            <option value="Bacaan" \${value.tipe==='Bacaan'?'selected':''}>Bacaan</option>
-            <option value="Hafalan" \${value.tipe==='Hafalan'?'selected':''}>Hafalan</option>
+          <select aria-label="Jenis materi ${esc(student.name)}" onchange="setSessionEntry(${student.id},'tipe',this.value);setSessionEntry(${student.id},'subTipe',this.value==='Bacaan'?'Iqra Hitam':'Hafalan Surah');renderMainOnly()" class="app-select">
+            <option value="Bacaan" ${value.tipe==='Bacaan'?'selected':''}>Bacaan</option>
+            <option value="Hafalan" ${value.tipe==='Hafalan'?'selected':''}>Hafalan</option>
           </select>
-          <select aria-label="Subjenis materi \${esc(student.name)}" onchange="setSessionEntry(\${student.id},'subTipe',this.value);renderMainOnly()" class="app-select">
-            \${sub.map(item=>\`<option value="\${item}" \${value.subTipe===item?'selected':''}>\${item}</option>\`).join('')}
+          <select aria-label="Subjenis materi ${esc(student.name)}" onchange="setSessionEntry(${student.id},'subTipe',this.value);renderMainOnly()" class="app-select">
+            ${sub.map(item=>`<option value="${item}" ${value.subTipe===item?'selected':''}>${item}</option>`).join('')}
           </select>
         </div>
         <label class="app-field-label">Detail setoran
-          <input value="\${esc(value.detail||'')}" oninput="setSessionEntry(\${student.id},'detail',this.value)" placeholder="Misalnya Jilid 2 halaman 8" class="app-input">
+          <input value="${esc(value.detail||'')}" oninput="setSessionEntry(${student.id},'detail',this.value)" placeholder="Misalnya Jilid 2 halaman 8" class="app-input">
         </label>
         <label class="app-field-label">Catatan guru (opsional)
-          <input value="\${esc(value.catatan||'')}" oninput="setSessionEntry(\${student.id},'catatan',this.value)" placeholder="Koreksi bacaan atau hafalan" class="app-input">
+          <input value="${esc(value.catatan||'')}" oninput="setSessionEntry(${student.id},'catatan',this.value)" placeholder="Koreksi bacaan atau hafalan" class="app-input">
         </label>
-      </div>\`
+      </div>`
     : '';
-  return \`<article class="app-session-student-card">
+  return `<article class="app-session-student-card">
     <div class="app-session-student-head">
       <label class="app-session-student-identity">
-        <input type="checkbox" \${value.include?'checked':''} onchange="setSessionEntry(\${student.id},'include',this.checked);renderMainOnly()">
+        <input type="checkbox" ${value.include?'checked':''} onchange="setSessionEntry(${student.id},'include',this.checked);renderMainOnly()">
         <span class="app-session-student-copy">
-          <b>\${esc(student.name)}</b>
-          <small>\${esc(student.kelas||'')}</small>
-          <span class="app-session-student-detail">\${esc(value.detail||'Materi umum belum diterapkan')}</span>
+          <b>${esc(student.name)}</b>
+          <small>${esc(student.kelas||'')}</small>
+          <span class="app-session-student-detail">${esc(value.detail||'Materi umum belum diterapkan')}</span>
         </span>
       </label>
-      <button type="button" onclick="toggleSessionEntryEdit(\${student.id})" class="app-entry-edit">\${value.editing?'Tutup':'Ubah detail'}</button>
+      <button type="button" onclick="toggleSessionEntryEdit(${student.id})" class="app-entry-edit">${value.editing?'Tutup':'Ubah detail'}</button>
     </div>
-    <div class="app-entry-status-row">\${statusButtons}</div>
-    \${editor}
-  </article>\`;
+    <div class="app-entry-status-row">${statusButtons}</div>
+    ${editor}
+  </article>`;
 }
 
 function setSessionEntry(id,field,value) {
