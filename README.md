@@ -5,6 +5,7 @@ Aplikasi pengelolaan pembelajaran TPQ Bani Saleh Cicadas. GitHub Pages menyajika
 ## Struktur
 
 - `index.html` — aplikasi web mobile-first.
+- `styles.css` — utility CSS lokal dan token warna untuk mode terang/gelap; tidak memerlukan Tailwind runtime CDN.
 - `Code.gs` — backend Google Apps Script; ID spreadsheet tidak disimpan di source publik.
 - `manifest.json` — metadata instalasi PWA.
 - `sw.js` — app shell cache dan fallback offline.
@@ -36,20 +37,23 @@ Hasil individual menggunakan status Lancar, Ada Koreksi, dan Perlu Ulang. Poin a
 
 ## Prinsip tampilan dan pengalaman guru
 
-Antarmuka menggunakan pola aplikasi kelas yang mudah dipindai: identitas kelas selalu terlihat, navigasi inti konsisten, ringkasan visual singkat, dan satu tindakan utama yang jelas. Inspirasi alur dan pendekatan kelas diambil dari ClassDojo, tetapi warna, komponen, dan konten disesuaikan untuk kebutuhan Mutabaah TPQ Bani Saleh. Fitur komunikasi keluarga/portofolio ClassDojo tidak ditiru sebagai fitur semu.
+Antarmuka memakai pola aplikasi kelas yang mudah dipindai: identitas kelas jelas, daftar santri mudah ditemukan, satu tindakan utama menonjol, dan detail lanjutan hanya dibuka saat diperlukan. ClassDojo menjadi referensi pendekatan pengelolaan kelas dan penghematan langkah guru, bukan salinan merek atau aset.
 
 ## Kecepatan dan keamanan
 
-- Roster dipaginasi dan hasil filter di-cache pada browser.
-- Font eksternal dihilangkan; antarmuka memakai font sistem.
-- Tailwind Play CDN dimuat secara `defer` agar tidak memblokir parsing halaman.
-- Roster diurutkan sekali saat data berubah; pencarian berikutnya hanya menyaring hasil terurut yang tersimpan.
-- Cache PWA dinaikkan ke v5 untuk shell tampilan terbaru.
-- Beranda memakai satu panggilan `getHomeData`.
-- Poin dan setoran batch menggunakan request ID untuk melindungi pengiriman ulang dengan payload sama.
-- Presensi memakai upsert berdasarkan tanggal kegiatan dan ID santri; koreksi Hadir menyesuaikan poin otomatis.
-- PIN/password tidak dipaparkan ke frontend roster.
+- Tailwind Play CDN runtime dihapus; utilitas CSS dipaketkan lokal di `styles.css`.
+- Service worker mem-cache `styles.css` bersama app shell (cache v6), jadi aset antarmuka dapat dipakai ulang setelah kunjungan pertama.
+- Pencarian hanya memperbarui konten utama; header, filter kelas, dan navigasi tidak dibangun ulang saat mengetik.
+- Render dalam halaman memakai shell yang dipertahankan selama rute/akses/kelompok tidak berubah.
+- Roster diurutkan sekali saat data berubah, lalu hasil pencarian memanfaatkan cache filter.
+- Kartu setoran menampilkan hasil belajar lebih dulu; detail/catatan individual dibuka saat perlu.
+- Input rentang ayat Al-Qur'an memakai angka awal/akhir tervalidasi, tidak membuat ratusan opsi dropdown.
+- Dashboard backend di-cache sesuai lingkup kelas guru yang diizinkan; cache dibersihkan setiap ada mutasi data.
+- Beranda memakai satu endpoint gabungan `getHomeData`; poin dan setoran batch memakai request ID untuk mencegah duplikasi retry.
+- Presensi memakai upsert tanggal kegiatan + ID santri; koreksi status Hadir menyesuaikan poin otomatis.
+- PIN/password tidak dikirim ke roster frontend.
 
+Kontras teks utama, sekunder, dan status diperiksa terhadap latar tema terang/gelap. Pengujian ini berupa pemeriksaan source dan rasio warna, bukan pengukuran Lighthouse pada perangkat Android fisik.
 ## Pemeriksaan
 
 Jalankan:
