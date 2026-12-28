@@ -1,6 +1,6 @@
 // Service Worker — TPQ Bani Saleh Cicadas
 // Cache version incremented so installed clients discard the older shell.
-const CACHE_NAME = 'tpq-bani-saleh-v2';
+const CACHE_NAME = 'tpq-bani-saleh-v3';
 const APP_SHELL = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', event => {
