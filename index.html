@@ -577,6 +577,13 @@ async function goto(v) {
   if (!isAdminSession() && v==='pengaturan') {
     showToast('Pengaturan hanya dapat dibuka admin.', 'warn'); return;
   }
+  if (S.view === 'sesi' && S.sesiTab === 'setoran' && v !== 'sesi') {
+    const pendingSession = getFilteredStudents().some(student => {
+      const draft = getSetoranDraft(student);
+      return draft.include && !draft.saved;
+    });
+    if (pendingSession && !confirm('Masih ada setoran sesi ini yang belum disimpan. Tetap pindah halaman?')) return;
+  }
   if (['setoran','absensi'].includes(S.view) && v!=='sesi' && S.setoranData.studentIds.length) {
     if (!confirm('Ada santri yang sudah dipilih untuk setoran. Pindah halaman?')) return;
   }
@@ -647,8 +654,7 @@ function prepareSesiSetoran(doRender=true) {
     const attendance = S.absenData[student.id] || {};
     if (attendance.status === 'Hadir') {
       const draft = getSetoranDraft(student);
-      draft.saved = false;
-      draft.include = true;
+      if (!draft.saved) draft.include = true;
     }
   });
   S.sesiSetoranPrepared = true;
