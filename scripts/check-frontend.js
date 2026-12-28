@@ -16,7 +16,9 @@ const requiredFunctions = [
   'submitSessionAttendance', 'submitSessionSetoran',
   'archiveStudent', 'restoreStudent', 'loadUsers',
   'saveUserAccount', 'deleteUserAccount', 'openStudentEditor',
-  'openUserEditor', 'loadReportData'
+  'openUserEditor', 'loadReportData',
+  'canonicalStudentProgram', 'isIqraStudent', 'isQuranStudent',
+  'getFilteredSantriManagementRows', 'renderIqraDistribution', 'markAttendanceForProgram'
 ];
 for (const name of requiredFunctions) {
   if (!new RegExp('function\\s+' + name + '\\s*\\(').test(appScript)) {
@@ -51,7 +53,7 @@ if (html.includes(leakedPinPattern)) throw new Error('PIN tidak boleh dimasukkan
 // Production styling and rendering safeguards.
 if (html.includes('cdn.tailwindcss.com')) throw new Error('Tailwind runtime CDN must not be loaded in production.');
 if (!html.includes('href="./styles.css"')) throw new Error('Local stylesheet is not linked.');
-if (serviceWorker.includes('tpq-bani-saleh-v6') === false || !serviceWorker.includes("'./styles.css'")) {
+if (serviceWorker.includes('tpq-bani-saleh-v7') === false || !serviceWorker.includes("'./styles.css'")) {
   throw new Error('Service worker must cache the local stylesheet with cache v6.');
 }
 if (!html.includes('setTimeout(() => renderMainOnly(), 120)')) throw new Error('Search must update only the main content region.');
@@ -65,6 +67,21 @@ for (const token of ['--tpq-page:', '--tpq-surface:', '--tpq-text-strong:', '--t
   if (!css.includes(token)) throw new Error('Required semantic theme token/component missing: ' + token);
 }
 new Function(backend);
+
+if (!html.includes('S.santriProgramFilter') || !html.includes('S.santriJilidFilter') ||
+    !html.includes('jenisIqra:student.jenisIqra') || !html.includes('jilidIqra:student.jilidIqra')) {
+  throw new Error('Filter program/jilid dan penempatan Iqra pada form santri belum lengkap.');
+}
+if (/\/(?:iqra|qur)\/i\.test\(s\.kelas\)/.test(html)) {
+  throw new Error('Program Iqra/Al-Quran tidak boleh ditebak dari nama kelas.');
+}
+for (const field of ['Jenis_Iqra','Jilid_Iqra','Halaman_Iqra','validateIqraPlacement_']) {
+  if (!backend.includes(field)) throw new Error('Backend belum mendukung penempatan Iqra terstruktur: ' + field);
+}
+if (!css.includes('.app-iqra-overview{') || !css.includes('.app-student-status.active{')) {
+  throw new Error('Komponen distribusi Iqra/status santri belum memiliki styling.');
+}
+
 if (!manifest.theme_color || !manifest.background_color) throw new Error('PWA theme colors are missing.');
 
 function relativeLuminance(hex) {
