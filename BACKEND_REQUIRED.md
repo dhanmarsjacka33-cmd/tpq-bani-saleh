@@ -1,61 +1,49 @@
-# Backend work required to complete the Mutabaah improvements
+# Status backend dan pekerjaan lanjutan
 
-The GitHub repository currently contains only the static frontend (`index.html`), PWA manifest, and service worker. The frontend calls a Google Apps Script deployment through `API_URL`, but the Apps Script source and spreadsheet schema are not present here. The following items therefore cannot be safely implemented or verified from this repository alone.
+Frontend GitHub Pages memanggil Google Apps Script melalui konstanta `API_URL` di `index.html`. Source backend yang telah disesuaikan diberikan sebagai file `Code.gs` terpisah, bukan disimpan di repository publik karena file itu berisi konfigurasi ID spreadsheet.
 
-## P0 — data safety and access control
+## Perbaikan backend yang tersedia pada file Code.gs terpisah
 
-1. **Server-side role authorization**
-   - Enforce teacher/admin/student permissions inside every Apps Script action.
-   - A student session must only read that student's own profile, attendance, points, setoran, and report.
-   - Do not rely on hidden frontend menu items as an authorization boundary.
-2. **Credential handling**
-   - Do not return a student's PIN in `getInitialData` or any roster response.
-   - Store/verify credentials using an appropriate one-way hash and rate-limit PIN attempts.
-3. **Attendance integrity**
-   - Validate the teacher's allowed class/assignment on the server.
-   - Upsert only the submitted roster records for the selected date/session; a filtered class save must never overwrite another class.
-   - Prevent duplicate attendance by a stable key such as student ID + date + session.
-   - Record who made or corrected each attendance entry.
-4. **Student archival**
-   - Add a soft-archive/deactivate action with a status and effective date.
-   - Never hard-delete student rows that are referenced by attendance, setoran, points, or reports.
-   - Keep historical class/group assignments so past reports do not change when a student moves.
+- `getInitialData` mewajibkan sesi admin dan tidak lagi mengirim PIN santri ke browser.
+- Santri hanya dapat membuka rapornya sendiri; akun admin dapat membuka rapor santri mana pun.
+- `getHomeData` menggabungkan data roster, aturan poin, dan dashboard sehingga frontend cukup melakukan satu request saat membuka beranda.
+- `saveAttendance` melakukan upsert berdasarkan tanggal + ID santri. Menyimpan status Hadir yang sama berulang kali tidak memberi poin otomatis berulang.
+- Saat status yang sebelumnya Hadir dikoreksi menjadi Sakit/Izin/Alfa, poin Hadir otomatis dibalik dan koreksinya dicatat pada log poin.
+- Penyimpanan poin dan setoran per santri memiliki endpoint batch agar detail tiap santri dapat berbeda dengan satu request.
+- Penyimpanan poin utama menggunakan pembacaan/penulisan rentang spreadsheet secara massal untuk mengurangi pemanggilan Spreadsheet service.
+- Mengedit data santri dengan kolom PIN kosong tidak menghapus PIN yang sudah ada.
+- Pembersihan sesi tidak lagi memindai semua properti saat setiap login.
 
-## P1 — complete student and learning data
+## Perbaikan frontend pada branch ini
 
-1. **Student profile fields**
-   - Keep a permanent student ID.
-   - Add gender, date/place of birth, parent/guardian names, guardian WhatsApp, enrollment date, academic year, status, and assigned class/group/teacher as appropriate.
-   - Make optional fields explicitly optional and validate required fields server-side.
-2. **Setoran entries**
-   - Accept a learning date, student ID, teacher ID, type/subtype, structured material details, fluency result, notes, and an idempotency key.
-   - Add a true batch endpoint that accepts different setoran details for different students in one request.
-   - Validate Iqra page/jilid and Quran surah/ayat ranges on the server.
-3. **Points**
-   - Provide one batch operation for per-student point entries.
-   - Make repeated submits idempotent so a retry after a timeout cannot duplicate points.
-4. **Reports**
-   - Add date-range, class, group, student, and learning-type filters to setoran recaps.
-   - Return complete period history rather than only a latest-entry summary.
-   - Include structured learning progress for Iqra, Quran, memorization, murajaah, and teacher evaluation where those records exist.
-   - Distinguish missing assessments from a numeric score of zero.
-5. **Audit trail**
-   - Record actor, timestamp, action, target ID, and before/after values for profile changes, attendance corrections, point changes, setoran edits, and archival.
+- Daftar presensi menampilkan 30 santri per halaman.
+- Form poin dan setoran individual menampilkan 15 santri per halaman.
+- Daftar data santri menampilkan 30 santri per halaman.
+- Login menampilkan kerangka aplikasi segera setelah autentikasi berhasil.
+- Beranda dimuat dengan satu request `getHomeData`, bukan dua request terpisah.
+- Poin individual dan setoran individual dikirim melalui satu endpoint batch.
+- Request API memiliki batas waktu dan pesan error koneksi yang lebih mudah dipahami.
+- Kolom PIN pada form edit selalu kosong; PIN lama tidak pernah dipaparkan kembali ke frontend.
+- Service worker menggunakan cache versi baru agar perangkat membuang app shell lama.
 
-## P2 — offline and performance
+## Hal yang masih perlu dikerjakan
 
-1. Add a server endpoint that accepts batched records and returns success/failure for each record.
-2. Use idempotency keys before enabling offline write queues.
-3. Add a reconciliation endpoint for safely syncing queued attendance/setoran after connectivity returns.
-4. Apply pagination or date windows to large report queries.
+1. Password admin/PIN santri pada kode yang disediakan masih mengikuti mekanisme lama. Belum ada hash satu arah, rate-limit percobaan login, maupun mekanisme reset yang kuat. Ganti kredensial bawaan sebelum pemakaian dan rencanakan peningkatan autentikasi terpisah.
+2. Endpoint batch belum memakai idempotency key permanen. Hindari menekan tombol simpan berulang kali ketika indikator masih memproses; backend menolak request paralel melalui lock, tetapi retry setelah timeout server tetap perlu pengamanan lanjutan.
+3. Belum ada soft-archive/nonaktif santri. Jangan menghapus baris santri yang masih terkait riwayat.
+4. Belum ada pengaturan akses guru berdasarkan halaqah/kelas pada backend ini; akun yang masuk melalui `loginAdmin` memiliki hak admin.
+5. Validasi terstruktur Iqra dan surah/ayat masih perlu ditambahkan di server, bukan hanya frontend.
+6. Audit perubahan profil dan laporan before/after belum tersedia.
+7. Offline hanya untuk membuka shell aplikasi; penyimpanan tetap memerlukan internet.
 
-## Verification required after the Apps Script source is available
+## Urutan penerapan yang aman
 
-- Verify the exact response shape and role names returned by `loginAdmin` and `loginSantri`.
-- Verify whether `saveAttendance` performs an upsert or appends duplicates.
-- Verify whether `saveSetoranMassal`, `savePointsMulti`, and `saveCustomPoints` accept multiple student IDs and are safe to retry.
-- Verify the profile update API does not clear a PIN when the PIN field is omitted.
-- Verify server-side permissions for every exposed action.
-- Run test cases against a copy of the production spreadsheet before deploying any backend change.
+1. Buat salinan spreadsheet terlebih dahulu.
+2. Buka project Google Apps Script yang digunakan endpoint pada `API_URL`.
+3. Ganti isi file backend dengan file `Code.gs` hasil perbaikan dari percakapan ini. Jangan mengubah ID spreadsheet ke ID baru; pastikan tetap menunjuk ke database yang benar.
+4. Jalankan pemeriksaan sintaks dan uji fungsi pada salinan spreadsheet. Jangan menjalankan `setupDatabase` pada database produksi tanpa memastikan struktur sheet.
+5. Di **Deploy → Manage deployments**, edit deployment web app yang sudah digunakan dan terbitkan versi baru. Dengan mengedit deployment lama, URL `/exec` biasanya tetap sama. Bila membuat deployment baru, konstanta `API_URL` di frontend wajib diganti dengan URL baru.
+6. Setelah backend siap, review dan merge Pull Request #2 agar GitHub Pages menyajikan frontend baru.
+7. Buka aplikasi, lakukan refresh penuh atau tutup-buka PWA, kemudian uji login guru, dashboard, presensi, poin, setoran individual, rapor, dan koreksi presensi.
 
-**Important:** Until the Apps Script code and schema are reviewed, do not claim that server-side authorization, soft deletion, new profile fields, offline writes, or full report filtering are complete.
+**Penting:** Perubahan pada branch dan file backend belum diterapkan ke aplikasi live. Jangan menganggap versi produksi sudah berubah sebelum backend dideploy dan PR frontend di-merge. Uji dahulu pada salinan spreadsheet.
