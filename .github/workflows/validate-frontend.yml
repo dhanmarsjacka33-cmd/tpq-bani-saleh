@@ -1,0 +1,20 @@
+name: Validate TPQ Bani Saleh frontend
+
+on:
+  push:
+    branches: [main, feat/session-first-learning-workflow-20261228]
+  pull_request:
+    branches: [main]
+
+jobs:
+  frontend-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check frontend syntax and API contract
+        run: node scripts/check-frontend.js
