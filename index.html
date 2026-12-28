@@ -358,7 +358,8 @@ async function submitAbsen() {
   if (incomplete.length) return showToast(`${incomplete.length} santri belum ditentukan statusnya. Lengkapi sebelum menyimpan.`, 'warn');
   if (S.absenError) return showToast('Muat ulang presensi terlebih dahulu sebelum menyimpan.', 'error');
   const recs = target.map(s => ({studentId:Number(s.id),status:S.absenData[s.id].status,keterangan:S.absenData[s.id].keterangan || ''}));
-  if (!confirm(`Simpan presensi ${target.length} santri untuk ${S.absenTanggal}${S.filterKelas ? ' · kelas ' + S.filterKelas : ' · semua kelas'}?`)) return;
+  const searchNote = S.searchTerm ? ' · hasil pencarian "' + S.searchTerm + '"' : '';
+  if (!confirm(`Simpan presensi ${target.length} santri untuk ${S.absenTanggal}${S.filterKelas ? ' · kelas ' + S.filterKelas : ' · semua kelas'}${searchNote}? Santri di luar filter tidak ikut diubah.`)) return;
   S.submitting = true; render();
   try {
     await api('saveAttendance', {tanggal:S.absenTanggal, records:recs});
@@ -1454,7 +1455,15 @@ async function saveManagedUser() {
   if (S.editingUser && draft.password && draft.password.length < 8) return showToast('Password baru minimal 8 karakter.', 'warn');
   try {
     if (S.editingUser) {
+      const editingSelf = String(S.editingUser).toLowerCase() === String(S.user && S.user.data && S.user.data.username || '').toLowerCase();
       await api('updateUser', S.editingUser, {name:draft.name,password:draft.password,role:draft.role,kelas:draft.kelas});
+      if (editingSelf) {
+        setToken(''); saveUser(null); S.user = null;
+        S.editingUser = ''; S.userDraft = {username:'',name:'',password:'',role:'guru',kelas:''};
+        showToast('Akun Anda diperbarui. Silakan masuk kembali menggunakan kredensial baru.', 'success');
+        render();
+        return;
+      }
       showToast('Akun diperbarui.', 'success');
     } else {
       await api('addUser', draft);
