@@ -1,8 +1,48 @@
-// Set Script Property SPREADSHEET_ID pada Apps Script sebelum deploy.
+/**
+ * Mengambil ID spreadsheet tanpa menyimpan ID rahasia di source code.
+ * Prioritas: Script Properties. Untuk project yang terikat ke spreadsheet,
+ * gunakan spreadsheet aktif sebagai fallback dan simpan otomatis.
+ */
 function getSpreadsheetId_() {
-  const id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
-  if (!id) throw new Error('Konfigurasi SPREADSHEET_ID belum diatur pada Script Properties.');
+  const props = PropertiesService.getScriptProperties();
+  let id = String(props.getProperty('SPREADSHEET_ID') || '').trim();
+
+  if (!id) {
+    try {
+      const activeSpreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+      if (activeSpreadsheet) {
+        id = String(activeSpreadsheet.getId() || '').trim();
+        if (id) props.setProperty('SPREADSHEET_ID', id);
+      }
+    } catch (error) {
+      // Project standalone tidak memiliki active spreadsheet; lanjut ke pesan konfigurasi.
+    }
+  }
+
+  if (!id) {
+    throw new Error(
+      'Spreadsheet belum terhubung. Atur Script Property SPREADSHEET_ID di Apps Script > Project Settings > Script Properties. Isi nilainya dengan ID dari URL Google Spreadsheet TPQ Bani Saleh (bagian setelah /d/). Jangan masukkan ID ke source code publik.'
+    );
+  }
   return id;
+}
+
+/**
+ * Jalankan sekali dari editor untuk project Apps Script yang terikat langsung
+ * ke spreadsheet. ID akan disimpan sebagai Script Property, bukan di source.
+ */
+function configureSpreadsheetIdFromActive() {
+  const activeSpreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  if (!activeSpreadsheet) {
+    throw new Error('Project GAS ini tidak terikat ke spreadsheet. Atur SPREADSHEET_ID melalui Project Settings > Script Properties.');
+  }
+  const id = String(activeSpreadsheet.getId() || '').trim();
+  if (!id) throw new Error('ID spreadsheet aktif tidak ditemukan.');
+  // Validasi akses sebelum menyimpan konfigurasi.
+  const spreadsheet = SpreadsheetApp.openById(id);
+  PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', id);
+  invalidateCache();
+  return 'SPREADSHEET_ID tersimpan untuk spreadsheet: ' + spreadsheet.getName();
 }
 const SESSION_TTL_SECONDS = 2592000; // 30 hari
 const LOCK_TIMEOUT_MS = 15000;
