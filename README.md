@@ -5,6 +5,7 @@ Aplikasi pengelolaan pembelajaran TPQ Bani Saleh Cicadas. GitHub Pages menyajika
 ## Struktur
 
 - `index.html` — aplikasi web mobile-first.
+- `Code.gs` — backend Google Apps Script; ID spreadsheet tidak disimpan di source publik.
 - `manifest.json` — metadata instalasi PWA.
 - `sw.js` — app shell cache dan fallback offline.
 - `scripts/check-frontend.js` — pemeriksaan sintaks frontend, endpoint API, rute utama, dan alur transaksi.
@@ -50,15 +51,17 @@ Jalankan:
 node scripts/check-frontend.js
 ```
 
-Pemeriksaan backend rilis dilakukan dengan harness simulasi terpisah (file privat, tidak disimpan di repository karena backend mengandung konfigurasi spreadsheet). Pengujian simulasi mencakup login dan throttling, pembatasan akses peran/kelas, presensi, koreksi poin, transaksi idempotent, laporan periode, serta arsip dan pemulihan.
+Source backend `Code.gs` tersedia di repository tanpa ID spreadsheet. Uji runtime Apps Script dan spreadsheet produksi tetap harus dilakukan di project GAS yang digunakan aplikasi.
 
 ## Penerapan
 
-1. Buat salinan spreadsheet.
-2. Perbarui Apps Script dengan file rilis `Code.gs` yang disediakan terpisah.
-3. Uji di salinan spreadsheet dan deploy versi baru pada deployment Web App yang sama.
-4. Jalankan pemeriksaan PR dan review perubahan.
-5. Merge ke `main`; GitHub Pages menerbitkan frontend.
-6. Refresh PWA pada perangkat dan uji login, sesi, progres, laporan, arsip, serta akun guru.
+1. Buat salinan spreadsheet terlebih dahulu.
+2. Buka project Apps Script yang menjadi target `API_URL` di aplikasi.
+3. Salin source `Code.gs` dari repository ke project Apps Script tersebut.
+4. Buka **Project Settings → Script Properties** dan tambahkan properti `SPREADSHEET_ID`. Isi dengan ID spreadsheet TPQ Bani Saleh, yaitu bagian di antara `/d/` dan `/edit` pada URL Google Spreadsheet. Untuk project yang terikat langsung ke spreadsheet, backend juga mencoba mendeteksi spreadsheet aktif dan menyimpannya otomatis.
+5. Jangan menyimpan ID spreadsheet di source code atau repository publik.
+6. Uji di salinan spreadsheet terlebih dahulu, lalu deploy versi baru melalui **Deploy → Manage deployments → Edit** pada deployment Web App yang sama agar URL `/exec` tidak berubah.
+7. Jalankan pemeriksaan PR, review, dan merge ke `main`; GitHub Pages menerbitkan frontend.
+8. Refresh PWA pada perangkat dan uji login, sesi, progres, laporan, arsip, serta akun guru.
 
 PWA hanya menyimpan kerangka aplikasi. Login, data, dan penyimpanan tetap memerlukan internet. Jangan menganggap aplikasi produksi sudah berubah sebelum backend dideploy dan frontend di-merge.
