@@ -47,7 +47,7 @@ function configureSpreadsheetIdFromActive() {
 const SESSION_TTL_SECONDS = 2592000; // 30 hari
 const LOCK_TIMEOUT_MS = 15000;
 const CACHE_TTL_SECONDS = 300;
-const INITIAL_DATA_CACHE_KEY = 'initial_data_v2';
+const INITIAL_DATA_CACHE_KEY = 'initial_data_v3';
 const DASHBOARD_CACHE_KEY = 'dashboard_data_v1';
 const DASHBOARD_CACHE_TTL = 90;
 const DASHBOARD_SCOPE_INDEX_KEY = 'dashboard_scope_cache_keys_v1';
@@ -118,6 +118,9 @@ function ensureAppSchema() {
     ensureColumn(santri, 'Tanggal_Lahir');
     ensureColumn(santri, 'Nama_Wali');
     ensureColumn(santri, 'WhatsApp_Wali');
+    ensureColumn(santri, 'Jenis_Iqra');
+    ensureColumn(santri, 'Jilid_Iqra');
+    ensureColumn(santri, 'Halaman_Iqra');
   }
   if (users) {
     ensureColumn(users, 'Role');
@@ -136,7 +139,10 @@ function santriColumns() {
     gender: ensureColumn(sheet, 'Jenis_Kelamin'),
     birthDate: ensureColumn(sheet, 'Tanggal_Lahir'),
     guardianName: ensureColumn(sheet, 'Nama_Wali'),
-    guardianPhone: ensureColumn(sheet, 'WhatsApp_Wali')
+    guardianPhone: ensureColumn(sheet, 'WhatsApp_Wali'),
+    iqraType: ensureColumn(sheet, 'Jenis_Iqra'),
+    iqraLevel: ensureColumn(sheet, 'Jilid_Iqra'),
+    iqraPage: ensureColumn(sheet, 'Halaman_Iqra')
   };
 }
 function sessionDateKey(value, fallback) {
@@ -235,6 +241,9 @@ function getAllStudentRecords() {
       kelas: safeStr(values[i][5]),
       status: safeStr(values[i][cols.status - 1]) || 'Aktif',
       program: safeStr(values[i][cols.program - 1]),
+      jenisIqra: safeStr(values[i][cols.iqraType - 1]),
+      jilidIqra: safeStr(values[i][cols.iqraLevel - 1]),
+      halamanIqra: safeStr(values[i][cols.iqraPage - 1]),
       jenisKelamin: safeStr(values[i][cols.gender - 1]),
       tanggalLahir: sessionDateKey(values[i][cols.birthDate - 1], ''),
       namaWali: safeStr(values[i][cols.guardianName - 1]),
@@ -472,7 +481,9 @@ function getInitialData(token) {
   const allowed = allowedClassMap(session) || {};
   const students = base.students.filter(student => allowed[safeStr(student.kelas).trim().toLowerCase()]).map(student => ({
     id: student.id, name: student.name, points: student.points, badge: student.badge,
-    kelas: student.kelas, status: student.status, program: student.program, lastSetoran: student.lastSetoran
+    kelas: student.kelas, status: student.status, program: student.program,
+    jenisIqra: student.jenisIqra, jilidIqra: student.jilidIqra, halamanIqra: student.halamanIqra,
+    lastSetoran: student.lastSetoran
   }));
   return { students, pointRules: base.pointRules };
 }
@@ -1118,12 +1129,28 @@ function generateRaporText(token, sid, startDateStr, endDateStr) {
   return { text, student: report.student };
 }
 
+function validateIqraPlacement_(program, jenisIqra, jilidIqra, halamanIqra) {
+  const programText = safeStr(program).trim();
+  const bookType = safeStr(jenisIqra).trim();
+  const level = safeStr(jilidIqra).trim();
+  const page = safeStr(halamanIqra).trim();
+  if (bookType && !['Iqra Hitam', 'Iqra Hijau'].includes(bookType)) throw new Error('Jenis buku Iqra harus Iqra Hitam atau Iqra Hijau.');
+  if (level && !/^[1-6]$/.test(level)) throw new Error('Jilid Iqra harus antara 1 sampai 6.');
+  if (page && !/^[1-9]\d*$/.test(page)) throw new Error('Halaman Iqra harus berupa angka lebih dari 0.');
+  if (page && !level) throw new Error('Pilih jilid Iqra sebelum mengisi halaman.');
+  if ((bookType || level || page) && !/iqra/i.test(programText)) throw new Error('Penempatan Iqra hanya dapat diisi bila Program santri adalah Iqra.');
+}
 function addSantri(token, p) {
   verifySession(token, 'admin');
   if (!p || !safeStr(p.name).trim() || !safeStr(p.kelas).trim()) throw new Error('Nama dan kelas santri wajib diisi.');
   return withLock(() => {
     const sheet = getSheetOrThrow('SANTRI');
     const cols = santriColumns();
+    const program = safeStr(p.program).trim();
+    const jenisIqra = safeStr(p.jenisIqra).trim();
+    const jilidIqra = safeStr(p.jilidIqra).trim();
+    const halamanIqra = safeStr(p.halamanIqra).trim();
+    validateIqraPlacement_(program, jenisIqra, jilidIqra, halamanIqra);
     const id = getNextId(sheet);
     const pin = safeStr(p.pin).trim() || generateRandomPin();
     const salt = Utilities.getUuid();
@@ -1131,7 +1158,10 @@ function addSantri(token, p) {
     const row = new Array(sheet.getLastColumn()).fill('');
     row[0] = id; row[1] = safeStr(p.name).trim(); row[2] = 0; row[3] = safeStr(p.badge) || 'Berkembang'; row[4] = storedPin; row[5] = safeStr(p.kelas).trim();
     row[cols.status - 1] = 'Aktif'; row[cols.masuk - 1] = formatDateKey(new Date());
-    row[cols.program - 1] = safeStr(p.program).trim();
+    row[cols.program - 1] = program;
+    row[cols.iqraType - 1] = jenisIqra;
+    row[cols.iqraLevel - 1] = jilidIqra;
+    row[cols.iqraPage - 1] = halamanIqra;
     row[cols.gender - 1] = safeStr(p.jenisKelamin).trim();
     row[cols.birthDate - 1] = safeStr(p.tanggalLahir).trim();
     row[cols.guardianName - 1] = safeStr(p.namaWali).trim();
@@ -1148,6 +1178,12 @@ function updateSantri(token, id, p) {
     const data = sheet.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
       if (safeInt(data[i][0]) !== safeInt(id)) continue;
+      const cols = santriColumns();
+      const nextProgram = p.program !== undefined ? safeStr(p.program).trim() : safeStr(data[i][cols.program - 1]);
+      const nextBook = p.jenisIqra !== undefined ? safeStr(p.jenisIqra).trim() : safeStr(data[i][cols.iqraType - 1]);
+      const nextLevel = p.jilidIqra !== undefined ? safeStr(p.jilidIqra).trim() : safeStr(data[i][cols.iqraLevel - 1]);
+      const nextPage = p.halamanIqra !== undefined ? safeStr(p.halamanIqra).trim() : safeStr(data[i][cols.iqraPage - 1]);
+      validateIqraPlacement_(nextProgram, nextBook, nextLevel, nextPage);
       if (p.name !== undefined) sheet.getRange(i + 1, 2).setValue(safeStr(p.name).trim());
       if (p.badge !== undefined) sheet.getRange(i + 1, 4).setValue(p.badge);
       if (p.pin !== undefined && safeStr(p.pin).trim()) {
@@ -1155,8 +1191,10 @@ function updateSantri(token, id, p) {
         sheet.getRange(i + 1, 5).setValue('sha256p$' + salt + '$' + secretHash(p.pin, salt));
       }
       if (p.kelas !== undefined) sheet.getRange(i + 1, 6).setValue(safeStr(p.kelas).trim());
-      const cols = santriColumns();
-      if (p.program !== undefined) sheet.getRange(i + 1, cols.program).setValue(safeStr(p.program).trim());
+      if (p.program !== undefined) sheet.getRange(i + 1, cols.program).setValue(nextProgram);
+      if (p.jenisIqra !== undefined) sheet.getRange(i + 1, cols.iqraType).setValue(nextBook);
+      if (p.jilidIqra !== undefined) sheet.getRange(i + 1, cols.iqraLevel).setValue(nextLevel);
+      if (p.halamanIqra !== undefined) sheet.getRange(i + 1, cols.iqraPage).setValue(nextPage);
       if (p.jenisKelamin !== undefined) sheet.getRange(i + 1, cols.gender).setValue(safeStr(p.jenisKelamin).trim());
       if (p.tanggalLahir !== undefined) {
         const birthDate = safeStr(p.tanggalLahir).trim();
@@ -1219,7 +1257,7 @@ function getSantriArchive(token) {
   const result = [];
   for (let i = 1; i < data.length; i++) {
     if (safeStr(data[i][cols.status - 1]).trim().toLowerCase() !== 'nonaktif') continue;
-    result.push({ id: safeInt(data[i][0]), name: safeStr(data[i][1]), kelas: safeStr(data[i][5]), program: safeStr(data[i][cols.program - 1]), tanggalMasuk: sessionDateKey(data[i][cols.masuk - 1], ''), tanggalNonaktif: sessionDateKey(data[i][cols.nonaktif - 1], ''), alasan: safeStr(data[i][cols.alasan - 1]) });
+    result.push({ id: safeInt(data[i][0]), name: safeStr(data[i][1]), kelas: safeStr(data[i][5]), program: safeStr(data[i][cols.program - 1]), jenisIqra: safeStr(data[i][cols.iqraType - 1]), jilidIqra: safeStr(data[i][cols.iqraLevel - 1]), halamanIqra: safeStr(data[i][cols.iqraPage - 1]), tanggalMasuk: sessionDateKey(data[i][cols.masuk - 1], ''), tanggalNonaktif: sessionDateKey(data[i][cols.nonaktif - 1], ''), alasan: safeStr(data[i][cols.alasan - 1]) });
   }
   return result;
 }
