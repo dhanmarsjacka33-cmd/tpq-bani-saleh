@@ -66,5 +66,44 @@ for (const token of ['--tpq-page:', '--tpq-surface:', '--tpq-text-strong:', '--t
 }
 new Function(backend);
 if (!manifest.theme_color || !manifest.background_color) throw new Error('PWA theme colors are missing.');
-console.log('PASS: frontend/backend syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark tokens, session form and PWA cache.');
+
+function relativeLuminance(hex) {
+  const value = hex.replace('#', '');
+  const channels = [0, 2, 4].map(index => parseInt(value.slice(index, index + 2), 16) / 255)
+    .map(channel => channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4));
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+function contrastRatio(foreground, background) {
+  const a = relativeLuminance(foreground), b = relativeLuminance(background);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+const contrastPairs = [
+  ['light primary', '#26344d', '#f5f7fb'],
+  ['light secondary', '#53627a', '#ffffff'],
+  ['light muted', '#5e6c82', '#ffffff'],
+  ['light faint', '#617086', '#ffffff'],
+  ['dark primary', '#e6edf8', '#111a2a'],
+  ['dark secondary', '#c2cde0', '#1a263a'],
+  ['dark muted', '#aab7cc', '#1a263a'],
+  ['dark faint', '#91a1bb', '#1a263a'],
+  ['light amber status', '#805000', '#fff4d9'],
+  ['light green status', '#12634b', '#e7f6ef'],
+  ['light red status', '#a33b43', '#fff0ef'],
+  ['dark amber status', '#ffdfa0', '#423722'],
+  ['dark green status', '#a4e8ce', '#1d403b'],
+  ['dark red status', '#ffc2c7', '#482b36'],
+  ['white text on blue action', '#ffffff', '#304da9'],
+  ['white text on green action', '#ffffff', '#12634b'],
+  ['white text on amber action', '#ffffff', '#805000'],
+  ['white text on danger action', '#ffffff', '#a33b43']
+];
+for (const [label, foreground, background] of contrastPairs) {
+  if (contrastRatio(foreground, background) < 4.5) {
+    throw new Error('Kontras warna belum memenuhi 4.5:1: ' + label);
+  }
+}
+for (const selector of ['.bg-blue-500{background-color:#304da9}', '.bg-green-500,.bg-emerald-600{background-color:#12634b}', '.bg-amber-400,.bg-amber-500{background-color:#805000}']) {
+  if (!css.includes(selector)) throw new Error('Warna tombol aksi belum memakai warna kontras tinggi.');
+}
+console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
