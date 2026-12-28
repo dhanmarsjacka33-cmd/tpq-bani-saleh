@@ -591,6 +591,106 @@ function renderLogin() {
   return `<div class="min-h-screen flex items-center justify-center p-4 bg-yellow-50 dark:bg-gray-900"><div class="bg-white dark:bg-gray-800 p-6 rounded-3xl shadow-xl w-full max-w-sm border-4 border-yellow-100 dark:border-gray-700"><h1 class="text-center text-xl font-bold text-amber-500 mb-4">TPQ Bani Saleh</h1>${S.loginError?`<div class="text-red-500 text-sm mb-2 text-center">${S.loginError}</div>`:''}${c}</div></div>`;
 }
 
+
+function prepareSesiSetoran(doRender=true) {
+  S.sesiTab = 'setoran';
+  S.setoranMode = 'individual';
+  getFilteredStudents().forEach(student => {
+    const attendance = S.absenData[student.id] || {};
+    if (attendance.status === 'Hadir') {
+      const draft = getSetoranDraft(student);
+      if (!draft.saved) draft.include = true;
+    }
+  });
+  S.sesiSetoranPrepared = true;
+  if (doRender) render();
+}
+function viewSesi(fS) {
+  const counts = { hadir:0, sakit:0, izin:0, alfa:0, belum:0 };
+  fS.forEach(student => {
+    const status = (S.absenData[student.id] || {}).status;
+    if (status === 'Hadir') counts.hadir++;
+    else if (status === 'Sakit') counts.sakit++;
+    else if (status === 'Izin') counts.izin++;
+    else if (status === 'Alfa') counts.alfa++;
+    else counts.belum++;
+  });
+  return `
+    <section class="mb-3 rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 p-3">
+      <div class="flex items-start justify-between gap-2">
+        <div><div class="text-xs font-bold uppercase tracking-wide text-amber-600">Sesi pembelajaran</div><h2 class="text-lg font-black text-gray-800 dark:text-white">Presensi → Setoran</h2><p class="text-xs text-gray-500">Satu alur untuk santri dalam kelompok yang sama.</p></div>
+        <span class="rounded-lg bg-amber-50 dark:bg-amber-900/30 px-2 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">${esc(S.absenTanggal)}</span>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mt-3">
+        <button onclick="S.sesiTab='presensi';render()" class="rounded-xl p-3 text-left border ${S.sesiTab==='presensi'?'bg-amber-50 border-amber-400 dark:bg-amber-900/20':'bg-gray-50 border-gray-100 dark:bg-gray-700 dark:border-gray-600'}">
+          <div class="text-xs font-bold text-gray-500">LANGKAH 1</div><div class="font-black">Presensi</div><div class="text-xs text-gray-500 mt-1">${counts.hadir} hadir · ${counts.belum} belum dicatat</div>
+        </button>
+        <button onclick="prepareSesiSetoran()" class="rounded-xl p-3 text-left border ${S.sesiTab==='setoran'?'bg-emerald-50 border-emerald-400 dark:bg-emerald-900/20':'bg-gray-50 border-gray-100 dark:bg-gray-700 dark:border-gray-600'}">
+          <div class="text-xs font-bold text-gray-500">LANGKAH 2</div><div class="font-black">Setoran</div><div class="text-xs text-gray-500 mt-1">Mulai dari santri yang hadir</div>
+        </button>
+      </div>
+      ${S.sesiTab==='presensi'
+        ? '<p class="text-xs text-gray-500 mt-3">Isi status kehadiran. Setelah disimpan, santri berstatus Hadir otomatis disiapkan sebagai daftar setoran.</p>'
+        : '<p class="text-xs text-gray-500 mt-3">Daftar santri hadir sudah dipilih otomatis. Materi setiap santri dapat berbeda.</p>'}
+    </section>
+    ${S.sesiTab==='presensi'
+      ? viewAbsensi(fS)
+      : `<div class="mb-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 p-3 text-xs text-emerald-800 dark:text-emerald-200"><b>${counts.hadir} santri hadir.</b> Isi materi dan hasil simakan untuk yang benar-benar menyetor. Hapus centang jika tidak menyetor.</div>${viewSetoranIndividual(fS)}`}
+  `;
+}
+async function loadProgress() {
+  if (isStudentSession()) S.progressStudent = String(currentStudentId() || '');
+  if (!S.progressStudent) return showToast('Pilih santri untuk melihat progres.', 'warn');
+  if (!S.progressStart || !S.progressEnd || S.progressStart > S.progressEnd) return showToast('Rentang tanggal progres tidak valid.', 'warn');
+  S.progressLoading = true; render();
+  try {
+    S.progressData = await api('getStudentProgress', S.progressStudent, S.progressStart, S.progressEnd);
+  } catch (e) {
+    S.progressData = null;
+    showToast(e.message || 'Progres santri gagal dimuat.', 'error');
+  } finally {
+    S.progressLoading = false;
+    render();
+  }
+}
+function viewProgres() {
+  const ownId = currentStudentId();
+  if (isStudentSession() && !ownId) return '<div class="rounded-xl bg-white p-4 text-sm text-red-600">Akun ini belum terhubung dengan ID santri.</div>';
+  if (isStudentSession()) S.progressStudent = String(ownId);
+  const options = isStudentSession()
+    ? `<option value="${esc(ownId)}">${esc(S.user.data.name || 'Progres Saya')}</option>`
+    : '<option value="">Pilih santri</option>' + S.students.map(student => `<option value="${student.id}" ${String(S.progressStudent)===String(student.id)?'selected':''}>${esc(student.name)} · ${esc(student.kelas)}</option>`).join('');
+  const data = S.progressData;
+  const timeline = data && data.timeline && data.timeline.length
+    ? data.timeline.map(item => `<article class="rounded-xl border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-3">
+        <div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-gray-500">${esc(item.tanggal)}</span><span class="rounded-full px-2 py-1 text-xs font-bold ${item.status==='Lancar'?'bg-emerald-100 text-emerald-700':'bg-amber-100 text-amber-800'}">${esc(item.status)}</span></div>
+        <div class="mt-1 font-bold text-sm">${esc(item.tipe)} · ${esc(item.subTipe)}</div><div class="text-sm">${esc(item.detail)}</div>
+        ${item.catatan ? `<p class="mt-1 text-xs text-gray-500">Catatan: ${esc(item.catatan)}</p>` : ''}
+      </article>`).join('')
+    : '<div class="rounded-xl bg-white dark:bg-gray-800 p-5 text-center text-sm text-gray-500">Belum ada catatan pembelajaran pada periode ini.</div>';
+  return `
+    <section class="rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 p-3 mb-3">
+      <div class="text-xs font-bold uppercase tracking-wide text-emerald-600">Perkembangan belajar</div><h2 class="text-lg font-black">Progres Santri</h2>
+      <div class="space-y-2 mt-3">
+        ${isStudentSession() ? `<div class="rounded-lg bg-gray-50 dark:bg-gray-700 p-3 text-sm font-bold">${esc(S.user.data.name || 'Progres Saya')}</div>` : `<select class="w-full rounded-lg border p-3 dark:bg-gray-700 dark:border-gray-600" onchange="S.progressStudent=this.value;S.progressData=null;loadProgress()">${options}</select>`}
+        <div class="grid grid-cols-2 gap-2">
+          <input type="date" aria-label="Mulai periode progres" class="w-full rounded-lg border p-2 dark:bg-gray-700 dark:border-gray-600" value="${S.progressStart}" onchange="S.progressStart=this.value;S.progressData=null">
+          <input type="date" aria-label="Akhir periode progres" class="w-full rounded-lg border p-2 dark:bg-gray-700 dark:border-gray-600" value="${S.progressEnd}" onchange="S.progressEnd=this.value;S.progressData=null">
+        </div>
+        <button onclick="loadProgress()" class="w-full rounded-xl bg-emerald-600 py-3 text-white font-bold" ${S.progressLoading?'disabled':''}>${S.progressLoading?'Memuat…':'Tampilkan Progres'}</button>
+      </div>
+    </section>
+    ${data ? `
+      <section class="grid grid-cols-2 gap-2 mb-3">
+        <div class="rounded-xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 p-3"><div class="text-2xl font-black">${data.totalSetoran}</div><div class="text-xs text-gray-500">Catatan pembelajaran</div></div>
+        <div class="rounded-xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 p-3"><div class="text-2xl font-black">${data.byStatus.Lancar || 0}</div><div class="text-xs text-gray-500">Setoran lancar</div></div>
+      </section>
+      ${data.byType && data.byType.length ? `<section class="rounded-xl bg-white dark:bg-gray-800 p-3 mb-3"><h3 class="font-bold text-sm mb-2">Materi yang dipelajari</h3>${data.byType.map(row=>`<div class="flex justify-between border-b dark:border-gray-700 py-2 text-sm"><span>${esc(row.materi)}</span><b>${row.jumlah} catatan</b></div>`).join('')}</section>` : ''}
+    ` : ''}
+    <section class="space-y-2"><h3 class="font-bold text-sm">Riwayat pembelajaran</h3>${data ? timeline : '<p class="text-xs text-gray-500">Pilih santri dan periode, lalu tekan Tampilkan Progres.</p>'}</section>
+  `;
+}
+
 function viewDashboard(fS) {
   if (isStudentSession()) return `<div class="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700"><div class="text-xs text-amber-600 font-bold mb-2">MUTABAAH PRIBADI</div><h2 class="text-xl font-bold text-gray-800 dark:text-white mb-2">Assalamu'alaikum, ${esc(S.user.data.name || 'Santri')}.</h2><p class="text-sm text-gray-600 dark:text-gray-300 mb-4">Lihat perkembangan kehadiran dan pembelajaran melalui rapor mutabaah pribadi.</p><button onclick="goto('rapor')" class="w-full bg-amber-400 text-white font-bold py-3 rounded-xl">Buka Rapor Saya</button></div>`;
   if(!S.dashboard) return `
