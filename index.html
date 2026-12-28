@@ -678,11 +678,10 @@ function renderMainOnly() {
 let lastView = '';
 function render() {
   const app = document.getElementById('app');
-  const shellClasses = [...new Set(S.students.map(student=>String(student.kelas||'').trim()).filter(Boolean))].sort();
   const shellKey = JSON.stringify([
     S.user && S.user.role || 'guest',
     S.user && S.user.data && S.user.data.name || '',
-    S.view, S.moreSheetOpen, isStudentSession(), isAdminSession(), shellClasses
+    S.view, S.moreSheetOpen, isStudentSession(), isAdminSession(), S.rosterVersion || 0
   ]);
   if (app.dataset.shellKey === shellKey && app.querySelector('.app-main')) {
     const scrolls = {};
