@@ -110,6 +110,7 @@ const S = {
   filterKelas: '', searchTerm: '', darkMode: false,
   loginView: 'selection', loginUser: '', loginPass: '', loginStudent: '', loginError: '', isLoggingIn: false,
   absenTanggal: todayLocalISO(), absenData: {}, absenLoading: false,
+  absenPage: 0, setoranPage: 0, poinPage: 0, santriPage: 0,
   poinTab: 'aturan', poinMode: 'individual', poinDrafts: {}, selectedStudents: [], selectedRules: {}, customAmount: '', customNote: '',
   setoranMode: 'individual', setoranDrafts: {},
   setoranData: { studentIds: [], tipe: 'Bacaan', subTipe: 'Iqra Hitam', jilid: '1', halaman: '', juz: '30', surah: '', ayatStart: '', ayatEnd: '', detailManual: '', status: 'Lancar', catatan: '' },
@@ -160,24 +161,42 @@ const token = () => localStorage.getItem('tpq_token')||'';
 const setToken = t => t?localStorage.setItem('tpq_token',t):localStorage.removeItem('tpq_token');
 const saveUser = u => u?localStorage.setItem('tpq_user',JSON.stringify(u)):localStorage.removeItem('tpq_user');
 
+async function postApi(fn, args) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ fn, args }),
+      signal: controller.signal,
+      cache: 'no-store'
+    });
+    let data;
+    try { data = await res.json(); }
+    catch (e) { throw new Error('Server mengirim respons yang tidak dapat dibaca. Coba muat ulang aplikasi.'); }
+    if (!res.ok || !data || !data.ok) throw new Error(data && data.error ? data.error : 'Permintaan gagal diproses server.');
+    return data.data;
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new Error('Server terlalu lama merespons. Periksa koneksi, lalu coba lagi.');
+    if (e instanceof TypeError) throw new Error('Tidak dapat terhubung ke server. Periksa koneksi internet.');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 async function api(fn, ...args) {
   try {
-    const res = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({fn, args:[token()].concat(args)}) });
-    const j = await res.json(); 
-    if(!j.ok) {
-      if (j.error && /sesi/i.test(j.error)) {
-        setToken(''); saveUser(null); S.user = null; S.loading = false; render();
-      }
-      throw new Error(j.error);
+    return await postApi(fn, [token()].concat(args));
+  } catch (e) {
+    if (e && /sesi|session/i.test(e.message || '')) {
+      setToken(''); saveUser(null); S.user = null; S.loading = false; render();
     }
-    return j.data;
-  } catch(e) { throw new Error(e.message); }
+    throw new Error(e.message || 'Permintaan gagal.');
+  }
 }
 async function apiLogin(fn, ...args) {
-  try {
-    const res = await fetch(API_URL, { method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({fn, args}) });
-    const j = await res.json(); if(!j.ok) throw new Error(j.error); return j.data;
-  } catch(e) { throw new Error(e.message); }
+  return postApi(fn, args);
 }
 
 async function loadData() {
@@ -192,6 +211,18 @@ async function loadData() {
     const d = await api('getInitialData');
     S.students = d.students || []; S.rules = d.pointRules || []; S.error = '';
   } catch(e) { S.error = e.message || 'Data awal gagal dimuat.'; }
+}
+async function loadHomeData() {
+  try {
+    const d = await api('getHomeData');
+    S.students = d.initial && d.initial.students || [];
+    S.rules = d.initial && d.initial.pointRules || [];
+    S.dashboard = d.dashboard || null;
+    dashCache.data = S.dashboard; dashCache.ts = Date.now();
+    S.error = '';
+  } catch(e) {
+    S.error = e.message || 'Data beranda gagal dimuat.';
+  }
 }
 const dashCache = { data: null, ts: 0 };
 const DASH_TTL = 60000;
@@ -240,12 +271,23 @@ async function loadRapor() {
 }
 
 async function doLogin() {
-  S.loginError=''; S.isLoggingIn=true; render();
+  if (S.isLoggingIn) return;
+  S.loginError = ''; S.isLoggingIn = true; render();
   try {
-    const res = S.loginView==='admin' ? await apiLogin('loginAdmin', S.loginUser, S.loginPass) : await apiLogin('loginSantri', S.loginStudent, S.loginPass);
-    setToken(res.token); S.user={role:res.role,data:res.data}; saveUser(S.user); S.view='dashboard'; await loadData();
-  } catch(e) { S.loginError=e.message; }
-  S.isLoggingIn=false; render();
+    const res = S.loginView === 'admin'
+      ? await apiLogin('loginAdmin', S.loginUser, S.loginPass)
+      : await apiLogin('loginSantri', S.loginStudent, S.loginPass);
+    setToken(res.token);
+    S.user = { role:res.role, data:res.data };
+    saveUser(S.user);
+    S.view = 'dashboard'; S.dashboard = null; S.error = '';
+    S.isLoggingIn = false; render();
+    if (!isStudentSession()) await loadHomeData();
+  } catch(e) {
+    S.loginError = e.message || 'Tidak dapat masuk.';
+  }
+  S.isLoggingIn = false;
+  render();
 }
 async function doLogout() { try { await api('logoutUser'); } catch(e){} setToken(''); saveUser(null); S.user=null; render(); }
 async function submitAbsen() {
@@ -321,14 +363,26 @@ function getFilteredStudents() {
     return matchKelas && matchSearch;
   }).sort((a,b)=>(a.name||'').localeCompare(b.name||'','id',{sensitivity:'base'}));
 }
+function rosterPager(total, pageKey, pageSize) {
+  if (total <= pageSize) return '';
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(0, Number(S[pageKey]) || 0), pages - 1);
+  S[pageKey] = page;
+  return `<div class="flex items-center justify-between gap-2 py-3 text-xs text-gray-600 dark:text-gray-300">
+    <button type="button" onclick="S.${pageKey}=${Math.max(0,page-1)};render()" ${page===0?'disabled':''} class="px-3 py-2 rounded-lg bg-gray-100 dark:bg-gray-700 disabled:opacity-40 font-bold">← Sebelumnya</button>
+    <span class="text-center">Halaman ${page+1}/${pages}<br><span class="text-gray-400">${total} santri</span></span>
+    <button type="button" onclick="S.${pageKey}=${Math.min(pages-1,page+1)};render()" ${page>=pages-1?'disabled':''} class="px-3 py-2 rounded-lg bg-gray-100 dark:bg-gray-700 disabled:opacity-40 font-bold">Berikutnya →</button>
+  </div>`;
+}
 
 let searchFocusState = null;
 let searchTimer = null;
 function handleSearchInput(el) {
   searchFocusState = { id: 'searchInput', start: el.selectionStart, end: el.selectionEnd };
   S.searchTerm = el.value;
+  S.absenPage = S.setoranPage = S.poinPage = S.santriPage = 0;
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => render(), 150);
+  searchTimer = setTimeout(() => render(), 180);
 }
 function getHadirIds() {
   if (Object.keys(S.absenData || {}).length) return S.students.filter(s => S.absenData[s.id]?.status === 'Hadir').map(s => s.id);
@@ -350,7 +404,7 @@ function render() {
     scrolls[el.dataset.scroll] = el.scrollTop;
   });
 
-  if(S.loading) return app.innerHTML = '<div class="min-h-screen flex items-center justify-center font-bold text-amber-500"><div class="text-center"><div class="text-5xl mb-4 animate-bounce">📖</div>Memuat...</div></div>';
+  if(S.loading && !S.user) return app.innerHTML = '<div class="min-h-screen flex items-center justify-center font-bold text-amber-500"><div class="text-center"><div class="text-5xl mb-4">📖</div>Menyiapkan aplikasi...</div></div>';
   if(!S.user) return app.innerHTML = renderLogin();
   if (isStudentSession() && !['dashboard','rapor'].includes(S.view)) S.view = 'dashboard';
   if (isStudentSession() && currentStudentId()) S.raporStudent = String(currentStudentId());
@@ -374,7 +428,7 @@ function render() {
             <input type="text" id="searchInput" value="${esc(S.searchTerm)}" placeholder="Cari nama..." aria-label="Cari nama santri" oninput="handleSearchInput(this)" class="w-full sm:w-40 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg pl-8 pr-2 py-1.5 text-xs text-gray-800 dark:text-white focus:outline-none">
             <span class="absolute left-2 top-1.5 text-gray-400">🔍</span>
           </div>
-          <select aria-label="Filter Kelas" onchange="S.filterKelas=this.value; if(S.view==='rekap') loadRekap(); else render()" class="bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-2 py-1.5 text-xs font-bold text-gray-800 dark:text-white">
+          <select aria-label="Filter Kelas" onchange="S.filterKelas=this.value;S.absenPage=S.setoranPage=S.poinPage=S.santriPage=0;if(S.view==='rekap') loadRekap(); else render()" class="bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-2 py-1.5 text-xs font-bold text-gray-800 dark:text-white">
             <option value="">Semua Kelas</option>
             ${kList.map(k=>`<option value="${k}" ${S.filterKelas===k?'selected':''}>${k}</option>`).join('')}
           </select>
@@ -389,6 +443,7 @@ function render() {
       </div>
 
       <main class="fade-in text-gray-800 dark:text-gray-200">
+        ${S.loading ? '<div class="mb-2 rounded-lg bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 px-3 py-2 text-xs font-semibold">Memuat data…</div>' : ''}
         ${S.error ? `<div class="mb-3 rounded-xl border border-red-200 bg-red-50 dark:bg-red-900/20 dark:border-red-800 p-3 text-sm text-red-700 dark:text-red-300">Data belum berhasil dimuat: ${esc(S.error)}. Periksa koneksi lalu muat ulang aplikasi.</div>` : ''}
         ${S.view==='dashboard' ? viewDashboard(fStudents) : ''}
         ${S.view==='absensi' ? viewAbsensi(fStudents) : ''}
@@ -466,7 +521,9 @@ async function goto(v) {
     await loadDashboard();
     render();
   } else if (v === 'absensi') {
-    await loadAbsensi();
+    const pending = loadAbsensi();
+    render();
+    await pending;
     render();
   } else if (v === 'rekap') {
     await loadRekap();
@@ -555,7 +612,11 @@ function viewDashboard(fS) {
 }
 
 function viewAbsensi(fS) {
-  let cards = fS.map(s=>{
+  const pageSize = 30;
+  const pageCount = Math.max(1, Math.ceil(fS.length / pageSize));
+  S.absenPage = Math.min(Math.max(0, Number(S.absenPage) || 0), pageCount - 1);
+  const visible = fS.slice(S.absenPage * pageSize, (S.absenPage + 1) * pageSize);
+  let cards = visible.map(s=>{
     const d = S.absenData[s.id]||{status:'',keterangan:''};
     return `<div class="bg-white dark:bg-gray-800 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-1">
       <div class="font-bold text-sm text-gray-800 dark:text-white">${esc(s.name)}</div>
@@ -588,7 +649,9 @@ function viewAbsensi(fS) {
       <span class="text-red-700 dark:text-red-300">A:${ac}</span> · 
       <span class="text-gray-700 dark:text-gray-200">Belum:${uc}</span>
     </div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3 max-h-[60vh] overflow-y-auto" data-scroll="absen-list">${cards || '<div class="col-span-full text-center py-8"><div class="text-4xl mb-2">📭</div><div class="text-sm text-gray-500">Tidak ada santri di kelas ini</div></div>'}</div>
+    ${rosterPager(fS.length,'absenPage',pageSize)}
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3" data-scroll="absen-list">${cards || '<div class="col-span-full text-center py-8"><div class="text-4xl mb-2">📭</div><div class="text-sm text-gray-500">Tidak ada santri di kelas ini</div></div>'}</div>
+    ${rosterPager(fS.length,'absenPage',pageSize)}
     <button onclick="submitAbsen()" ${uc || S.submitting || S.absenLoading || !fS.length || S.absenError ? 'disabled' : ''} class="w-full bg-blue-500 disabled:opacity-50 text-white font-black py-4 rounded-xl shadow-lg sticky bottom-2">${S.submitting ? 'Menyimpan...' : uc ? `Lengkapi ${uc} status lagi` : '💾 SIMPAN ABSEN'}</button>
   `;
 }
@@ -600,48 +663,54 @@ function getPoinDraft(id) {
   return S.poinDrafts[id];
 }
 function viewPoinIndividual(fS) {
-  const cards=fS.map(s=>{
+  const pageSize = 15;
+  const pageCount = Math.max(1, Math.ceil(fS.length / pageSize));
+  S.poinPage = Math.min(Math.max(0, Number(S.poinPage) || 0), pageCount - 1);
+  const visible = fS.slice(S.poinPage * pageSize, (S.poinPage + 1) * pageSize);
+  const cards=visible.map(s=>{
     const d=getPoinDraft(s.id);
     return '<div class="bg-white dark:bg-gray-800 p-3 rounded-xl border mb-2"><div class="flex justify-between"><b class="text-sm">'+esc(s.name)+'</b>'+(d.saved?'<b class="text-xs text-green-600">Tersimpan</b>':'')+'</div>'+
     '<select '+(d.saved?'disabled':'')+' class="w-full border rounded p-2 mt-2 text-xs dark:bg-gray-700" onchange="getPoinDraft('+s.id+').ruleId=this.value"><option value="">Pilih aktivitas poin</option>'+S.rules.map(r=>'<option value="'+r.id+'" '+(d.ruleId==r.id?'selected':'')+'>'+esc(r.name)+' ('+(r.points>0?'+':'')+r.points+')</option>').join('')+'</select>'+
     '<div class="grid grid-cols-2 gap-2 mt-2"><input type="number" '+(d.saved?'disabled':'')+' value="'+esc(d.customAmount)+'" oninput="getPoinDraft('+s.id+').customAmount=this.value" placeholder="Poin custom (+/-)" class="border rounded p-2 text-xs min-w-0 dark:bg-gray-700"><input type="text" '+(d.saved?'disabled':'')+' value="'+esc(d.customNote)+'" oninput="getPoinDraft('+s.id+').customNote=this.value" placeholder="Alasan (opsional)" class="border rounded p-2 text-xs min-w-0 dark:bg-gray-700"></div></div>';
   }).join('');
   const count=fS.filter(s=>{const d=getPoinDraft(s.id);return !d.saved&&(d.ruleId||String(d.customAmount).trim()!=='');}).length;
-  return '<div class="flex gap-2 mb-3"><button onclick="S.poinMode=\'individual\';render()" class="flex-1 bg-amber-100 text-amber-700 p-2 rounded-lg text-xs font-bold">Per Santri</button><button onclick="S.poinMode=\'massal\';render()" class="flex-1 bg-gray-100 text-gray-600 p-2 rounded-lg text-xs font-bold">Massal (Lama)</button></div><p class="text-xs text-gray-500 mb-2">Pilih aktivitas atau masukkan poin custom untuk masing-masing santri.</p>'+cards+'<button onclick="submitPoinIndividualBatch()" '+(!count||S.submitting?'disabled':'')+' class="w-full bg-blue-500 disabled:opacity-50 text-white font-bold p-3 rounded-xl">Simpan Poin ('+count+' santri)</button>';
+  return '<div class="flex gap-2 mb-3"><button onclick="S.poinMode=\'individual\';render()" class="flex-1 bg-amber-100 text-amber-700 p-2 rounded-lg text-xs font-bold">Per Santri</button><button onclick="S.poinMode=\'massal\';render()" class="flex-1 bg-gray-100 text-gray-600 p-2 rounded-lg text-xs font-bold">Massal (Lama)</button></div><p class="text-xs text-gray-500 mb-2">Pilih aktivitas atau masukkan poin custom untuk masing-masing santri.</p>'+rosterPager(fS.length,'poinPage',pageSize)+cards+rosterPager(fS.length,'poinPage',pageSize)+'<button onclick="submitPoinIndividualBatch()" '+(!count||S.submitting?'disabled':'')+' class="w-full bg-blue-500 disabled:opacity-50 text-white font-bold p-3 rounded-xl">Simpan Poin ('+count+' santri)</button>';
 }
 async function submitPoinIndividualBatch() {
   if (S.submitting) return;
-  const rows = getFilteredStudents().filter(s => { const d=getPoinDraft(s.id); return !d.saved && (d.ruleId || String(d.customAmount).trim() !== ''); });
+  const rows = getFilteredStudents().filter(s => {
+    const d = getPoinDraft(s.id);
+    return !d.saved && (d.ruleId || String(d.customAmount).trim() !== '');
+  });
   if (!rows.length) return showToast('Isi poin minimal satu santri', 'warn');
-  const ruleGroups = new Map(), customGroups = new Map();
+  const entries = [];
   for (const s of rows) {
     const d = getPoinDraft(s.id);
-    if (d.ruleId && d.ruleSavedId !== d.ruleId) { if (!ruleGroups.has(d.ruleId)) ruleGroups.set(d.ruleId, []); ruleGroups.get(d.ruleId).push(s.id); }
+    if (d.ruleId) {
+      const rule = S.rules.find(r => String(r.id) === String(d.ruleId));
+      if (!rule) return showToast(`Aktivitas poin untuk ${s.name} tidak ditemukan. Muat ulang data.`, 'warn');
+      entries.push({ studentId:Number(s.id), activity:rule.name, points:Number(rule.points) });
+    }
     if (String(d.customAmount).trim() !== '') {
       const amount = Number(d.customAmount);
-      if (!Number.isFinite(amount)) return showToast(`Poin custom untuk ${s.name} tidak valid.`, 'warn');
-      const key = String(amount) + '|' + (d.customNote || '');
-      if (d.customSavedKey !== key) { if (!customGroups.has(key)) customGroups.set(key, {amount,note:d.customNote || '',ids:[]}); customGroups.get(key).ids.push(s.id); }
+      if (!Number.isInteger(amount)) return showToast(`Poin custom untuk ${s.name} harus berupa bilangan bulat.`, 'warn');
+      if (!String(d.customNote || '').trim()) return showToast(`Keterangan poin custom untuk ${s.name} wajib diisi.`, 'warn');
+      entries.push({ studentId:Number(s.id), activity:String(d.customNote).trim(), points:amount });
     }
   }
   S.submitting = true; render();
-  for (const [ruleId, ids] of ruleGroups) {
-    try { await api('savePointsMulti', ids, [{ruleId:Number(ruleId),multiplier:1}]); ids.forEach(id => { getPoinDraft(id).ruleSavedId = ruleId; }); }
-    catch(e) { }
+  try {
+    await api('savePointsBatch', entries);
+    rows.forEach(s => { getPoinDraft(s.id).saved = true; });
+    dashCache.data = null; dashCache.ts = 0;
+    showToast(`Poin untuk ${rows.length} santri tersimpan dalam satu proses.`, 'success');
+    await loadData();
+  } catch(e) {
+    showToast(e.message || 'Poin gagal disimpan. Data tetap dipertahankan agar dapat dicoba ulang.', 'error');
+  } finally {
+    S.submitting = false;
+    render();
   }
-  for (const [key, group] of customGroups) {
-    try { await api('saveCustomPoints', group.ids, group.amount, group.note); group.ids.forEach(id => { getPoinDraft(id).customSavedKey = key; }); }
-    catch(e) { }
-  }
-  let done = 0;
-  rows.forEach(s => {
-    const d = getPoinDraft(s.id), customKey = String(d.customAmount).trim() === '' ? '' : String(Number(d.customAmount)) + '|' + (d.customNote || '');
-    d.saved = (!d.ruleId || d.ruleSavedId === d.ruleId) && (!customKey || d.customSavedKey === customKey);
-    if (d.saved) done++;
-  });
-  S.submitting = false; dashCache.data = null; dashCache.ts = 0;
-  showToast(`${done} santri tersimpan; ${rows.length-done} perlu diperiksa dan dicoba ulang.`, rows.length===done?'success':'warn');
-  await loadData(); render();
 }
 
 function viewPoin(fS) {
@@ -707,7 +776,11 @@ function getSetoranDraft(student) {
   return S.setoranDrafts[student.id];
 }
 function viewSetoranIndividual(fS) {
-  const cards=fS.map(s=>{
+  const pageSize = 15;
+  const pageCount = Math.max(1, Math.ceil(fS.length / pageSize));
+  S.setoranPage = Math.min(Math.max(0, Number(S.setoranPage) || 0), pageCount - 1);
+  const visible = fS.slice(S.setoranPage * pageSize, (S.setoranPage + 1) * pageSize);
+  const cards=visible.map(s=>{
     const d=getSetoranDraft(s),last=s.lastSetoran;
     const sub=d.tipe==='Bacaan'?['Iqra Hitam','Iqra Hijau','Al-Quran']:['Hafalan Surah','Hafalan Doa'];
     return '<div class="bg-white dark:bg-gray-800 p-3 rounded-xl border mb-2"><div class="flex items-start gap-2"><input type="checkbox" '+(d.include?'checked':'')+' '+(d.saved?'disabled':'')+' onchange="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).include=this.checked;render()"><div class="flex-1"><b class="text-sm">'+esc(s.name)+'</b><div class="text-xs text-gray-500">'+esc(s.kelas||'')+'</div>'+(last?'<div class="text-[10px] text-gray-500">Terakhir: '+esc(last.subTipe||'')+' '+esc(last.detail||'')+'</div>':'')+'</div>'+(d.saved?'<b class="text-xs text-green-600">Tersimpan</b>':'')+'</div>'+
@@ -719,29 +792,30 @@ function viewSetoranIndividual(fS) {
   const invalid=selected.filter(s=>!String(getSetoranDraft(s).detail).trim()).length;
   return '<div class="flex gap-2 mb-3"><button onclick="S.setoranMode=\'individual\';render()" class="flex-1 bg-amber-100 text-amber-700 p-2 rounded-lg text-xs font-bold">Per Santri</button><button onclick="S.setoranMode=\'massal\';render()" class="flex-1 bg-gray-100 text-gray-600 p-2 rounded-lg text-xs font-bold">Massal (Lama)</button></div>'+
   '<div class="bg-white dark:bg-gray-800 p-3 rounded-xl mb-3"><b class="text-sm">Setoran per santri</b><p class="text-xs text-gray-500">Centang santri yang menyetor, lalu isi materi berbeda pada masing-masing santri.</p><div class="flex gap-3 mt-2"><button onclick="getFilteredStudents().forEach(s=>{const d=getSetoranDraft(s);if(!d.saved)d.include=true});render()" class="text-xs font-bold text-blue-600">Pilih semua</button><button onclick="getFilteredStudents().forEach(s=>{const d=getSetoranDraft(s);if(!d.saved)d.include=false});render()" class="text-xs font-bold text-red-600">Batal pilih</button><span class="text-xs font-bold">'+selected.length+' dipilih</span></div>'+(invalid?'<p class="text-xs text-red-600">'+invalid+' detail belum diisi</p>':'')+'</div>'+
-  cards+'<button onclick="submitSetoranIndividualBatch()" '+(!selected.length||invalid||S.submitting?'disabled':'')+' class="w-full bg-green-500 disabled:opacity-50 text-white font-bold p-4 rounded-xl">Simpan Setoran ('+selected.length+')</button>';
+  rosterPager(fS.length,'setoranPage',pageSize)+cards+rosterPager(fS.length,'setoranPage',pageSize)+'<button onclick="submitSetoranIndividualBatch()" '+(!selected.length||invalid||S.submitting?'disabled':'')+' class="w-full bg-green-500 disabled:opacity-50 text-white font-bold p-4 rounded-xl">Simpan Setoran ('+selected.length+')</button>';
 }
 async function submitSetoranIndividualBatch() {
   if (S.submitting) return;
   const selected = getFilteredStudents().filter(s => { const d=getSetoranDraft(s); return d.include && !d.saved; });
   if (!selected.length) return showToast('Pilih santri yang menyetor', 'warn');
   if (selected.some(s => !String(getSetoranDraft(s).detail).trim())) return showToast('Lengkapi materi setiap santri', 'warn');
-  const groups = new Map();
-  selected.forEach(s => {
-    const d = getSetoranDraft(s), payload = {tipe:d.tipe,subTipe:d.subTipe,detail:String(d.detail).trim(),status:d.status,catatan:d.catatan || ''};
-    const key = JSON.stringify(payload);
-    if (!groups.has(key)) groups.set(key, {payload,ids:[],students:[]});
-    groups.get(key).ids.push(Number(s.id)); groups.get(key).students.push(s);
+  const entries = selected.map(s => {
+    const d = getSetoranDraft(s);
+    return { studentId:Number(s.id), tipe:d.tipe, subTipe:d.subTipe, detail:String(d.detail).trim(), status:d.status, catatan:d.catatan || '' };
   });
   S.submitting = true; render();
-  let done = 0, failed = 0;
-  for (const group of groups.values()) {
-    try { await api('saveSetoranMassal', {studentIds:group.ids,...group.payload}); group.students.forEach(s => { getSetoranDraft(s).saved = true; }); done += group.students.length; }
-    catch(e) { failed += group.students.length; }
+  try {
+    await api('saveSetoranBatch', entries);
+    selected.forEach(s => { getSetoranDraft(s).saved = true; });
+    dashCache.data = null; dashCache.ts = 0;
+    showToast(`${selected.length} setoran tersimpan dalam satu proses.`, 'success');
+    await loadData();
+  } catch(e) {
+    showToast(e.message || 'Setoran gagal disimpan. Data tetap dipertahankan agar dapat dicoba ulang.', 'error');
+  } finally {
+    S.submitting = false;
+    render();
   }
-  S.submitting = false; dashCache.data = null; dashCache.ts = 0;
-  showToast(`${done} setoran tersimpan; ${failed} gagal. Catatan yang berhasil ditandai agar tidak terkirim ulang.`, failed ? 'warn' : 'success');
-  await loadData(); render();
 }
 
 function viewSetoran(fS) {
@@ -1080,15 +1154,20 @@ async function shareWA() {
 
 function viewSantri() {
   const fS = getFilteredStudents();
-  let list = fS.map(s=>`<div class="flex justify-between items-center p-3 border-b dark:border-gray-700"><div class="min-w-0"><div class="font-bold text-sm text-gray-800 dark:text-white">${esc(s.name)}</div><div class="text-xs text-gray-500 dark:text-gray-400">${esc(s.kelas)}</div></div><button onclick="S.editingSantri={id:${s.id},name:'${esc(s.name)}',kelas:'${esc(s.kelas)}',pin:'${esc(s.pin)}'};render()" class="bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-300 text-sm px-3 py-2 rounded-lg">Edit</button></div>`).join('');
-  let modal = S.editingSantri ? `<div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"><form onsubmit="event.preventDefault();saveSantri()" class="bg-white dark:bg-gray-800 p-4 rounded-xl w-full max-w-sm"><input type="text" required value="${esc(S.editingSantri.name)}" oninput="S.editingSantri.name=this.value" placeholder="Nama" class="w-full border rounded p-2 mb-2 text-sm dark:bg-gray-700 dark:border-gray-600"><input type="text" value="${esc(S.editingSantri.kelas)}" oninput="S.editingSantri.kelas=this.value" placeholder="Kelas (cth: Al-Quran)" class="w-full border rounded p-2 mb-2 text-sm dark:bg-gray-700 dark:border-gray-600"><input type="password" autocomplete="new-password" value="${esc(S.editingSantri.pin)}" oninput="S.editingSantri.pin=this.value" placeholder="PIN (tidak ditampilkan di daftar)" class="w-full border rounded p-2 mb-3 text-sm dark:bg-gray-700 dark:border-gray-600"><div class="flex gap-2"><button type="button" onclick="S.editingSantri=null;render()" class="flex-1 bg-gray-200 dark:bg-gray-600 font-bold py-2 rounded text-sm">Batal</button><button type="submit" class="flex-1 bg-blue-500 text-white font-bold py-2 rounded text-sm">Simpan</button></div></form></div>` : '';
-  return `${modal}<div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700"><div class="flex justify-between items-center mb-2"><h2 class="font-bold dark:text-white">Data Santri</h2><button onclick="S.editingSantri={name:'',kelas:'',pin:''};render()" class="bg-amber-400 text-white px-3 py-2 rounded-lg text-sm font-bold">+ Tambah</button></div><p class="text-xs text-gray-500 mb-2">PIN tidak ditampilkan pada daftar. Penghapusan permanen dinonaktifkan pada antarmuka agar riwayat tidak terhapus tanpa dukungan arsip di backend.</p><div class="max-h-[70vh] overflow-y-auto">${list}</div></div>`;
+  const pageSize = 30;
+  const pageCount = Math.max(1, Math.ceil(fS.length / pageSize));
+  S.santriPage = Math.min(Math.max(0, Number(S.santriPage) || 0), pageCount - 1);
+  const visible = fS.slice(S.santriPage * pageSize, (S.santriPage + 1) * pageSize);
+  let list = visible.map(s=>`<div class="flex justify-between items-center p-3 border-b dark:border-gray-700"><div class="min-w-0"><div class="font-bold text-sm text-gray-800 dark:text-white">${esc(s.name)}</div><div class="text-xs text-gray-500 dark:text-gray-400">${esc(s.kelas)}</div></div><button onclick="S.editingSantri={id:${s.id},name:'${esc(s.name)}',kelas:'${esc(s.kelas)}',pin:''};render()" class="bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-300 text-sm px-3 py-2 rounded-lg">Edit</button></div>`).join('');
+  let modal = S.editingSantri ? `<div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"><form onsubmit="event.preventDefault();saveSantri()" class="bg-white dark:bg-gray-800 p-4 rounded-xl w-full max-w-sm"><input type="text" required value="${esc(S.editingSantri.name)}" oninput="S.editingSantri.name=this.value" placeholder="Nama" class="w-full border rounded p-2 mb-2 text-sm dark:bg-gray-700 dark:border-gray-600"><input type="text" value="${esc(S.editingSantri.kelas)}" oninput="S.editingSantri.kelas=this.value" placeholder="Kelas (cth: Al-Quran)" class="w-full border rounded p-2 mb-2 text-sm dark:bg-gray-700 dark:border-gray-600"><input type="password" autocomplete="new-password" value="" oninput="S.editingSantri.pin=this.value" placeholder="${S.editingSantri.id?'PIN baru (kosongkan jika tidak diubah)':'PIN santri'}" class="w-full border rounded p-2 mb-3 text-sm dark:bg-gray-700 dark:border-gray-600"><div class="flex gap-2"><button type="button" onclick="S.editingSantri=null;render()" class="flex-1 bg-gray-200 dark:bg-gray-600 font-bold py-2 rounded text-sm">Batal</button><button type="submit" class="flex-1 bg-blue-500 text-white font-bold py-2 rounded text-sm">Simpan</button></div></form></div>` : '';
+  return `${modal}<div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700"><div class="flex justify-between items-center mb-2"><h2 class="font-bold dark:text-white">Data Santri</h2><button onclick="S.editingSantri={name:'',kelas:'',pin:''};render()" class="bg-amber-400 text-white px-3 py-2 rounded-lg text-sm font-bold">+ Tambah</button></div><p class="text-xs text-gray-500 mb-2">PIN tidak ditampilkan pada daftar. Penghapusan permanen dinonaktifkan pada antarmuka agar riwayat tidak terhapus tanpa dukungan arsip di backend.</p><div>${rosterPager(fS.length,'santriPage',pageSize)}${list}${rosterPager(fS.length,'santriPage',pageSize)}</div></div>`;
 }
 async function saveSantri() {
   const p = {...S.editingSantri}; p.name = String(p.name || '').trim(); p.kelas = String(p.kelas || '').trim(); p.pin = String(p.pin || '').trim();
   if (!p.name) return showToast('Nama santri wajib diisi.', 'warn');
   if (!p.kelas) return showToast('Kelas wajib diisi.', 'warn');
   if (!p.id && !p.pin) return showToast('PIN wajib diisi untuk santri baru.', 'warn');
+  if (p.id && !p.pin) delete p.pin;
   const duplicate = S.students.find(s => String(s.id) !== String(p.id || '') && normalizeStudentName(s.name) === normalizeStudentName(p.name));
   if (duplicate && !confirm(`Nama ${p.name} sudah tercatat pada kelas ${duplicate.kelas}. Pastikan ini bukan data ganda. Tetap simpan?`)) return;
   try { if (p.id) await api('updateSantri', p.id, p); else await api('addSantri', p); S.editingSantri = null; await loadData(); showToast('Data santri tersimpan.', 'success'); }
@@ -1130,25 +1209,19 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   window.addEventListener('online', () => showToast('Koneksi kembali tersedia.', 'success'));
 }
 
-// BOOT: Render UI instan, lalu ambil data di background
+// BOOT: tampilkan app shell segera, lalu muat data beranda dalam satu request.
 (async()=>{ 
   const d = localStorage.getItem('tpq_dark'); 
   S.darkMode = d === 'true'; 
   document.documentElement.classList.toggle('dark', S.darkMode);
-  
   const u = localStorage.getItem('tpq_user'); 
   if(u && token()) try{ S.user=JSON.parse(u); }catch(e){} 
-  
-  // Render login screen atau loading screen langsung
-  render(); 
-  
-  // Only request protected data after a valid saved session exists.
-  if (S.user && token()) {
-    await loadData();
-    if (!isStudentSession()) await loadDashboard();
-  }
   S.loading = false;
-  render(); 
+  render();
+  if (S.user && token() && !isStudentSession()) {
+    await loadHomeData();
+    render();
+  }
 })();
 </script>
 </body>
