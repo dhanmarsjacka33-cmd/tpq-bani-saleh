@@ -110,7 +110,7 @@ const S = {
   filterKelas: '', searchTerm: '', darkMode: false,
   loginView: 'selection', loginUser: '', loginPass: '', loginStudent: '', loginError: '', isLoggingIn: false,
   absenTanggal: todayLocalISO(), absenData: {}, absenLoading: false,
-  absenPage: 0, setoranPage: 0, poinPage: 0, santriPage: 0,
+  absenPage: 0, setoranPage: 0, poinPage: 0, santriPage: 0, rosterVersion: 0,
   poinTab: 'aturan', poinMode: 'individual', poinDrafts: {}, selectedStudents: [], selectedRules: {}, customAmount: '', customNote: '',
   setoranMode: 'individual', setoranDrafts: {},
   setoranData: { studentIds: [], tipe: 'Bacaan', subTipe: 'Iqra Hitam', jilid: '1', halaman: '', juz: '30', surah: '', ayatStart: '', ayatEnd: '', detailManual: '', status: 'Lancar', catatan: '' },
@@ -204,18 +204,21 @@ async function loadData() {
     const id = currentStudentId();
     const data = S.user && S.user.data || {};
     S.students = id ? [{id:Number(id),name:data.name || 'Santri',kelas:data.kelas || ''}] : [];
+    S.rosterVersion = (S.rosterVersion || 0) + 1;
     S.rules = []; S.error = '';
     return;
   }
   try {
     const d = await api('getInitialData');
-    S.students = d.students || []; S.rules = d.pointRules || []; S.error = '';
+    S.students = d.students || []; S.rosterVersion = (S.rosterVersion || 0) + 1;
+    S.rules = d.pointRules || []; S.error = '';
   } catch(e) { S.error = e.message || 'Data awal gagal dimuat.'; }
 }
 async function loadHomeData() {
   try {
     const d = await api('getHomeData');
     S.students = d.initial && d.initial.students || [];
+    S.rosterVersion = (S.rosterVersion || 0) + 1;
     S.rules = d.initial && d.initial.pointRules || [];
     S.dashboard = d.dashboard || null;
     dashCache.data = S.dashboard; dashCache.ts = Date.now();
@@ -356,12 +359,17 @@ function toggleDarkMode() {
   localStorage.setItem('tpq_dark', S.darkMode);
 }
 
+let filteredRosterCache = { key: '', data: [] };
 function getFilteredStudents() {
-  return S.students.filter(s => {
+  const key = JSON.stringify([S.rosterVersion, S.filterKelas, S.searchTerm]);
+  if (filteredRosterCache.key === key) return filteredRosterCache.data;
+  const data = S.students.filter(s => {
     const matchKelas = !S.filterKelas || (s.kelas||'').trim() === S.filterKelas.trim();
-    const matchSearch = !S.searchTerm || s.name.toLowerCase().includes(S.searchTerm.toLowerCase());
+    const matchSearch = !S.searchTerm || String(s.name||'').toLowerCase().includes(S.searchTerm.toLowerCase());
     return matchKelas && matchSearch;
   }).sort((a,b)=>(a.name||'').localeCompare(b.name||'','id',{sensitivity:'base'}));
+  filteredRosterCache = { key, data };
+  return data;
 }
 function rosterPager(total, pageKey, pageSize) {
   if (total <= pageSize) return '';
