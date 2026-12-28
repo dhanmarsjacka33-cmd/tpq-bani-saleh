@@ -162,10 +162,11 @@ const showToast = (msg, type='info') => {
   const c={success:'bg-green-600',error:'bg-red-600',info:'bg-blue-600',warn:'bg-amber-600'}; 
   const e=document.createElement('div'); 
   e.className=`fixed bottom-24 md:bottom-4 left-4 right-4 md:left-auto md:right-4 md:max-w-sm z-[100] px-4 py-3 rounded-xl text-white font-bold shadow-2xl ${c[type]} toast-in cursor-pointer`; 
-  e.innerHTML=`<div class="flex items-center justify-between gap-2"><span>${msg}</span><span class="text-lg leading-none">×</span></div>`;
+  e.innerHTML=`<div class="flex items-center justify-between gap-2"><span>${esc(msg)}</span><span class="text-lg leading-none">×</span></div>`;
   e.onclick = () => e.remove();
   document.body.appendChild(e); 
-  setTimeout(()=>{ e.style.opacity='0'; e.style.transition='opacity 0.3s'; setTimeout(()=>e.remove(),300); }, 5000); 
+  const duration = /PIN login sekali ini/i.test(String(msg)) ? 20000 : 5000;
+  setTimeout(()=>{ e.style.opacity='0'; e.style.transition='opacity 0.3s'; setTimeout(()=>e.remove(),300); }, duration); 
 };
 const token = () => localStorage.getItem('tpq_token')||'';
 const setToken = t => t?localStorage.setItem('tpq_token',t):localStorage.removeItem('tpq_token');
@@ -834,7 +835,7 @@ function viewAbsensi(fS) {
     ${rosterPager(fS.length,'absenPage',pageSize)}
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3" data-scroll="absen-list">${cards || '<div class="col-span-full text-center py-8"><div class="text-4xl mb-2">📭</div><div class="text-sm text-gray-500">Tidak ada santri di kelas ini</div></div>'}</div>
     ${rosterPager(fS.length,'absenPage',pageSize)}
-    <button onclick="submitAbsen()" ${uc || S.submitting || S.absenLoading || !fS.length || S.absenError ? 'disabled' : ''} class="w-full bg-blue-500 disabled:opacity-50 text-white font-black py-4 rounded-xl shadow-lg sticky bottom-2">${S.submitting ? 'Menyimpan...' : uc ? `Lengkapi ${uc} status lagi` : '💾 SIMPAN ABSEN'}</button>
+    <button onclick="submitAbsen()" ${uc || S.submitting || S.absenLoading || !fS.length || S.absenError || (S.view==='sesi' && S.sesiSaved) ? 'disabled' : ''} class="w-full bg-blue-500 disabled:opacity-50 text-white font-black py-4 rounded-xl shadow-lg sticky bottom-2">${S.submitting ? 'Menyimpan...' : uc ? `Lengkapi ${uc} status lagi` : '💾 SIMPAN ABSEN'}</button>
   `;
 }
 
@@ -1017,7 +1018,7 @@ async function submitSetoranIndividualBatch() {
     clearTransactionRequestId('saveSetoranBatch', requestId);
     selected.forEach(s => { getSetoranDraft(s).saved = true; });
     dashCache.data = null; dashCache.ts = 0;
-    S.sesiSaved = true;
+    S.sesiSaved = S.view === 'sesi';
     showToast(`${selected.length} setoran tersimpan untuk ${S.absenTanggal}.`, 'success');
     await loadData();
   } catch(e) {
@@ -1264,7 +1265,7 @@ function viewRapor() {
         <h2 class="font-black text-lg text-amber-600">RAPOR SANTRI</h2>
         <p class="text-xs text-gray-500">${r.periode.start} s/d ${r.periode.end}</p>
       </div>
-      <div class="text-sm font-bold mb-3">Nama: ${esc(r.student.name)} <br>Kelas: ${esc(r.student.kelas)}</div>
+      <div class="text-sm font-bold mb-3">Nama: ${esc(r.student.name)} <br>Kelas: ${esc(r.student.kelas)} <br>Program: ${esc(r.student.program || '-')}</div>
       <div class="text-xs text-gray-500 mb-2">Persentase hadir dari catatan kehadiran yang tersedia: ${((Number(r.hadir)||0)+(Number(r.sakit)||0)+(Number(r.izin)||0)+(Number(r.alfa)||0)) ? Math.round((Number(r.hadir)||0)/((Number(r.hadir)||0)+(Number(r.sakit)||0)+(Number(r.izin)||0)+(Number(r.alfa)||0))*100)+'%' : 'Belum tersedia'}</div>
       <div class="grid grid-cols-4 gap-1 text-center mb-3">
         <div class="bg-green-50 dark:bg-green-900/30 rounded p-1"><div class="font-bold text-green-700 dark:text-green-400">${r.hadir}</div><div class="text-[10px] text-gray-600 dark:text-gray-400">Hadir</div></div>
