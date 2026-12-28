@@ -26,7 +26,7 @@ Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google
 8. Profil santri mencakup program dan informasi wali; akun guru dibatasi ke kelas tugas melalui backend.
 9. Arsip santri mempertahankan riwayat; penghapusan permanen dinonaktifkan.
 10. Poin dan setoran batch memakai request ID agar retry dengan payload yang sama tidak menambah entri kedua.
-11. Service worker memakai cache `tpq-bani-saleh-v4`.
+11. Service worker memakai cache `tpq-bani-saleh-v7`.
 
 ## Keamanan dan batasan
 
@@ -61,3 +61,12 @@ Pengujian ini bukan runtime Google Apps Script produksi dan bukan tes terhadap s
 10. Buka ulang PWA di Android dan uji alur nyata.
 
 **Penting:** branch ini belum live sebelum backend di-deploy dan PR di-merge.
+
+
+## Penempatan Iqra terstruktur
+
+Backend memperluas sheet `SANTRI` dengan kolom `Jenis_Iqra`, `Jilid_Iqra`, dan `Halaman_Iqra`. `ensureAppSchema()` menambah kolom di akhir sheet bila belum ada; kolom identitas dan seluruh sheet log lama dipertahankan. Program belajar tetap berada di kolom `Program`, sedangkan `Kelas` tetap menjadi kelompok formal dan lingkup akses guru.
+
+Nilai Program harus berisi Iqra agar penempatan Iqra dapat diisi. Jenis buku yang diterima: Iqra Hitam atau Iqra Hijau; jilid: 1 sampai 6; halaman: angka positif. Pengelompokan tidak lagi menebak program dari teks kelas/halaqah. Perubahan jilid harus disimpan secara eksplisit oleh admin; tidak ada kenaikan otomatis dari satu log setoran.
+
+Setelah mengganti backend dan deploy versi baru, panggilan data awal menambahkan kolom bila belum tersedia. Buat salinan spreadsheet terlebih dahulu, lalu periksa struktur kolom dan lakukan uji di salinan: tambah/edit profil, simpan jenis buku dan level, filter tiap jilid, cek akses guru, arsip dan pemulihan. Tidak ada migrasi massal otomatis atas santri lama karena nama kelas dan Program lama tidak dapat dijadikan bukti pasti tentang level Iqra setiap santri.

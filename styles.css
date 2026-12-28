@@ -371,3 +371,24 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{
 .bg-green-500,.bg-emerald-600{background-color:#12634b}
 .bg-amber-400,.bg-amber-500{background-color:#805000}
 .bg-red-500{background-color:#a33b43}
+
+/* Accessible student status and Iqra grouping */
+.app-student-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.app-student-filters label{display:grid;gap:5px;min-width:0;color:var(--tpq-text-secondary);font-size:11px;font-weight:800}
+.app-student-filters .app-select{min-height:42px;font-size:12px;padding:8px}
+.app-student-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 4px;border-bottom:1px solid var(--tpq-border);background:transparent;color:var(--tpq-text)}
+.app-student-status{display:inline-flex;align-items:center;border-radius:999px;padding:3px 8px;font-size:10px;font-weight:850}
+.app-student-status.active{background:var(--tpq-green-soft);color:var(--tpq-green-text)}
+.app-student-status.inactive{background:var(--tpq-red-soft);color:var(--tpq-red-text)}
+.app-student-iqra{margin-top:5px;color:var(--tpq-primary-text);font-size:11px;font-weight:750}
+.app-iqra-form{display:grid;gap:10px;padding:12px;border:1px solid var(--tpq-border);border-radius:15px;background:var(--tpq-surface-soft)}
+.app-iqra-form b{color:var(--tpq-text-strong);font-size:13px}
+.app-iqra-form p,.app-iqra-note{margin:3px 0 0;color:var(--tpq-text-muted);font-size:11px;line-height:1.5}
+.app-iqra-overview{padding:14px}
+.app-iqra-chip-grid{display:flex;flex-wrap:wrap;gap:7px}
+.app-iqra-chip{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:11px;border:1px solid var(--tpq-border);background:var(--tpq-surface-soft);color:var(--tpq-text-secondary);font-size:11px}
+.app-iqra-chip b{display:grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:7px;background:var(--tpq-primary-soft);color:var(--tpq-primary-text);font-size:11px}
+.app-iqra-quick-groups{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:thin}
+.app-iqra-quick-groups button{flex:0 0 auto;padding:7px 10px;border:1px solid var(--tpq-border);border-radius:999px;background:var(--tpq-primary-soft);color:var(--tpq-primary-text);font-size:11px;font-weight:800}
+@media(max-width:560px){.app-student-filters{grid-template-columns:1fr 1fr}.app-student-filters label:first-child{grid-column:1/-1}.app-student-row{align-items:flex-start}.app-student-row>div:last-child{flex-direction:column}.app-student-row>div:last-child button{min-width:84px}}
+@media(prefers-reduced-motion:reduce){.app-student-row,.app-iqra-chip{transition:none!important}}

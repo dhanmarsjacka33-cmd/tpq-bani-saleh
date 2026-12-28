@@ -332,7 +332,7 @@ const S = {
   sessionStep:'attendance', sessionPage:0, sessionAttendanceSaved:false, sessionResultCount:0, rekapSetoranPage:0,
   sessionMaterial:{tipe:'Bacaan',subTipe:'Iqra Hitam',detail:''}, sessionEntries:{}, sessionSaving:false,
   progressStudent:'', progressData:null, progressStart:firstDayOfMonthLocalISO(), progressEnd:todayLocalISO(),
-  santriTab:'aktif', santriArchive:[], createdSantriPin:'', settingsTab:'points', users:[], editingUser:null, reportLoading:false,
+  santriTab:'aktif', santriArchive:[], createdSantriPin:'', santriProgramFilter:'Semua', santriBookFilter:'Semua', santriJilidFilter:'Semua', settingsTab:'points', users:[], editingUser:null, reportLoading:false,
   poinTab: 'aturan', poinMode: 'individual', poinDrafts: {}, selectedStudents: [], selectedRules: {}, customAmount: '', customNote: '',
   setoranMode: 'individual', setoranDrafts: {},
   setoranData: { studentIds: [], tipe: 'Bacaan', subTipe: 'Iqra Hitam', jilid: '1', halaman: '', juz: '30', surah: '', ayatStart: '', ayatEnd: '', detailManual: '', status: 'Lancar', catatan: '' },
@@ -603,6 +603,61 @@ function toggleDarkMode() {
 
 let filteredRosterCache = { key: '', data: [] };
 let sortedRosterCache = { version: -1, data: [] };
+
+function canonicalStudentProgram(student) {
+  const program=String(student&&student.program||'').trim().toLocaleLowerCase('id');
+  if (program.indexOf('iqra')>=0) return 'Iqra';
+  if (program.indexOf('tahsin')>=0) return 'Tahsin';
+  if (program.indexOf('tahfidz')>=0 || program.indexOf('tahfiz')>=0) return 'Tahfidz';
+  if (program.indexOf('quran')>=0 || program.indexOf("qur'an")>=0) return 'Al-Quran';
+  return program ? 'Lainnya' : 'Belum diatur';
+}
+function isIqraStudent(student) { return canonicalStudentProgram(student)==='Iqra'; }
+function isQuranStudent(student) { return ['Tahsin','Tahfidz','Al-Quran'].includes(canonicalStudentProgram(student)); }
+function studentIqraPlacementLabel(student) {
+  if (!isIqraStudent(student)) return '';
+  const parts=[];
+  if (student.jenisIqra) parts.push(student.jenisIqra);
+  if (student.jilidIqra) parts.push('Jilid '+student.jilidIqra);
+  if (student.halamanIqra) parts.push('Hal. '+student.halamanIqra);
+  return parts.join(' · ') || 'Penempatan Iqra belum diatur';
+}
+function getFilteredSantriManagementRows() {
+  const programFilter=S.santriProgramFilter||'Semua';
+  const bookFilter=S.santriBookFilter||'Semua';
+  const levelFilter=S.santriJilidFilter||'Semua';
+  return getFilteredStudents().filter(student=>{
+    if (programFilter!=='Semua' && canonicalStudentProgram(student)!==programFilter) return false;
+    if (bookFilter!=='Semua' && (!isIqraStudent(student) || (bookFilter==='Belum diatur' ? !!student.jenisIqra : student.jenisIqra!==bookFilter))) return false;
+    if (levelFilter!=='Semua' && (!isIqraStudent(student) || (levelFilter==='Belum diatur' ? !!student.jilidIqra : String(student.jilidIqra||'')!==levelFilter))) return false;
+    return true;
+  });
+}
+function markAttendanceForProgram(program) {
+  const matches=getFilteredStudents().filter(student=>program==='Iqra'?isIqraStudent(student):isQuranStudent(student));
+  if (!matches.length) return showToast('Tidak ada santri dengan Program '+program+' pada filter ini. Periksa data Program pada profil santri.','warn');
+  if (!confirm('Tandai '+matches.length+' santri Program '+program+' sebagai HADIR?')) return;
+  matches.forEach(student=>{
+    S.absenData[student.id] ||= {status:'',keterangan:''};
+    S.absenData[student.id].status='Hadir';
+  });
+  render();
+}
+function renderIqraDistribution(students) {
+  const iqra=(students||[]).filter(isIqraStudent);
+  if (!iqra.length) return '';
+  const groups={};
+  iqra.forEach(student=>{
+    const book=student.jenisIqra||'Jenis belum diatur';
+    const level=student.jilidIqra?'Jilid '+student.jilidIqra:'Jilid belum diatur';
+    const key=book+' · '+level;
+    groups[key]=(groups[key]||0)+1;
+  });
+  const chips=Object.keys(groups).sort((a,b)=>a.localeCompare(b,'id',{numeric:true})).map(key=>'<span class="app-iqra-chip"><b>'+groups[key]+'</b><span>'+esc(key)+'</span></span>').join('');
+  const missing=iqra.filter(student=>!student.jilidIqra).length;
+  return '<section class="app-section app-panel app-iqra-overview"><div class="app-section-heading"><div><h3>Pembagian santri Iqra</h3><p>'+iqra.length+' santri Iqra pada kelompok yang sedang dipilih</p></div><span class="app-role-pill">'+missing+' belum ada jilid</span></div><div class="app-iqra-chip-grid">'+chips+'</div><p class="app-iqra-note">Pengelompokan memakai Program, jenis buku, dan jilid pada profil santri—bukan menebak dari nama kelas.</p></section>';
+}
+
 function getFilteredStudents() {
   const key = JSON.stringify([S.rosterVersion, S.filterKelas, S.searchTerm]);
   if (filteredRosterCache.key === key) return filteredRosterCache.data;
@@ -866,6 +921,7 @@ function viewDashboard(fS) {
   html+='<div class="app-stat-card"><span class="app-stat-icon green">✓</span><div><div class="app-stat-number">'+(ready?(counts.Hadir||0):'—')+'</div><div class="app-stat-label">Hadir hari ini</div></div></div>';
   html+='<div class="app-stat-card"><span class="app-stat-icon amber">◷</span><div><div class="app-stat-number">'+(ready?(counts.Belum||0):'—')+'</div><div class="app-stat-label">Belum dicatat</div></div></div>';
   html+='<div class="app-stat-card"><span class="app-stat-icon rose">!</span><div><div class="app-stat-number">'+(ready?((counts.Sakit||0)+(counts.Izin||0)+(counts.Alfa||0)):'—')+'</div><div class="app-stat-label">Tidak hadir</div></div></div></div></section>';
+  html+=renderIqraDistribution(fS);
   html+='<section class="app-section app-panel"><div class="app-section-heading"><div><h3>Santri di kelompok ini</h3><p>'+fS.length+' santri · pilih nama untuk melihat progres</p></div><span class="app-role-pill">'+Math.min(fS.length,8)+' ditampilkan</span></div>';
   html+=rosterPreview.length?'<div class="app-roster-grid">'+rosterPreview.map(student=>'<button onclick="openStudentProgress('+student.id+')" class="app-roster-item"><span class="app-roster-avatar">'+esc(String(student.name||'?').trim().charAt(0).toUpperCase())+'</span><span class="app-roster-name">'+esc(student.name)+'</span></button>').join('')+'</div>':'<div class="app-empty-state">Tidak ada santri pada filter ini.</div>';
   html+='</section>';
@@ -903,8 +959,8 @@ function viewAbsensi(fS) {
       ${S.absenError ? `<div class="rounded-lg bg-red-50 dark:bg-red-900/20 p-2 text-xs text-red-700 dark:text-red-300">Presensi gagal dimuat: ${esc(S.absenError)} <button onclick="loadAbsensi().then(render);render()" class="font-bold underline ml-1">Coba lagi</button></div>` : `<div class="text-xs text-gray-500">${S.absenLoading ? 'Memuat presensi...' : 'Daftar aktif: ' + fS.length + ' santri' + (S.filterKelas ? ' · ' + esc(S.filterKelas) : ' · semua kelas') + '. Status yang belum dipilih tidak akan otomatis dianggap hadir.'}</div>`}
       <div class="grid grid-cols-3 gap-1">
         <button ${S.absenLoading ? 'disabled' : ''} onclick="if(confirm('Set semua menjadi HADIR?')){getFilteredStudents().forEach(s=>{S.absenData[s.id] ||= {status:'',keterangan:''};S.absenData[s.id].status='Hadir'});render()}" class="bg-green-100 disabled:opacity-50 dark:bg-green-900/50 text-green-700 dark:text-green-300 text-xs font-bold py-2 rounded-lg">✅ Semua</button>
-        <button ${S.absenLoading ? 'disabled' : ''} onclick="if(confirm('Set semua Iqra menjadi HADIR?')){getFilteredStudents().filter(s=>/iqra/i.test(s.kelas)).forEach(s=>{S.absenData[s.id] ||= {status:'',keterangan:''};S.absenData[s.id].status='Hadir'});render()}" class="bg-emerald-100 disabled:opacity-50 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold py-2 rounded-lg">✅ Iqra</button>
-        <button ${S.absenLoading ? 'disabled' : ''} onclick="if(confirm('Set semua Al-Quran menjadi HADIR?')){getFilteredStudents().filter(s=>/qur/i.test(s.kelas)).forEach(s=>{S.absenData[s.id] ||= {status:'',keterangan:''};S.absenData[s.id].status='Hadir'});render()}" class="bg-purple-100 disabled:opacity-50 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 text-xs font-bold py-2 rounded-lg">✅ Quran</button>
+        <button ${S.absenLoading ? 'disabled' : ''} onclick="markAttendanceForProgram('Iqra')" class="bg-emerald-100 disabled:opacity-50 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold py-2 rounded-lg">✅ Iqra</button>
+        <button ${S.absenLoading ? 'disabled' : ''} onclick="markAttendanceForProgram('Quran')" class="bg-purple-100 disabled:opacity-50 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 text-xs font-bold py-2 rounded-lg">✅ Quran</button>
       </div>
     </div>
     <div class="sticky top-0 z-10 bg-amber-50 dark:bg-amber-900/30 border-2 border-amber-300 dark:border-amber-700 rounded-lg p-2 mb-2 text-center text-xs font-bold">
@@ -1028,8 +1084,8 @@ function viewPoin(fS) {
         <h3 class="font-bold text-sm text-gray-700 dark:text-gray-300 mb-2">Pilih Santri (${S.selectedStudents.length})</h3>
         <div class="flex flex-wrap gap-1 mb-2">
           <button onclick="const h=getHadirIds();S.selectedStudents=getFilteredStudents().filter(s=>h.includes(s.id)).map(s=>s.id);render()" class="text-[10px] bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2 py-1 rounded font-bold">Hadir Semua</button>
-          <button onclick="const h=getHadirIds();S.selectedStudents=getFilteredStudents().filter(s=>h.includes(s.id)&&/iqra/i.test(s.kelas)).map(s=>s.id);render()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Hadir Iqra</button>
-          <button onclick="const h=getHadirIds();S.selectedStudents=getFilteredStudents().filter(s=>h.includes(s.id)&&/qur/i.test(s.kelas)).map(s=>s.id);render()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Hadir Quran</button>
+          <button onclick="const h=getHadirIds();S.selectedStudents=getFilteredStudents().filter(s=>h.includes(s.id)&&isIqraStudent(s)).map(s=>s.id);render()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Hadir Iqra</button>
+          <button onclick="const h=getHadirIds();S.selectedStudents=getFilteredStudents().filter(s=>h.includes(s.id)&&isQuranStudent(s)).map(s=>s.id);render()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Hadir Quran</button>
         </div>
         ${rosterPager(fS.length,'poinPage',pageSize)}
         <div class="overflow-y-auto space-y-1" data-scroll="poin-list">${stus || '<div class="text-center py-8"><div class="text-4xl mb-2">📭</div><div class="text-sm text-gray-500">Tidak ada santri</div></div>'}</div>
@@ -1112,8 +1168,8 @@ function viewSetoran(fS) {
     </div>`;
   }).join('');
 
-  const iqraCount = fS.filter(s=>/iqra/i.test(s.kelas)).length;
-  const quranCount = fS.filter(s=>/qur/i.test(s.kelas)).length;
+  const iqraCount = fS.filter(isIqraStudent).length;
+  const quranCount = fS.filter(isQuranStudent).length;
   return `
     <div class="flex gap-2 mb-3"><button onclick="S.setoranMode='individual';render()" class="flex-1 bg-amber-100 text-amber-700 p-2 rounded-lg text-xs font-bold">Per Santri</button><button onclick="S.setoranMode='massal';render()" class="flex-1 bg-gray-100 text-gray-600 p-2 rounded-lg text-xs font-bold">Massal (Lama)</button></div>
     <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mb-3">
@@ -1123,13 +1179,13 @@ function viewSetoran(fS) {
       </div>
       <div class="flex flex-wrap gap-1 mb-2">
         <button onclick="S.setoranData.studentIds=getFilteredStudents().map(s=>s.id);render()" class="text-[10px] bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-1 rounded font-bold">Semua (${fS.length})</button>
-        <button onclick="S.setoranData.studentIds=getFilteredStudents().filter(s=>/iqra/i.test(s.kelas)).map(s=>s.id);render()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Iqra (${iqraCount})</button>
-        <button onclick="S.setoranData.studentIds=getFilteredStudents().filter(s=>/qur/i.test(s.kelas)).map(s=>s.id);render()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Quran (${quranCount})</button>
+        <button onclick="S.setoranData.studentIds=getFilteredStudents().filter(isIqraStudent).map(s=>s.id);render()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Iqra (${iqraCount})</button>
+        <button onclick="S.setoranData.studentIds=getFilteredStudents().filter(isQuranStudent).map(s=>s.id);render()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Quran (${quranCount})</button>
       </div>
       <div class="flex flex-wrap gap-1 mb-2">
         <button onclick="const h=getHadirIds();S.setoranData.studentIds=getFilteredStudents().filter(s=>h.includes(s.id)).map(s=>s.id);render()" class="text-[10px] bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2 py-1 rounded font-bold">Hadir Semua</button>
-        <button onclick="const h=getHadirIds();S.setoranData.studentIds=getFilteredStudents().filter(s=>h.includes(s.id)&&/iqra/i.test(s.kelas)).map(s=>s.id);render()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Hadir Iqra</button>
-        <button onclick="const h=getHadirIds();S.setoranData.studentIds=getFilteredStudents().filter(s=>h.includes(s.id)&&/qur/i.test(s.kelas)).map(s=>s.id);render()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Hadir Quran</button>
+        <button onclick="const h=getHadirIds();S.setoranData.studentIds=getFilteredStudents().filter(s=>h.includes(s.id)&&isIqraStudent(s)).map(s=>s.id);render()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Hadir Iqra</button>
+        <button onclick="const h=getHadirIds();S.setoranData.studentIds=getFilteredStudents().filter(s=>h.includes(s.id)&&isQuranStudent(s)).map(s=>s.id);render()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Hadir Quran</button>
       </div>
       ${rosterPager(fS.length,'setoranPage',pageSize)}
       <div class="overflow-y-auto grid grid-cols-2 gap-1" data-scroll="setoran-list">${pilihanSantri || '<div class="col-span-full text-center py-4 text-sm text-gray-500">Tidak ada santri</div>'}</div>
@@ -1417,35 +1473,43 @@ async function shareWA() {
 function openStudentEditor(id) {
   const student=S.students.find(item=>Number(item.id)===Number(id));
   if(!student) return;
-  S.editingSantri={id:Number(student.id),name:student.name||'',kelas:student.kelas||'',program:student.program||'',jenisKelamin:student.jenisKelamin||'',tanggalLahir:student.tanggalLahir||'',namaWali:student.namaWali||'',whatsappWali:student.whatsappWali||'',pin:''};
+  S.editingSantri={id:Number(student.id),name:student.name||'',kelas:student.kelas||'',program:student.program||'',jenisIqra:student.jenisIqra||'',jilidIqra:student.jilidIqra||'',halamanIqra:student.halamanIqra||'',jenisKelamin:student.jenisKelamin||'',tanggalLahir:student.tanggalLahir||'',namaWali:student.namaWali||'',whatsappWali:student.whatsappWali||'',pin:''};
   render();
 }
 function viewSantri() {
   const archiveMode=S.santriTab==='arsip';
-  const rows=archiveMode?(S.santriArchive||[]):getFilteredStudents();
+  const allActive=getFilteredStudents();
+  const iqraRows=allActive.filter(isIqraStudent);
+  const rows=archiveMode?(S.santriArchive||[]):getFilteredSantriManagementRows();
   const pageSize=25,pages=Math.max(1,Math.ceil(rows.length/pageSize));
   S.santriPage=Math.min(Math.max(0,Number(S.santriPage)||0),pages-1);
   const visible=rows.slice(S.santriPage*pageSize,(S.santriPage+1)*pageSize);
   const list=visible.map(student=>{
-    if(archiveMode) return '<article class="flex items-center justify-between gap-2 p-3 border-b dark:border-gray-700"><div class="min-w-0"><b class="text-sm block truncate">'+esc(student.name)+'</b><div class="text-xs text-gray-500">'+esc(student.kelas)+' · Nonaktif '+esc(student.tanggalNonaktif||'-')+'</div><div class="text-xs text-gray-500">'+esc(student.alasan||'')+'</div></div><button onclick="restoreStudent('+student.id+')" class="rounded-lg bg-emerald-100 text-emerald-800 px-3 py-2 text-xs font-bold">Aktifkan</button></article>';
-    return '<article class="flex items-center justify-between gap-2 p-3 border-b dark:border-gray-700"><div class="min-w-0"><b class="text-sm block truncate">'+esc(student.name)+'</b><div class="text-xs text-gray-500">'+esc(student.kelas)+' · '+esc(student.program||'Program belum diatur')+'</div><div class="text-xs text-gray-400">'+esc(student.namaWali||'Wali belum diisi')+'</div></div><div class="flex gap-1 shrink-0"><button onclick="openStudentEditor('+student.id+')" class="rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-3 py-2 text-xs font-bold">Edit</button><button onclick="archiveStudent('+student.id+')" class="rounded-lg bg-gray-100 dark:bg-gray-700 px-3 py-2 text-xs font-bold">Arsip</button></div></article>';
+    if(archiveMode) return '<article class="app-student-row"><div class="min-w-0"><div class="flex items-center gap-2 flex-wrap"><b class="text-sm">'+esc(student.name)+'</b><span class="app-student-status inactive">Nonaktif</span></div><div class="text-xs text-gray-500">'+esc(student.kelas)+' · Nonaktif sejak '+esc(student.tanggalNonaktif||'-')+'</div><div class="text-xs text-gray-500">'+esc(student.alasan||'')+'</div></div><button onclick="restoreStudent('+student.id+')" class="rounded-lg bg-emerald-100 text-emerald-800 px-3 py-2 text-xs font-bold">Aktifkan</button></article>';
+    const iqraLine=isIqraStudent(student)?'<div class="app-student-iqra">'+esc(studentIqraPlacementLabel(student))+'</div>':'';
+    return '<article class="app-student-row"><div class="min-w-0"><div class="flex items-center gap-2 flex-wrap"><b class="text-sm">'+esc(student.name)+'</b><span class="app-student-status active">Aktif</span></div><div class="text-xs text-gray-500">'+esc(student.kelas)+' · '+esc(student.program||'Program belum diatur')+'</div>'+iqraLine+'<div class="text-xs text-gray-400">'+esc(student.namaWali||'Wali belum diisi')+'</div></div><div class="flex gap-1 shrink-0"><button onclick="openStudentEditor('+student.id+')" class="rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-3 py-2 text-xs font-bold">Edit</button><button onclick="archiveStudent('+student.id+')" class="rounded-lg bg-gray-100 dark:bg-gray-700 px-3 py-2 text-xs font-bold">Nonaktifkan</button></div></article>';
   }).join('');
   const activeTab=!archiveMode?'bg-amber-100 text-amber-800':'bg-gray-100 dark:bg-gray-700';
   const archiveTab=archiveMode?'bg-amber-100 text-amber-800':'bg-gray-100 dark:bg-gray-700';
-  const tabs='<div class="grid grid-cols-2 gap-2 mb-3"><button onclick="S.santriTab=\'aktif\';S.santriPage=0;S.createdSantriPin=\'\';render()" class="rounded-lg p-2 text-sm font-bold '+activeTab+'">Santri aktif ('+S.students.length+')</button><button onclick="S.santriTab=\'arsip\';S.santriPage=0;loadSantriArchive()" class="rounded-lg p-2 text-sm font-bold '+archiveTab+'">Arsip ('+(S.santriArchive||[]).length+')</button></div>';
+  const tabs='<div class="grid grid-cols-2 gap-2 mb-3"><button onclick="S.santriTab=\'aktif\';S.santriPage=0;S.createdSantriPin=\'\';render()" class="rounded-lg p-2 text-sm font-bold '+activeTab+'">Santri aktif ('+S.students.length+')</button><button onclick="S.santriTab=\'arsip\';S.santriPage=0;loadSantriArchive()" class="rounded-lg p-2 text-sm font-bold '+archiveTab+'">Santri nonaktif ('+(S.santriArchive||[]).length+')</button></div>';
+  const filters=archiveMode?'':'<div class="app-student-filters"><label>Program<select class="app-select" onchange="S.santriProgramFilter=this.value;S.santriPage=0;renderMainOnly()"><option value="Semua">Semua program</option>'+['Iqra','Tahsin','Tahfidz','Al-Quran','Lainnya','Belum diatur'].map(value=>'<option value="'+value+'" '+((S.santriProgramFilter||'Semua')===value?'selected':'')+'>'+value+'</option>').join('')+'</select></label><label>Jenis buku<select class="app-select" onchange="S.santriBookFilter=this.value;S.santriPage=0;renderMainOnly()"><option value="Semua">Semua jenis</option><option value="Iqra Hitam" '+(S.santriBookFilter==='Iqra Hitam'?'selected':'')+'>Iqra Hitam</option><option value="Iqra Hijau" '+(S.santriBookFilter==='Iqra Hijau'?'selected':'')+'>Iqra Hijau</option><option value="Belum diatur" '+(S.santriBookFilter==='Belum diatur'?'selected':'')+'>Jenis belum diatur</option></select></label><label>Jilid<select class="app-select" onchange="S.santriJilidFilter=this.value;S.santriPage=0;renderMainOnly()"><option value="Semua">Semua jilid</option>'+[1,2,3,4,5,6].map(n=>'<option value="'+n+'" '+(String(S.santriJilidFilter||'Semua')===String(n)?'selected':'')+'>Jilid '+n+'</option>').join('')+'<option value="Belum diatur" '+(S.santriJilidFilter==='Belum diatur'?'selected':'')+'>Jilid belum diatur</option></select></label></div>';
+  const quickGroups=iqraRows.length?'<div class="app-iqra-quick-groups"><button onclick="S.santriProgramFilter=\'Iqra\';S.santriJilidFilter=\'Semua\';S.santriBookFilter=\'Semua\';S.santriPage=0;renderMainOnly()">Semua Iqra · '+iqraRows.length+'</button>'+[1,2,3,4,5,6].map(n=>'<button onclick="S.santriProgramFilter=\'Iqra\';S.santriJilidFilter=\''+n+'\';S.santriBookFilter=\'Semua\';S.santriPage=0;renderMainOnly()">Jilid '+n+' · '+iqraRows.filter(student=>String(student.jilidIqra||'')===String(n)).length+'</button>').join('')+'<button onclick="S.santriProgramFilter=\'Iqra\';S.santriJilidFilter=\'Belum diatur\';S.santriBookFilter=\'Semua\';S.santriPage=0;renderMainOnly()">Belum diatur · '+iqraRows.filter(student=>!student.jilidIqra).length+'</button></div>':'';
   const pinNotice=S.createdSantriPin?'<div class="mb-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 p-3"><b class="text-sm">PIN sementara santri baru</b><div class="text-2xl font-black tracking-widest my-2">'+esc(S.createdSantriPin)+'</div><p class="text-xs text-amber-800 dark:text-amber-200 mb-2">Salin dan berikan kepada santri/wali. PIN hanya ditampilkan sekali.</p><button onclick="navigator.clipboard&&navigator.clipboard.writeText('+JSON.stringify(S.createdSantriPin)+').then(()=>showToast(\'PIN disalin\',\'success\')).catch(()=>showToast(\'Salin PIN secara manual\',\'warn\'))" class="rounded-lg bg-amber-500 text-white px-3 py-2 text-xs font-bold">Salin PIN</button><button onclick="S.createdSantriPin=\'\';render()" class="ml-2 text-xs font-bold text-gray-500">Tutup</button></div>':'';
   const data=S.editingSantri||{};
-  const modal=S.editingSantri?'<div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3"><form onsubmit="event.preventDefault();saveSantri()" class="bg-white dark:bg-gray-800 rounded-2xl p-4 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3"><div class="flex justify-between items-center"><h3 class="font-black text-lg">'+(data.id?'Edit profil santri':'Tambah santri')+'</h3><button type="button" onclick="S.editingSantri=null;render()" class="text-gray-500 text-xl">×</button></div><label class="block text-xs font-bold">Nama lengkap<input required value="'+esc(data.name||'')+'" oninput="S.editingSantri.name=this.value" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"></label><div class="grid grid-cols-2 gap-2"><label class="block text-xs font-bold">Kelas / Halaqah<input required value="'+esc(data.kelas||'')+'" oninput="S.editingSantri.kelas=this.value" placeholder="Nama kelompok" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"></label><label class="block text-xs font-bold">Program<input value="'+esc(data.program||'')+'" oninput="S.editingSantri.program=this.value" placeholder="Iqra / Tahsin / Tahfidz" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"></label></div><div class="grid grid-cols-2 gap-2"><label class="block text-xs font-bold">Jenis kelamin<select onchange="S.editingSantri.jenisKelamin=this.value" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"><option value="">Belum diisi</option><option value="Laki-laki" '+(data.jenisKelamin==='Laki-laki'?'selected':'')+'>Laki-laki</option><option value="Perempuan" '+(data.jenisKelamin==='Perempuan'?'selected':'')+'>Perempuan</option></select></label><label class="block text-xs font-bold">Tanggal lahir<input type="date" value="'+esc(data.tanggalLahir||'')+'" oninput="S.editingSantri.tanggalLahir=this.value" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"></label></div><div class="border-t pt-3 dark:border-gray-700"><b class="text-sm">Informasi wali santri</b><div class="grid grid-cols-2 gap-2 mt-2"><label class="block text-xs font-bold">Nama wali<input value="'+esc(data.namaWali||'')+'" oninput="S.editingSantri.namaWali=this.value" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"></label><label class="block text-xs font-bold">WhatsApp wali<input type="tel" value="'+esc(data.whatsappWali||'')+'" oninput="S.editingSantri.whatsappWali=this.value" placeholder="08…" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"></label></div></div><label class="block text-xs font-bold">PIN santri<input type="password" autocomplete="new-password" value="" oninput="S.editingSantri.pin=this.value" placeholder="'+(data.id?'Kosongkan jika tidak diubah':'Kosongkan untuk dibuat otomatis')+'" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"><span class="block text-[11px] text-gray-500 mt-1">PIN lama tidak akan ditampilkan kembali.</span></label><div class="flex gap-2 pt-2"><button type="button" onclick="S.editingSantri=null;render()" class="flex-1 rounded-lg bg-gray-100 dark:bg-gray-700 p-3 font-bold">Batal</button><button type="submit" class="flex-1 rounded-lg bg-blue-600 text-white p-3 font-bold">Simpan profil</button></div></form></div>':'';
+  const modal=S.editingSantri?'<div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3"><form onsubmit="event.preventDefault();saveSantri()" class="bg-white dark:bg-gray-800 rounded-2xl p-4 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3"><div class="flex justify-between items-center"><h3 class="font-black text-lg">'+(data.id?'Edit profil santri':'Tambah santri')+'</h3><button type="button" onclick="S.editingSantri=null;render()" class="text-gray-500 text-xl">×</button></div><label class="block text-xs font-bold">Nama lengkap<input required value="'+esc(data.name||'')+'" oninput="S.editingSantri.name=this.value" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"></label><div class="grid grid-cols-2 gap-2"><label class="block text-xs font-bold">Kelas / Halaqah<input required value="'+esc(data.kelas||'')+'" oninput="S.editingSantri.kelas=this.value" placeholder="Nama kelompok" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"></label><label class="block text-xs font-bold">Program<input value="'+esc(data.program||'')+'" oninput="S.editingSantri.program=this.value" placeholder="Iqra / Tahsin / Tahfidz" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"></label></div><section class="app-iqra-form"><div><b>Penempatan Iqra</b><p>Isi jika Program santri adalah Iqra. Kenaikan jilid harus ditetapkan setelah penilaian guru.</p></div><div class="grid grid-cols-2 gap-2"><label class="block text-xs font-bold">Jenis buku<select onchange="S.editingSantri.jenisIqra=this.value" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"><option value="">Belum diatur</option><option value="Iqra Hitam" '+(data.jenisIqra==='Iqra Hitam'?'selected':'')+'>Iqra Hitam</option><option value="Iqra Hijau" '+(data.jenisIqra==='Iqra Hijau'?'selected':'')+'>Iqra Hijau</option></select></label><label class="block text-xs font-bold">Jilid<select onchange="S.editingSantri.jilidIqra=this.value" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"><option value="">Belum diatur</option><option value="1" '+(String(data.jilidIqra||'')==='1'?'selected':'')+'>Jilid 1</option><option value="2" '+(String(data.jilidIqra||'')==='2'?'selected':'')+'>Jilid 2</option><option value="3" '+(String(data.jilidIqra||'')==='3'?'selected':'')+'>Jilid 3</option><option value="4" '+(String(data.jilidIqra||'')==='4'?'selected':'')+'>Jilid 4</option><option value="5" '+(String(data.jilidIqra||'')==='5'?'selected':'')+'>Jilid 5</option><option value="6" '+(String(data.jilidIqra||'')==='6'?'selected':'')+'>Jilid 6</option></select></label></div><label class="block text-xs font-bold">Halaman terakhir<input type="number" min="1" step="1" value="'+esc(data.halamanIqra||'')+'" oninput="S.editingSantri.halamanIqra=this.value" placeholder="Contoh: 12" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"></label></section><div class="grid grid-cols-2 gap-2"><label class="block text-xs font-bold">Jenis kelamin<select onchange="S.editingSantri.jenisKelamin=this.value" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"><option value="">Belum diisi</option><option value="Laki-laki" '+(data.jenisKelamin==='Laki-laki'?'selected':'')+'>Laki-laki</option><option value="Perempuan" '+(data.jenisKelamin==='Perempuan'?'selected':'')+'>Perempuan</option></select></label><label class="block text-xs font-bold">Tanggal lahir<input type="date" value="'+esc(data.tanggalLahir||'')+'" oninput="S.editingSantri.tanggalLahir=this.value" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"></label></div><div class="border-t pt-3 dark:border-gray-700"><b class="text-sm">Informasi wali santri</b><div class="grid grid-cols-2 gap-2 mt-2"><label class="block text-xs font-bold">Nama wali<input value="'+esc(data.namaWali||'')+'" oninput="S.editingSantri.namaWali=this.value" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"></label><label class="block text-xs font-bold">WhatsApp wali<input type="tel" value="'+esc(data.whatsappWali||'')+'" oninput="S.editingSantri.whatsappWali=this.value" placeholder="08…" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"></label></div></div><label class="block text-xs font-bold">PIN santri<input type="password" autocomplete="new-password" value="" oninput="S.editingSantri.pin=this.value" placeholder="'+(data.id?'Kosongkan jika tidak diubah':'Kosongkan untuk dibuat otomatis')+'" class="mt-1 w-full border rounded-lg p-3 text-base dark:bg-gray-700"><span class="block text-[11px] text-gray-500 mt-1">PIN lama tidak akan ditampilkan kembali.</span></label><div class="flex gap-2 pt-2"><button type="button" onclick="S.editingSantri=null;render()" class="flex-1 rounded-lg bg-gray-100 dark:bg-gray-700 p-3 font-bold">Batal</button><button type="submit" class="flex-1 rounded-lg bg-blue-600 text-white p-3 font-bold">Simpan profil</button></div></form></div>':'';
   const pager=rows.length>pageSize?'<div class="flex justify-between py-2 text-xs"><button onclick="S.santriPage=Math.max(0,S.santriPage-1);render()" '+(S.santriPage===0?'disabled':'')+' class="bg-gray-100 dark:bg-gray-700 rounded-lg px-3 py-2 disabled:opacity-40">← Sebelumnya</button><span>Halaman '+(S.santriPage+1)+'/'+pages+'</span><button onclick="S.santriPage=Math.min('+(pages-1)+',S.santriPage+1);render()" '+(S.santriPage>=pages-1?'disabled':'')+' class="bg-gray-100 dark:bg-gray-700 rounded-lg px-3 py-2 disabled:opacity-40">Berikutnya →</button></div>':'';
-  return modal+'<div class="space-y-3">'+pinNotice+'<section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700"><div class="flex items-center justify-between gap-2"><div><h2 class="text-lg font-black">Data santri</h2><p class="text-xs text-gray-500">Profil, program, wali dan arsip tanpa menghapus riwayat.</p></div>'+(archiveMode?'':'<button onclick="S.editingSantri={name:\'\',kelas:\'\',program:\'\',jenisKelamin:\'\',tanggalLahir:\'\',namaWali:\'\',whatsappWali:\'\',pin:\'\'};render()" class="bg-amber-500 text-white rounded-lg px-3 py-2 text-xs font-bold">+ Tambah</button>')+'</div>'+tabs+(archiveMode?'':'<p class="text-xs text-gray-500 mb-2">Informasi wali hanya dapat dilihat dan diubah admin.</p>')+pager+(list||'<div class="p-6 text-center text-sm text-gray-500">Belum ada data pada tab ini.</div>')+pager+'</section></div>';
+  return modal+'<div class="space-y-3">'+pinNotice+'<section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700"><div class="flex items-center justify-between gap-2"><div><h2 class="text-lg font-black">Data santri</h2><p class="text-xs text-gray-500">Profil, program, wali dan arsip tanpa menghapus riwayat.</p></div>'+(archiveMode?'':'<button onclick="S.editingSantri={name:\'\',kelas:\'\',program:\'\',jenisIqra:\'\',jilidIqra:\'\',halamanIqra:\'\',jenisKelamin:\'\',tanggalLahir:\'\',namaWali:\'\',whatsappWali:\'\',pin:\'\'};render()" class="bg-amber-500 text-white rounded-lg px-3 py-2 text-xs font-bold">+ Tambah</button>')+'</div>'+tabs+filters+quickGroups+(archiveMode?'':'<p class="text-xs text-gray-500 mb-2">'+rows.length+' dari '+allActive.length+' santri aktif pada filter ini. Kelas/halaqah tetap terpisah dari pembagian jilid Iqra.</p>')+pager+(list||'<div class="p-6 text-center text-sm text-gray-500">Belum ada data pada tab ini.</div>')+pager+'</section></div>';
 }
 
 
 async function saveSantri() {
   if (!isAdminSession() || !S.editingSantri) return;
   const p={...S.editingSantri};
-  ['name','kelas','program','jenisKelamin','tanggalLahir','namaWali','whatsappWali','pin'].forEach(key=>p[key]=String(p[key]||'').trim());
+  ['name','kelas','program','jenisIqra','jilidIqra','halamanIqra','jenisKelamin','tanggalLahir','namaWali','whatsappWali','pin'].forEach(key=>p[key]=String(p[key]||'').trim());
   if(!p.name||!p.kelas) return showToast('Nama dan kelas/halaqah wajib diisi.','warn');
+  if(p.jilidIqra&&!/^[1-6]$/.test(p.jilidIqra)) return showToast('Jilid Iqra harus 1–6.','warn');
+  if(p.halamanIqra&&!/^[1-9]\d*$/.test(p.halamanIqra)) return showToast('Halaman Iqra harus lebih dari 0.','warn');
+  if((p.jenisIqra||p.jilidIqra||p.halamanIqra)&&! /iqra/i.test(p.program)) return showToast('Penempatan Iqra hanya untuk santri dengan Program Iqra.','warn');
   if(p.id&&!p.pin) delete p.pin;
   const duplicate=S.students.find(student=>String(student.id)!==String(p.id||'')&&normalizeStudentName(student.name)===normalizeStudentName(p.name));
   if(duplicate&&!confirm('Nama ini mirip dengan '+duplicate.name+' pada '+duplicate.kelas+'. Pastikan bukan santri yang sama. Tetap simpan?')) return;
@@ -1536,7 +1600,7 @@ function renderSessionStudentCard(student) {
         <input type="checkbox" ${value.include?'checked':''} onchange="setSessionEntry(${student.id},'include',this.checked);renderMainOnly()">
         <span class="app-session-student-copy">
           <b>${esc(student.name)}</b>
-          <small>${esc(student.kelas||'')}</small>
+          <small>${esc(student.kelas||'')}${isIqraStudent(student)?' · '+esc(studentIqraPlacementLabel(student)):''}</small>
           <span class="app-session-student-detail">${esc(value.detail||'Materi umum belum diterapkan')}</span>
         </span>
       </label>
