@@ -1,12 +1,12 @@
 /* Locally built utility CSS. Removes Tailwind Play CDN runtime compilation. */
 :root {
  --tpq-page:#f5f7fb;--tpq-surface:#ffffff;--tpq-surface-soft:#f8faff;--tpq-surface-muted:#eef2f7;
- --tpq-text-strong:#1b2943;--tpq-text:#26344d;--tpq-text-secondary:#53627a;--tpq-text-muted:#68768d;--tpq-text-faint:#8591a5;
+ --tpq-text-strong:#1b2943;--tpq-text:#26344d;--tpq-text-secondary:#53627a;--tpq-text-muted:#5e6c82;--tpq-text-faint:#617086;
  --tpq-border:#e1e7f0;--tpq-border-strong:#c7d1df;
  --tpq-primary:#3e59b7;--tpq-primary-soft:#edf1ff;--tpq-primary-text:#304da9;
- --tpq-amber-soft:#fff4d9;--tpq-amber-text:#936313;--tpq-blue-soft:#eaf0ff;--tpq-blue-text:#3855b0;
- --tpq-green-soft:#e7f6ef;--tpq-green-text:#167a5e;--tpq-purple-soft:#f2eafe;--tpq-purple-text:#7140ad;
- --tpq-red-soft:#fff0ef;--tpq-red-text:#b44b4d;
+ --tpq-amber-soft:#fff4d9;--tpq-amber-text:#805000;--tpq-blue-soft:#eaf0ff;--tpq-blue-text:#3855b0;
+ --tpq-green-soft:#e7f6ef;--tpq-green-text:#12634b;--tpq-purple-soft:#f2eafe;--tpq-purple-text:#7140ad;
+ --tpq-red-soft:#fff0ef;--tpq-red-text:#a33b43;
 }
 .dark {
  color-scheme:dark;
@@ -309,16 +309,26 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{
 .app-shell .text-gray-600{color:var(--tpq-text-secondary)}
 .app-shell .text-gray-500{color:var(--tpq-text-muted)}
 .app-shell .text-gray-400{color:var(--tpq-text-faint)}
+.app-shell .text-amber-500,.app-shell .text-amber-600,.app-shell .text-amber-700,.app-shell .text-amber-800{color:var(--tpq-amber-text)}
+.app-shell .text-green-600,.app-shell .text-green-700,.app-shell .text-emerald-700,.app-shell .text-emerald-800{color:var(--tpq-green-text)}
+.app-shell .text-red-500,.app-shell .text-red-600,.app-shell .text-red-700{color:var(--tpq-red-text)}
+.app-shell .text-purple-700{color:var(--tpq-purple-text)}
+.app-shell .text-blue-600,.app-shell .text-blue-700{color:var(--tpq-blue-text)}
 .app-shell .border-gray-100,.app-shell .border-gray-200{border-color:var(--tpq-border)}
 .status-hadir,.badge-hadir{background:var(--tpq-green-soft);color:var(--tpq-green-text);border-color:#8acdb4}
 .status-sakit,.badge-sakit{background:var(--tpq-amber-soft);color:var(--tpq-amber-text);border-color:#eac978}
 .status-izin,.badge-izin{background:var(--tpq-blue-soft);color:var(--tpq-blue-text);border-color:#aabcf5}
 .status-alfa,.badge-alfa{background:var(--tpq-red-soft);color:var(--tpq-red-text);border-color:#eab0b5}
 .status-btn.active{box-shadow:0 0 0 2px var(--tpq-surface),0 0 0 4px currentColor}
-.status-hadir.active{background:#168463;color:#fff;border-color:#168463}.status-sakit.active{background:#a86f13;color:#fff;border-color:#a86f13}.status-izin.active{background:#3e5fc3;color:#fff;border-color:#3e5fc3}.status-alfa.active{background:#b94e57;color:#fff;border-color:#b94e57}
+.status-hadir.active{background:#168463;color:#fff;border-color:#168463}.status-sakit.active{background:#8d5b0d;color:#fff;border-color:#8d5b0d}.status-izin.active{background:#3e5fc3;color:#fff;border-color:#3e5fc3}.status-alfa.active{background:#b94e57;color:#fff;border-color:#b94e57}
 .app-logout-button{background:var(--tpq-red-soft);color:var(--tpq-red-text)}
 .dark .app-shell .text-gray-800,.dark .app-shell .text-gray-700{color:var(--tpq-text-strong)}
 .dark .app-shell .text-gray-600{color:var(--tpq-text-secondary)}.dark .app-shell .text-gray-500{color:var(--tpq-text-muted)}.dark .app-shell .text-gray-400{color:var(--tpq-text-faint)}
+.dark .app-shell .text-amber-500,.dark .app-shell .text-amber-600,.dark .app-shell .text-amber-700,.dark .app-shell .text-amber-800{color:var(--tpq-amber-text)}
+.dark .app-shell .text-green-600,.dark .app-shell .text-green-700,.dark .app-shell .text-emerald-700,.dark .app-shell .text-emerald-800{color:var(--tpq-green-text)}
+.dark .app-shell .text-red-500,.dark .app-shell .text-red-600,.dark .app-shell .text-red-700{color:var(--tpq-red-text)}
+.dark .app-shell .text-purple-700{color:var(--tpq-purple-text)}
+.dark .app-shell .text-blue-600,.dark .app-shell .text-blue-700{color:var(--tpq-blue-text)}
 .dark .app-shell .border-gray-100,.dark .app-shell .border-gray-200{border-color:var(--tpq-border)}
 .dark .app-shell .bg-amber-50,.dark .app-shell .bg-amber-100{background:var(--tpq-amber-soft)}.dark .app-shell .text-amber-600,.dark .app-shell .text-amber-700,.dark .app-shell .text-amber-800{color:var(--tpq-amber-text)}
 .dark .app-shell .bg-blue-50,.dark .app-shell .bg-blue-100{background:var(--tpq-blue-soft)}.dark .app-shell .text-blue-600,.dark .app-shell .text-blue-700{color:var(--tpq-blue-text)}
@@ -329,7 +339,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{
 .dark .app-shell .status-sakit,.dark .app-shell .badge-sakit{background:var(--tpq-amber-soft);color:var(--tpq-amber-text);border-color:#8a7041}
 .dark .app-shell .status-izin,.dark .app-shell .badge-izin{background:var(--tpq-blue-soft);color:var(--tpq-blue-text);border-color:#546ca4}
 .dark .app-shell .status-alfa,.dark .app-shell .badge-alfa{background:var(--tpq-red-soft);color:var(--tpq-red-text);border-color:#8a515b}
-.dark .app-shell .status-hadir.active{background:#168463;color:#fff}.dark .app-shell .status-sakit.active{background:#a86f13;color:#fff}.dark .app-shell .status-izin.active{background:#3e5fc3;color:#fff}.dark .app-shell .status-alfa.active{background:#b94e57;color:#fff}
+.dark .app-shell .status-hadir.active{background:#168463;color:#fff}.dark .app-shell .status-sakit.active{background:#8d5b0d;color:#fff}.dark .app-shell .status-izin.active{background:#3e5fc3;color:#fff}.dark .app-shell .status-alfa.active{background:#b94e57;color:#fff}
 .dark .app-logout-button{background:#482b36;color:#ffc2c7}
 @media(max-width:380px){.app-user-role{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
