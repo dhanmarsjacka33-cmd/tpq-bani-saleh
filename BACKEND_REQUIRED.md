@@ -26,6 +26,7 @@ Frontend GitHub Pages memanggil Google Apps Script dari konstanta `API_URL` pada
 ### Pembelajaran, progres, dan laporan
 - `saveSetoranMassal` dan `saveSetoranBatch` menyimpan tanggal kegiatan.
 - `saveSetoranBatch` menerima materi berbeda untuk santri yang berbeda dalam satu request.
+- Sesi di frontend mewajibkan satu kelas/kelompok per sesi agar materi bersama tidak tercampur antar-kelompok.
 - `savePointsBatch` mengirim poin per santri dalam satu request.
 - `getRekapSetoran` mengembalikan semua catatan dalam rentang tanggal, bukan hanya catatan terakhir.
 - `getStudentProgress` mengembalikan timeline, materi dan ringkasan status dalam periode.
