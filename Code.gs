@@ -46,10 +46,11 @@ function configureSpreadsheetIdFromActive() {
 }
 const SESSION_TTL_SECONDS = 2592000; // 30 hari
 const LOCK_TIMEOUT_MS = 15000;
-const CACHE_TTL_SECONDS = 180;
+const CACHE_TTL_SECONDS = 300;
 const INITIAL_DATA_CACHE_KEY = 'initial_data_v2';
 const DASHBOARD_CACHE_KEY = 'dashboard_data_v1';
-const DASHBOARD_CACHE_TTL = 45;
+const DASHBOARD_CACHE_TTL = 90;
+const DASHBOARD_SCOPE_INDEX_KEY = 'dashboard_scope_cache_keys_v1';
 const POIN_HADIR_OTOMATIS = 2;
 const IDEMPOTENCY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -251,6 +252,45 @@ function invalidateCache() {
   cache.remove(INITIAL_DATA_CACHE_KEY);
   cache.remove(DASHBOARD_CACHE_KEY);
   cache.remove('dashboard_data_v2_admin');
+
+  // Hapus seluruh cache dashboard berbasis kelompok saat ada perubahan data.
+  const props = PropertiesService.getScriptProperties();
+  const rawKeys = props.getProperty(DASHBOARD_SCOPE_INDEX_KEY);
+  if (rawKeys) {
+    try {
+      const keys = JSON.parse(rawKeys);
+      if (Array.isArray(keys)) keys.forEach(key => cache.remove(safeStr(key)));
+    } catch (e) {
+      // Jika indeks rusak, cache berbasis scope tetap akan kedaluwarsa sesuai TTL.
+    }
+    props.deleteProperty(DASHBOARD_SCOPE_INDEX_KEY);
+  }
+}
+
+function getDashboardScopeCacheKey_(session) {
+  if (!session || session.role === 'admin') return DASHBOARD_CACHE_KEY;
+  const classes = (Array.isArray(session.data && session.data.allowedClasses) ? session.data.allowedClasses : [])
+    .map(value => safeStr(value).trim().toLowerCase())
+    .filter(Boolean);
+  const scope = 'guru|' + [...new Set(classes)].sort().join('|');
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, scope, Utilities.Charset.UTF_8);
+  return 'dashboard_scope_' + Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '').slice(0, 32);
+}
+
+function registerDashboardScopeCacheKey_(cacheKey) {
+  if (!cacheKey || cacheKey === DASHBOARD_CACHE_KEY) return;
+  const props = PropertiesService.getScriptProperties();
+  let keys = [];
+  try {
+    const stored = JSON.parse(props.getProperty(DASHBOARD_SCOPE_INDEX_KEY) || '[]');
+    if (Array.isArray(stored)) keys = stored;
+  } catch (e) {}
+  if (!keys.includes(cacheKey)) {
+    keys.push(cacheKey);
+    // Batasi indeks agar Script Properties tetap kecil pada lembaga dengan banyak kelas.
+    if (keys.length > 40) keys = keys.slice(-40);
+    props.setProperty(DASHBOARD_SCOPE_INDEX_KEY, JSON.stringify(keys));
+  }
 }
 function withLock(fn) {
   const lock = LockService.getScriptLock();
@@ -437,13 +477,13 @@ function getInitialData(token) {
   return { students, pointRules: base.pointRules };
 }
 
-function getDashboardData(token) {  const session = verifyStaffSession(token);
+function getDashboardData(token) {
+  const session = verifyStaffSession(token);
   const cache = CacheService.getScriptCache();
-  const canCache = session.role === 'admin';
-  if (canCache) {
-    const cached = cache.get(DASHBOARD_CACHE_KEY);
-    if (cached) return JSON.parse(cached);
-  }
+  const cacheKey = getDashboardScopeCacheKey_(session);
+  const cached = cache.get(cacheKey);
+  if (cached) return JSON.parse(cached);
+
   const dateKey = formatDateKey(new Date());
   const students = getInitialData(token).students;
   const log = getSheetOrThrow('LOG_KEHADIRAN').getDataRange().getValues();
@@ -452,8 +492,9 @@ function getDashboardData(token) {  const session = verifyStaffSession(token);
     const key = sessionDateKey(log[i][1], log[i][0]);
     if (key !== dateKey) continue;
     const id = safeInt(log[i][2]);
-    if (id) latest[id] = safeStr(log[i][5]); // last row wins; corrections override old rows
+    if (id) latest[id] = safeStr(log[i][5]); // Baris terakhir menjadi status yang berlaku.
   }
+
   const counts = { Hadir: 0, Sakit: 0, Izin: 0, Alfa: 0, Belum: 0 };
   const belumHadir = [];
   const kelasBreakdown = {};
@@ -485,10 +526,15 @@ function getDashboardData(token) {  const session = verifyStaffSession(token);
     top5: top5.map(student => ({ id: student.id, name: student.name, points: student.points, kelas: student.kelas })),
     breakdown: Object.values(kelasBreakdown).sort((a,b) => a.kelas.localeCompare(b.kelas, 'id', { sensitivity: 'base' }))
   };
-  if (canCache) { try { cache.put(DASHBOARD_CACHE_KEY, JSON.stringify(result), DASHBOARD_CACHE_TTL); } catch (e) {} }
+
+  try {
+    cache.put(cacheKey, JSON.stringify(result), DASHBOARD_CACHE_TTL);
+    registerDashboardScopeCacheKey_(cacheKey);
+  } catch (e) {
+    // Dashboard tetap dikirim meskipun cache penuh atau tidak tersedia.
+  }
   return result;
 }
-
 
 function getHomeData(token) {
   verifyStaffSession(token);
