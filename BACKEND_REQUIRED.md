@@ -11,6 +11,7 @@ Frontend GitHub Pages memanggil Google Apps Script melalui konstanta `API_URL` d
 - Saat status yang sebelumnya Hadir dikoreksi menjadi Sakit/Izin/Alfa, poin Hadir otomatis dibalik dan koreksinya dicatat pada log poin.
 - Penyimpanan poin dan setoran per santri memiliki endpoint batch agar detail tiap santri dapat berbeda dengan satu request.
 - Penyimpanan poin utama menggunakan pembacaan/penulisan rentang spreadsheet secara massal untuk mengurangi pemanggilan Spreadsheet service.
+- Ringkasan dashboard disimpan dalam cache server singkat (45 detik) dan cache dibersihkan ketika data terkait berubah.
 - Mengedit data santri dengan kolom PIN kosong tidak menghapus PIN yang sudah ada.
 - Pembersihan sesi tidak lagi memindai semua properti saat setiap login.
 
