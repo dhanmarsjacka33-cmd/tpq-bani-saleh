@@ -95,7 +95,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{
 [class~="text-white"]{color:#fff}
 [class~="mb-2"]{margin-bottom:0.5rem}
 [class~="bg-green-500"]{background-color:#22c55e}
-[class~="space-y-3"]{> :not([hidden]) ~ :not([hidden]){margin-top:0.75rem}}
+[class~="space-y-3"] > :not([hidden]) ~ :not([hidden]){margin-top:0.75rem}
 [class~="border-2"]{border:2px solid}
 .dark [class~="dark:border-gray-600"]{border-color:var(--tpq-border)}
 .dark [class~="dark:text-white"]{color:var(--tpq-text-strong)}
@@ -110,13 +110,13 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{
 [class~="text-gray-800"]{color:var(--tpq-text-strong)}
 [class~="mb-5"]{margin-bottom:1.25rem}
 [class~="text-red-500"]{color:#ef4444}
-[class~="space-y-4"]{> :not([hidden]) ~ :not([hidden]){margin-top:1rem}}
+[class~="space-y-4"] > :not([hidden]) ~ :not([hidden]){margin-top:1rem}
 [class~="p-2"]{padding:0.5rem}
 [class~="shadow-sm"]{box-shadow:0 1px 2px rgba(15,23,42,.06)}
 [class~="border"]{border:1px solid}
 [class~="border-gray-100"]{border-color:var(--tpq-border)}
 .dark [class~="dark:border-gray-700"]{border-color:var(--tpq-border)}
-[class~="space-y-1"]{> :not([hidden]) ~ :not([hidden]){margin-top:0.25rem}}
+[class~="space-y-1"] > :not([hidden]) ~ :not([hidden]){margin-top:0.25rem}
 [class~="grid-cols-4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
 [class~="gap-1"]{gap:0.25rem}
 [class~="rounded"]{border-radius:.25rem}
@@ -124,7 +124,7 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{
 [class~="text-amber-700"]{color:#b45309}
 .dark [class~="dark:text-amber-300"]{color:var(--tpq-amber-text)}
 [class~="font-semibold"]{font-weight:600}
-[class~="space-y-2"]{> :not([hidden]) ~ :not([hidden]){margin-top:0.5rem}}
+[class~="space-y-2"] > :not([hidden]) ~ :not([hidden]){margin-top:0.5rem}
 [class~="block"]{display:block}
 [class~="mt-1"]{margin-top:0.25rem}
 [class~="bg-red-50"]{background-color:#fef2f2}
@@ -317,9 +317,6 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{
 .status-btn.active{box-shadow:0 0 0 2px var(--tpq-surface),0 0 0 4px currentColor}
 .status-hadir.active{background:#168463;color:#fff;border-color:#168463}.status-sakit.active{background:#a86f13;color:#fff;border-color:#a86f13}.status-izin.active{background:#3e5fc3;color:#fff;border-color:#3e5fc3}.status-alfa.active{background:#b94e57;color:#fff;border-color:#b94e57}
 .app-logout-button{background:var(--tpq-red-soft);color:var(--tpq-red-text)}
-.dark .app-shell .dark\\:bg-gray-800,.dark .app-shell .bg-white{background:var(--tpq-surface)}
-.dark .app-shell .dark\\:bg-gray-700,.dark .app-shell .bg-gray-50{background:var(--tpq-surface-soft)}
-.dark .app-shell .dark\\:bg-gray-600,.dark .app-shell .bg-gray-100{background:var(--tpq-surface-muted)}
 .dark .app-shell .text-gray-800,.dark .app-shell .text-gray-700{color:var(--tpq-text-strong)}
 .dark .app-shell .text-gray-600{color:var(--tpq-text-secondary)}.dark .app-shell .text-gray-500{color:var(--tpq-text-muted)}.dark .app-shell .text-gray-400{color:var(--tpq-text-faint)}
 .dark .app-shell .border-gray-100,.dark .app-shell .border-gray-200{border-color:var(--tpq-border)}
