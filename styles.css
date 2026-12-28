@@ -343,3 +343,25 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{
 .dark .app-logout-button{background:#482b36;color:#ffc2c7}
 @media(max-width:380px){.app-user-role{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Compact per-learner session cards: result first, editing only when requested. */
+.app-session-student-card{padding:12px;border:1px solid var(--tpq-border);border-radius:16px;background:var(--tpq-surface);color:var(--tpq-text);box-shadow:0 2px 8px rgba(24,39,68,.035)}
+.app-session-student-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.app-session-student-identity{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.app-session-student-identity input[type=checkbox]{width:18px;height:18px;flex:0 0 18px;accent-color:var(--tpq-primary)}
+.app-session-student-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.app-session-student-copy b{font-size:13px;line-height:1.25;font-weight:850;color:var(--tpq-text-strong)}
+.app-session-student-copy small{font-size:10px;line-height:1.3;color:var(--tpq-text-muted)}
+.app-session-student-detail{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:var(--tpq-text-muted)}
+.app-entry-edit{flex:0 0 auto;border:1px solid var(--tpq-border);border-radius:10px;padding:8px 10px;background:var(--tpq-surface-soft);color:var(--tpq-primary-text);font-size:10px;font-weight:850}
+.app-entry-status-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.app-entry-status{min-height:38px;border:1px solid var(--tpq-border);border-radius:10px;padding:7px 4px;background:var(--tpq-surface-soft);color:var(--tpq-text-secondary);font-size:10px;line-height:1.2;font-weight:800}
+.app-entry-status.active{border-color:var(--tpq-primary);background:var(--tpq-primary-soft);color:var(--tpq-primary-text);box-shadow:inset 0 0 0 1px var(--tpq-primary)}
+.app-session-editor{display:grid;gap:10px;margin-top:11px;padding-top:11px;border-top:1px solid var(--tpq-border)}
+.app-field-label{display:grid;gap:5px;color:var(--tpq-text-secondary);font-size:11px;font-weight:800}
+.app-field-label .app-input{min-height:42px}
+@media(max-width:380px){
+ .app-session-student-card{padding:10px}
+ .app-entry-status{font-size:9px;min-height:40px}
+ .app-session-student-detail{max-width:155px}
+}
