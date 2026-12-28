@@ -694,8 +694,7 @@ async function submitPoinIndividualBatch() {
     if (String(d.customAmount).trim() !== '') {
       const amount = Number(d.customAmount);
       if (!Number.isInteger(amount)) return showToast(`Poin custom untuk ${s.name} harus berupa bilangan bulat.`, 'warn');
-      if (!String(d.customNote || '').trim()) return showToast(`Keterangan poin custom untuk ${s.name} wajib diisi.`, 'warn');
-      entries.push({ studentId:Number(s.id), activity:String(d.customNote).trim(), points:amount });
+      entries.push({ studentId:Number(s.id), activity:String(d.customNote || '').trim() || 'Custom', points:amount });
     }
   }
   S.submitting = true; render();
