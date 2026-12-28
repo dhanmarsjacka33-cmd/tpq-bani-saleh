@@ -1,38 +1,64 @@
 # Mutabaah TPQ Bani Saleh
 
-Frontend aplikasi manajemen dan mutabaah pembelajaran TPQ Bani Saleh Cicadas. GitHub Pages menyajikan antarmuka statis; data tetap diproses melalui Google Apps Script pada URL `API_URL`.
+Aplikasi pengelolaan pembelajaran TPQ Bani Saleh Cicadas. GitHub Pages menyajikan antarmuka; Google Apps Script mengelola data dan otorisasi.
 
-## Struktur repository
+## Struktur
 
-- `index.html` — antarmuka aplikasi dan pemanggilan API.
+- `index.html` — aplikasi web mobile-first.
 - `manifest.json` — metadata instalasi PWA.
-- `sw.js` — cache app shell dan fallback dokumen saat offline.
-- `BACKEND_REQUIRED.md` — status patch backend dan langkah penerapan.
+- `sw.js` — app shell cache dan fallback offline.
+- `scripts/check-frontend.js` — pemeriksaan sintaks frontend, endpoint API, rute utama, dan alur transaksi.
+- `BACKEND_REQUIRED.md` — status backend, batasan, dan panduan rilis.
 
-## UX dan performa pada branch perbaikan
+## Alur kerja utama
 
-- Presensi dimulai dari status **Belum Diisi**, bukan otomatis Hadir.
-- Roster presensi dibagi menjadi 30 santri per halaman; form poin/setoran individual 15 per halaman.
-- Daftar santri tidak menampilkan PIN, dan penghapusan permanen tidak tersedia pada antarmuka.
-- Input presensi dan setoran mempertahankan status/materi saat render ulang.
-- Poin individual dan setoran individual dikirim melalui satu request batch, termasuk saat setiap santri memiliki materi yang berbeda.
-- Beranda guru menggunakan satu request `getHomeData` untuk memuat roster, aturan poin, dan ringkasan dashboard.
-- Shell aplikasi tampil lebih cepat setelah login; request data tetap berjalan di latar.
-- Request API memiliki batas waktu 20 detik dengan pesan koneksi yang lebih jelas.
-- Daftar hasil filter dicache di frontend agar interaksi berikutnya tidak perlu menyortir ulang seluruh roster.
-- Google Fonts eksternal dihapus dan diganti font sistem perangkat agar halaman tidak menunggu unduhan font tambahan.
-- Presensi melakukan upsert berdasarkan tanggal dan ID santri; penyimpanan Hadir berulang tidak menambah poin otomatis lagi.
-- Koreksi status dari Hadir ke status lain membalik poin kehadiran otomatis dan dicatat.
-- Sesi santri hanya dapat membuka rapornya sendiri melalui backend.
-- Filter tanggal memakai tanggal lokal perangkat, bukan tanggal UTC.
-- Service worker memperbarui cache versi shell dan menggunakan network-first untuk navigasi HTML.
+### Sesi pembelajaran
+Guru membuka **Sesi**, memilih kelompok melalui filter kelas, mengisi presensi, lalu melanjutkan ke catatan pembelajaran untuk santri yang hadir. Materi dapat diterapkan serentak, kemudian detail setiap santri dapat disesuaikan.
 
-## Backend
+Jenis materi terstruktur:
+- Iqra: jilid dan halaman.
+- Al-Qur'an: juz, surah, ayat awal dan ayat akhir.
+- Hafalan: jenis materi dan detail hafalan.
 
-Patch `Code.gs` diberikan sebagai file terpisah agar konfigurasi spreadsheet tidak dimasukkan ke repository publik. Backend harus diperbarui dan dideploy terlebih dahulu sebelum frontend branch ini diterbitkan. Ikuti langkah di `BACKEND_REQUIRED.md`.
+Hasil individual menggunakan status Lancar, Ada Koreksi, dan Perlu Ulang. Poin apresiasi tetap menjadi fitur pendukung, bukan ukuran utama kualitas belajar.
 
-## Catatan penggunaan dan pengujian
+### Progres dan laporan
+- Progres santri menampilkan riwayat pembelajaran per tanggal kegiatan serta distribusi status.
+- Rapor menampilkan kehadiran, grafik poin, kalender, dan seluruh setoran pada periode terpilih.
+- Laporan kehadiran dan setoran memiliki filter periode; laporan setoran menampilkan catatan individual, status, kelas, dan catatan guru.
 
-Service worker menyimpan app shell agar halaman dapat dibuka kembali saat offline, tetapi **login, pemuatan data, dan penyimpanan tetap memerlukan koneksi internet**. CSS Tailwind masih dimuat melalui CDN; font memakai font sistem perangkat.
+### Administrasi
+- Profil santri menyimpan program, kelas/halaqah, jenis kelamin, tanggal lahir, nama wali, dan WhatsApp wali.
+- PIN santri baru dibuat otomatis bila tidak diisi dan ditampilkan satu kali setelah dibuat.
+- Santri dapat diarsipkan/dipulihkan tanpa menghapus riwayat.
+- Admin dapat mengelola akun guru/admin dan menetapkan kelas tugas. Pembatasan kelas tetap ditegakkan di backend.
 
-Sebelum deploy produksi, uji menggunakan salinan spreadsheet. Minimal uji login guru/santri, roster, presensi harian, koreksi presensi, poin batch, setoran batch per santri, data santri, dan rapor. Setelah backend siap, merge PR #2 untuk menerbitkan frontend GitHub Pages.
+## Kecepatan dan keamanan
+
+- Roster dipaginasi dan hasil filter di-cache pada browser.
+- Font eksternal dihilangkan; antarmuka memakai font sistem.
+- Beranda memakai satu panggilan `getHomeData`.
+- Poin dan setoran batch menggunakan request ID untuk melindungi pengiriman ulang dengan payload sama.
+- Presensi memakai upsert berdasarkan tanggal kegiatan dan ID santri; koreksi Hadir menyesuaikan poin otomatis.
+- PIN/password tidak dipaparkan ke frontend roster.
+
+## Pemeriksaan
+
+Jalankan:
+
+```bash
+node scripts/check-frontend.js
+```
+
+Pemeriksaan backend rilis dilakukan dengan harness simulasi terpisah (file privat, tidak disimpan di repository karena backend mengandung konfigurasi spreadsheet). Pengujian simulasi mencakup login dan throttling, pembatasan akses peran/kelas, presensi, koreksi poin, transaksi idempotent, laporan periode, serta arsip dan pemulihan.
+
+## Penerapan
+
+1. Buat salinan spreadsheet.
+2. Perbarui Apps Script dengan file rilis `Code.gs` yang disediakan terpisah.
+3. Uji di salinan spreadsheet dan deploy versi baru pada deployment Web App yang sama.
+4. Jalankan pemeriksaan PR dan review perubahan.
+5. Merge ke `main`; GitHub Pages menerbitkan frontend.
+6. Refresh PWA pada perangkat dan uji login, sesi, progres, laporan, arsip, serta akun guru.
+
+PWA hanya menyimpan kerangka aplikasi. Login, data, dan penyimpanan tetap memerlukan internet. Jangan menganggap aplikasi produksi sudah berubah sebelum backend dideploy dan frontend di-merge.
