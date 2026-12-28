@@ -329,10 +329,15 @@ async function submitPoin() {
     if(S.poinTab==='aturan') {
       if(!Object.keys(S.selectedRules).length) throw new Error('Pilih aktivitas');
       const rl = Object.keys(S.selectedRules).map(id=>({ruleId:parseInt(id), multiplier:S.selectedRules[id]||1}));
-      await api('savePointsMulti', S.selectedStudents, rl);
+      const requestId=idempotencyKey('points_multi',{studentIds:S.selectedStudents,rulesList:rl});
+      await api('savePointsMulti', S.selectedStudents, rl, requestId);
+      clearIdempotencyKey('points_multi');
     } else {
       if(isNaN(parseInt(S.customAmount))) throw new Error('Poin tidak valid');
-      await api('saveCustomPoints', S.selectedStudents, parseInt(S.customAmount), S.customNote);
+      const customPayload={studentIds:S.selectedStudents,amount:parseInt(S.customAmount),note:S.customNote};
+      const requestId=idempotencyKey('points_custom',customPayload);
+      await api('saveCustomPoints', S.selectedStudents, parseInt(S.customAmount), S.customNote, requestId);
+      clearIdempotencyKey('points_custom');
     }
     dashCache.data=null; dashCache.ts=0; showToast('✅ Poin tersimpan','success'); S.selectedStudents=[]; S.selectedRules={}; S.customAmount=''; await loadData();
   } catch(e){ showToast(e.message,'error'); } S.submitting=false; render();
@@ -355,7 +360,10 @@ async function submitSetoran(e) {
   const studentIds = [...new Set(S.setoranData.studentIds.map(Number))];
   S.submitting = true; render();
   try {
-    await api('saveSetoranMassal', {studentIds,tipe:S.setoranData.tipe,subTipe:S.setoranData.subTipe,detail,status:S.setoranData.status,catatan:S.setoranData.catatan || ''});
+    const massPayload={studentIds,tipe:S.setoranData.tipe,subTipe:S.setoranData.subTipe,detail,status:S.setoranData.status,catatan:S.setoranData.catatan || ''};
+    const requestId=idempotencyKey('setoran_massal',massPayload);
+    await api('saveSetoranMassal', massPayload, requestId);
+    clearIdempotencyKey('setoran_massal');
     dashCache.data = null; dashCache.ts = 0;
     showToast(`Setoran tersimpan untuk ${studentIds.length} santri.`, 'success');
     S.setoranData.studentIds = [];
@@ -447,7 +455,7 @@ function render() {
             <input type="text" id="searchInput" value="${esc(S.searchTerm)}" placeholder="Cari nama..." aria-label="Cari nama santri" oninput="handleSearchInput(this)" class="w-full sm:w-40 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg pl-8 pr-2 py-1.5 text-xs text-gray-800 dark:text-white focus:outline-none">
             <span class="absolute left-2 top-1.5 text-gray-400">🔍</span>
           </div>
-          <select aria-label="Filter Kelas" onchange="S.filterKelas=this.value;S.absenPage=S.setoranPage=S.poinPage=S.santriPage=0;if(S.view==='rekap') loadRekap(); else render()" class="bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-2 py-1.5 text-xs font-bold text-gray-800 dark:text-white">
+          <select aria-label="Filter Kelas" onchange="S.filterKelas=this.value;S.absenPage=S.setoranPage=S.poinPage=S.santriPage=S.sessionPage=0;if(S.view==='sesi'){S.sessionAttendanceSaved=false;S.sessionEntries={}}if(S.view==='rekap'||S.view==='laporan')loadReportData();else render()" class="bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-2 py-1.5 text-xs font-bold text-gray-800 dark:text-white">
             <option value="">Semua Kelas</option>
             ${kList.map(k=>`<option value="${k}" ${S.filterKelas===k?'selected':''}>${k}</option>`).join('')}
           </select>
@@ -695,7 +703,9 @@ async function submitPoinIndividualBatch() {
   }
   S.submitting = true; render();
   try {
-    await api('savePointsBatch', entries);
+    const requestId=idempotencyKey('points_individual',entries);
+    await api('savePointsBatch', entries, requestId);
+    clearIdempotencyKey('points_individual');
     rows.forEach(s => { getPoinDraft(s.id).saved = true; });
     dashCache.data = null; dashCache.ts = 0;
     showToast(`Poin untuk ${rows.length} santri tersimpan dalam satu proses.`, 'success');
@@ -806,7 +816,9 @@ async function submitSetoranIndividualBatch() {
   });
   S.submitting = true; render();
   try {
-    await api('saveSetoranBatch', entries);
+    const requestId=idempotencyKey('setoran_individual',entries);
+    await api('saveSetoranBatch', entries, requestId);
+    clearIdempotencyKey('setoran_individual');
     selected.forEach(s => { getSetoranDraft(s).saved = true; });
     dashCache.data = null; dashCache.ts = 0;
     showToast(`${selected.length} setoran tersimpan dalam satu proses.`, 'success');
@@ -1027,8 +1039,8 @@ function viewRekap() {
   }
   return `
     <div class="flex gap-2 mb-2 bg-white dark:bg-gray-800 p-1 rounded-xl shadow-sm">
-      <button onclick="S.rekapTab='kehadiran';render()" class="flex-1 py-1 text-xs font-bold rounded-lg ${S.rekapTab==='kehadiran'?'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300':'text-gray-500'}">Kehadiran</button>
-      <button onclick="S.rekapTab='setoran';render()" class="flex-1 py-1 text-xs font-bold rounded-lg ${S.rekapTab==='setoran'?'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300':'text-gray-500'}">Sesi Baca (Setoran)</button>
+      <button onclick="S.rekapTab='kehadiran';loadReportData()" class="flex-1 py-1 text-xs font-bold rounded-lg ${S.rekapTab==='kehadiran'?'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300':'text-gray-500'}">Kehadiran</button>
+      <button onclick="S.rekapTab='setoran';loadReportData()" class="flex-1 py-1 text-xs font-bold rounded-lg ${S.rekapTab==='setoran'?'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300':'text-gray-500'}">Sesi Baca (Setoran)</button>
     </div>
     <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
       ${S.rekapTab==='kehadiran'?`
@@ -1038,7 +1050,7 @@ function viewRekap() {
           <button onclick="S.rekapView==='kalender'?loadCalendar():loadRekap()" class="bg-blue-500 text-white px-4 py-2 rounded text-sm font-bold">Cari</button>
         </div>
       `:`
-        <div class="flex gap-2 mb-2"><button onclick="loadRekapSetoran()" class="w-full bg-blue-500 text-white py-2 rounded text-sm font-bold">Muat Semua Setoran</button></div>
+        <div class="flex flex-col sm:flex-row gap-2 mb-3"><label class="flex-1 text-xs font-bold">Dari<input type="date" value="${S.rekapStart}" onchange="S.rekapStart=this.value" class="mt-1 w-full border rounded-lg p-2 text-sm dark:bg-gray-700"></label><label class="flex-1 text-xs font-bold">Sampai<input type="date" value="${S.rekapEnd}" onchange="S.rekapEnd=this.value" class="mt-1 w-full border rounded-lg p-2 text-sm dark:bg-gray-700"></label></div><button onclick="loadRekapSetoran()" class="w-full bg-blue-600 text-white py-3 rounded-xl text-sm font-bold mb-3" ${S.reportLoading?'disabled':''}>${S.reportLoading?'Memuat laporan…':'Tampilkan setoran pada periode ini'}</button>
       `}
       ${content}
     </div>
@@ -1136,8 +1148,8 @@ function viewRapor() {
       </div>
       ${chartHtml}
       ${calendarHtml}
-      <div class="font-bold text-sm mb-1 border-b dark:border-gray-600 pb-1">Setoran Terakhir:</div>
-      <ul class="text-xs space-y-1 mb-4">${(r.setoranTerakhir || []).map(s=>`<li>• ${s.tipe} (${s.subTipe}): ${s.detail} - ${s.status}</li>`).join('') || '<li>Belum ada</li>'}</ul>
+      <div class="font-bold text-sm mb-1 border-b dark:border-gray-600 pb-1">Setoran pada periode laporan:</div>
+      <ul class="text-xs space-y-1 mb-4">${(r.setoranPeriode || r.setoranTerakhir || []).map(s=>`<li>${s.tanggal ? s.tanggal + ': ' : ''}${s.tipe} (${s.subTipe}): ${s.detail} — ${s.status}${s.catatan ? ' · ' + s.catatan : ''}</li>`).join('') || '<li>Belum ada setoran pada periode ini</li>'}</ul>
       <div class="flex gap-2 no-print"><button onclick="window.print()" class="flex-1 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-white font-bold py-2 rounded-lg text-sm">Print</button><button onclick="shareWA()" class="flex-1 bg-green-500 text-white font-bold py-2 rounded-lg text-sm">Share WA</button></div>
     </div>`;
   }
