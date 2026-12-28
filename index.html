@@ -109,7 +109,7 @@ const S = {
   loginView: 'selection', loginUser: '', loginPass: '', loginStudent: '', loginError: '', isLoggingIn: false,
   absenTanggal: todayLocalISO(), absenData: {}, absenLoading: false,
   absenPage: 0, setoranPage: 0, poinPage: 0, santriPage: 0, rosterVersion: 0,
-  sessionStep:'attendance', sessionPage:0, sessionAttendanceSaved:false, sessionResultCount:0,
+  sessionStep:'attendance', sessionPage:0, sessionAttendanceSaved:false, sessionResultCount:0, rekapSetoranPage:0,
   sessionMaterial:{tipe:'Bacaan',subTipe:'Iqra Hitam',detail:''}, sessionEntries:{}, sessionSaving:false,
   progressStudent:'', progressData:null, progressStart:firstDayOfMonthLocalISO(), progressEnd:todayLocalISO(),
   santriTab:'aktif', santriArchive:[], createdSantriPin:'', settingsTab:'points', users:[], editingUser:null, reportLoading:false,
@@ -1011,31 +1011,12 @@ function viewRekap() {
       ${S.rekapView === 'kalender' ? renderCalendarView() : tableView}
     `;
   } else {
-    const groups = {};
-    S.rekapSetoranData.forEach(r=>{
-      const key = `${r.tipe} - ${r.subTipe} - ${r.detail}`;
-      if(!groups[key]) groups[key] = [];
-      groups[key].push(r.studentName);
-    });
-    if (Object.keys(groups).length) {
-      const maxCount = Math.max(...Object.values(groups).map(g => g.length), 1);
-      content = `<div class="mt-3 space-y-3">
-        ${Object.keys(groups).map(k=>`
-          <div class="bg-gray-50 dark:bg-gray-700 p-3 rounded-lg border dark:border-gray-600">
-            <div class="flex justify-between items-center mb-1">
-              <div class="font-bold text-sm text-blue-700 dark:text-blue-400">${esc(k)}</div>
-              <div class="text-xs font-black text-blue-600 dark:text-blue-300">${groups[k].length} Santri</div>
-            </div>
-            <div class="w-full bg-gray-200 dark:bg-gray-800 rounded-full h-2 mb-2">
-              <div class="bg-blue-500 h-2 rounded-full" style="width: ${(groups[k].length / maxCount) * 100}%"></div>
-            </div>
-            <div class="flex flex-wrap gap-1">${groups[k].map(n=>`<span class="bg-white dark:bg-gray-800 px-2 py-1 rounded shadow-sm text-[10px] font-bold text-gray-700 dark:text-gray-300">${esc(n)}</span>`).join('')}</div>
-          </div>
-        `).join('')}
-      </div>`;
-    } else {
-      content = `<div class="text-center py-10"><div class="text-4xl mb-2">📭</div><div class="text-sm text-gray-500">Belum ada setoran</div><div class="text-xs text-gray-400 mt-1">Input setoran terlebih dahulu</div></div>`;
-    }
+    const records=S.rekapSetoranData||[];
+    const pageSize=30, pages=Math.max(1,Math.ceil(records.length/pageSize));
+    S.rekapSetoranPage=Math.min(Math.max(0,Number(S.rekapSetoranPage)||0),pages-1);
+    const visible=records.slice(S.rekapSetoranPage*pageSize,(S.rekapSetoranPage+1)*pageSize);
+    const pager=records.length>pageSize?'<div class="flex justify-between items-center py-2 text-xs"><button onclick="S.rekapSetoranPage=Math.max(0,S.rekapSetoranPage-1);render()" '+(S.rekapSetoranPage===0?'disabled':'')+' class="bg-gray-100 dark:bg-gray-700 rounded-lg px-3 py-2 disabled:opacity-40">← Sebelumnya</button><span>Halaman '+(S.rekapSetoranPage+1)+'/'+pages+' · '+records.length+' catatan</span><button onclick="S.rekapSetoranPage=Math.min('+(pages-1)+',S.rekapSetoranPage+1);render()" '+(S.rekapSetoranPage>=pages-1?'disabled':'')+' class="bg-gray-100 dark:bg-gray-700 rounded-lg px-3 py-2 disabled:opacity-40">Berikutnya →</button></div>':'';
+    content=records.length?'<div class="mt-3 space-y-2">'+pager+visible.map(record=>'<article class="bg-gray-50 dark:bg-gray-700 rounded-xl p-3 border border-gray-100 dark:border-gray-600"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><b class="text-sm block">'+esc(record.studentName)+'</b><span class="text-xs text-gray-500">'+esc(record.kelas||'')+' · '+esc(record.tanggal||'')+'</span></div><span class="text-xs font-bold '+(record.status==='Lancar'?'text-emerald-600':record.status==='Perlu Ulang'?'text-red-600':'text-amber-600')+'">'+esc(record.status||'Belum dinilai')+'</span></div><div class="text-sm font-semibold mt-2">'+esc(record.tipe)+' · '+esc(record.subTipe)+'</div><div class="text-sm">'+esc(record.detail)+'</div>'+(record.catatan?'<p class="text-xs text-gray-500 mt-1">Catatan: '+esc(record.catatan)+'</p>':'')+'</article>').join('')+pager+'</div>':'<div class="text-center py-10"><div class="text-4xl mb-2">📭</div><div class="text-sm text-gray-500">Tidak ada setoran pada periode ini.</div></div>';
   }
   return `
     <div class="flex gap-2 mb-2 bg-white dark:bg-gray-800 p-1 rounded-xl shadow-sm">
@@ -1305,6 +1286,7 @@ async function submitSessionSetoran() {
     entries.forEach(entry=>{if(S.sessionEntries[entry.studentId]) S.sessionEntries[entry.studentId].saved=true;});
     dashCache.data=null; dashCache.ts=0;
     showToast('Setoran tersimpan untuk '+result.jumlah+' santri.','success');
+    S.sessionResultCount=entries.length;
     S.sessionStep='done'; await loadData();
   } catch(e) { showToast(e.message||'Setoran belum berhasil disimpan. Data tetap ada di layar untuk dicoba lagi.','error'); }
   finally { S.sessionSaving=false; S.submitting=false; render(); }
@@ -1402,7 +1384,7 @@ function viewProgress() {
   const data=S.progressData, timeline=data&&data.timeline||[], status=data&&data.byStatus||{};
   const options=isStudentSession()?'<option value="'+esc(id)+'">'+esc(S.user.data.name||'Rapor Saya')+'</option>':'<option value="">Pilih santri</option>'+S.students.map(student=>'<option value="'+student.id+'" '+(String(S.progressStudent)===String(student.id)?'selected':'')+'>'+esc(student.name)+' · '+esc(student.kelas)+'</option>').join('');
   const history=timeline.slice(0,60).map(item=>'<article class="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl p-3"><div class="flex justify-between gap-2"><b class="text-sm">'+esc(item.subTipe||item.tipe)+'</b><span class="text-xs text-gray-500">'+esc(item.tanggal)+'</span></div><div class="text-sm mt-1">'+esc(item.detail)+'</div><div class="flex items-center justify-between mt-2"><span class="text-xs font-bold '+(item.status==='Lancar'?'text-emerald-600':item.status==='Perlu Ulang'?'text-red-600':'text-amber-600')+'">'+esc(item.status)+'</span><span class="text-xs text-gray-500">'+esc(item.catatan||'')+'</span></div></article>').join('');
-  return '<div class="space-y-3"><section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border"><h2 class="text-lg font-black">Progres pembelajaran</h2><p class="text-sm text-gray-500 mt-1">Riwayat materi dan hasil setoran berdasarkan tanggal kegiatan.</p><div class="space-y-2 mt-3">'+(isStudentSession()?'':'<select aria-label="Pilih santri" onchange="S.progressStudent=this.value;S.progressData=null;render()" class="w-full border rounded-lg p-2 dark:bg-gray-700">'+options+'</select>')+'<div class="grid grid-cols-2 gap-2"><input type="date" value="'+esc(S.progressStart)+'" onchange="S.progressStart=this.value" class="border rounded-lg p-2 text-sm dark:bg-gray-700"><input type="date" value="'+esc(S.progressEnd)+'" onchange="S.progressEnd=this.value" class="border rounded-lg p-2 text-sm dark:bg-gray-700"></div><button onclick="loadStudentProgress()" '+(!id||S.reportLoading?'disabled':'')+' class="w-full bg-blue-600 text-white rounded-lg p-3 font-bold disabled:opacity-40">'+(S.reportLoading?'Memuat…':'Tampilkan progres')+'</button></div></section>'+(data?'<section class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+[['Total catatan',data.totalSetoran],['Lancar',status.Lancar||0],['Ada koreksi',status['Ada Koreksi']||0],['Perlu ulang',status['Perlu Ulang']||0]].map(pair=>'<div class="bg-white dark:bg-gray-800 rounded-xl p-3"><div class="text-xl font-black">'+pair[1]+'</div><div class="text-xs text-gray-500">'+pair[0]+'</div></div>').join('')+'</section><section class="space-y-2"><h3 class="font-bold">Riwayat pembelajaran · '+esc(data.student.name)+'</h3>'+(history||'<div class="p-5 text-center bg-white dark:bg-gray-800 rounded-xl text-sm text-gray-500">Belum ada riwayat pada periode ini.</div>')+'</section>':'')+'</div>';
+  return '<div class="space-y-3"><section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border"><h2 class="text-lg font-black">Progres pembelajaran</h2><p class="text-sm text-gray-500 mt-1">Riwayat materi dan hasil setoran berdasarkan tanggal kegiatan.</p><div class="space-y-2 mt-3">'+(isStudentSession()?'':'<select aria-label="Pilih santri" onchange="S.progressStudent=this.value;S.progressData=null;render()" class="w-full border rounded-lg p-2 dark:bg-gray-700">'+options+'</select>')+'<div class="grid grid-cols-2 gap-2"><input type="date" value="'+esc(S.progressStart)+'" onchange="S.progressStart=this.value" class="border rounded-lg p-2 text-sm dark:bg-gray-700"><input type="date" value="'+esc(S.progressEnd)+'" onchange="S.progressEnd=this.value" class="border rounded-lg p-2 text-sm dark:bg-gray-700"></div><button onclick="loadStudentProgress()" '+(!id||S.reportLoading?'disabled':'')+' class="w-full bg-blue-600 text-white rounded-lg p-3 font-bold disabled:opacity-40">'+(S.reportLoading?'Memuat…':'Tampilkan progres')+'</button></div></section>'+(data?'<section class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+[['Total catatan',data.totalSetoran],['Lancar',status.Lancar||0],['Ada koreksi',status['Ada Koreksi']||0],['Perlu ulang',status['Perlu Ulang']||0],['Tidak lancar',status['Tidak Lancar']||0]].map(pair=>'<div class="bg-white dark:bg-gray-800 rounded-xl p-3"><div class="text-xl font-black">'+pair[1]+'</div><div class="text-xs text-gray-500">'+pair[0]+'</div></div>').join('')+'</section><section class="space-y-2"><h3 class="font-bold">Riwayat pembelajaran · '+esc(data.student.name)+'</h3>'+(history||'<div class="p-5 text-center bg-white dark:bg-gray-800 rounded-xl text-sm text-gray-500">Belum ada riwayat pada periode ini.</div>')+'</section>':'')+'</div>';
 }
 async function loadReportData() {
   if (!S.rekapStart||!S.rekapEnd||S.rekapStart>S.rekapEnd) return showToast('Rentang tanggal laporan tidak valid.','warn');
