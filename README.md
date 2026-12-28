@@ -5,6 +5,7 @@ Aplikasi pengelolaan pembelajaran TPQ Bani Saleh Cicadas. GitHub Pages menyajika
 ## Struktur
 
 - `index.html` — aplikasi web mobile-first.
+- `Code.gs` — backend Google Apps Script; ID spreadsheet tidak disimpan di source publik.
 - `manifest.json` — metadata instalasi PWA.
 - `sw.js` — app shell cache dan fallback offline.
 - `scripts/check-frontend.js` — pemeriksaan sintaks frontend, endpoint API, rute utama, dan alur transaksi.
@@ -50,7 +51,7 @@ Jalankan:
 node scripts/check-frontend.js
 ```
 
-Pemeriksaan backend rilis dilakukan dengan harness simulasi terpisah (file privat, tidak disimpan di repository karena backend mengandung konfigurasi spreadsheet). Pengujian simulasi mencakup login dan throttling, pembatasan akses peran/kelas, presensi, koreksi poin, transaksi idempotent, laporan periode, serta arsip dan pemulihan.
+Source backend `Code.gs` tersedia di repository tanpa ID spreadsheet. Uji runtime Apps Script dan spreadsheet produksi tetap harus dilakukan di project GAS yang digunakan aplikasi.
 
 ## Penerapan
 
