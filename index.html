@@ -678,6 +678,24 @@ function renderMainOnly() {
 let lastView = '';
 function render() {
   const app = document.getElementById('app');
+  const shellClasses = [...new Set(S.students.map(student=>String(student.kelas||'').trim()).filter(Boolean))].sort();
+  const shellKey = JSON.stringify([
+    S.user && S.user.role || 'guest',
+    S.user && S.user.data && S.user.data.name || '',
+    S.view, S.moreSheetOpen, isStudentSession(), isAdminSession(), shellClasses
+  ]);
+  if (app.dataset.shellKey === shellKey && app.querySelector('.app-main')) {
+    const scrolls = {};
+    document.querySelectorAll('[data-scroll]').forEach(el => { scrolls[el.dataset.scroll] = el.scrollTop; });
+    renderMainOnly();
+    requestAnimationFrame(() => {
+      document.querySelectorAll('[data-scroll]').forEach(el => {
+        if (scrolls[el.dataset.scroll] !== undefined) el.scrollTop = scrolls[el.dataset.scroll];
+      });
+    });
+    return;
+  }
+  app.dataset.shellKey = shellKey;
   const scrollY = window.scrollY;
   const viewChanged = lastView !== S.view;
   lastView = S.view;
@@ -739,14 +757,9 @@ function render() {
     ${S.moreSheetOpen ? moreSheet() : ''}
   `;
 
-  if (!viewChanged && (scrollY > 0 || Object.keys(scrolls).length)) {
+  if (!viewChanged && scrollY > 0) {
     requestAnimationFrame(() => {
-      if (scrollY > 0 && Math.abs(window.scrollY - scrollY) > 2) window.scrollTo(0, scrollY);
-      document.querySelectorAll('[data-scroll]').forEach(el => {
-        if (scrolls[el.dataset.scroll] !== undefined && el.scrollTop !== scrolls[el.dataset.scroll]) {
-          el.scrollTop = scrolls[el.dataset.scroll];
-        }
-      });
+      if (Math.abs(window.scrollY - scrollY) > 2) window.scrollTo(0, scrollY);
     });
   }
 }
