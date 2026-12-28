@@ -42,7 +42,7 @@ Antarmuka memakai pola aplikasi kelas yang mudah dipindai: identitas kelas jelas
 ## Kecepatan dan keamanan
 
 - Tailwind Play CDN runtime dihapus; utilitas CSS dipaketkan lokal di `styles.css`.
-- Service worker mem-cache `styles.css` bersama app shell (cache v6), jadi aset antarmuka dapat dipakai ulang setelah kunjungan pertama.
+- Service worker mem-cache `styles.css` bersama app shell (cache v7), jadi aset antarmuka dapat dipakai ulang setelah kunjungan pertama.
 - Pencarian hanya memperbarui konten utama; header, filter kelas, dan navigasi tidak dibangun ulang saat mengetik.
 - Render dalam halaman memakai shell yang dipertahankan selama rute/akses/kelompok tidak berubah.
 - Roster diurutkan sekali saat data berubah, lalu hasil pencarian memanfaatkan cache filter.
@@ -76,3 +76,15 @@ Source backend `Code.gs` tersedia di repository tanpa ID spreadsheet. Uji runtim
 8. Refresh PWA pada perangkat dan uji login, sesi, progres, laporan, arsip, serta akun guru.
 
 PWA hanya menyimpan kerangka aplikasi. Login, data, dan penyimpanan tetap memerlukan internet. Jangan menganggap aplikasi produksi sudah berubah sebelum backend dideploy dan frontend di-merge.
+
+
+## Pembagian santri Iqra dan status
+
+- Halaqah/kelas tetap menjadi kelompok formal dan dasar pembatasan akses guru. Program belajar dan level Iqra merupakan atribut terpisah.
+- Sheet `SANTRI` memakai tiga kolom tambahan: `Jenis_Iqra`, `Jilid_Iqra`, dan `Halaman_Iqra`. Backend menambahkannya di ujung sheet bila belum ada, tanpa mengganti kolom atau riwayat lama.
+- Standarkan kolom Program menjadi `Iqra` untuk pengelompokan Iqra. Program lain seperti Tahsin dan Tahfidz tidak diklasifikasikan dari nama kelas.
+- Daftar santri menyediakan filter Program, jenis buku, Jilid 1–6, serta kelompok cepat termasuk data yang belum diatur. Dashboard menampilkan distribusi Iqra dalam lingkup kelas yang sedang dipilih.
+- Kenaikan jilid tidak dilakukan otomatis. Admin memperbarui penempatan setelah menerima keputusan/penilaian guru.
+- Status Aktif/Nonaktif tetap menggunakan mekanisme arsip dan pemulihan yang ada. Nonaktif tidak masuk roster sesi dan tidak dapat login; riwayat belajar tetap tersimpan dan ID tetap sama saat diaktifkan kembali.
+
+Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, penilaian bacaan Iqraa/TilawatiQu Guru, pelacakan progres Quran MaktabMate, serta pengelolaan status santri QuranSuite. Pola dan fitur dijadikan referensi, bukan menyalin tampilan atau merek.
