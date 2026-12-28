@@ -8,13 +8,7 @@
 <meta name="theme-color" content="#3b5ccc">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📖</text></svg>">
-<link rel="dns-prefetch" href="//cdn.tailwindcss.com">
-<link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
-<script>
-  window.tailwind = window.tailwind || {};
-  window.tailwind.config = { darkMode: 'class' };
-</script>
-<script defer src="https://cdn.tailwindcss.com"></script>
+
 <style>
   body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f8fafc; color: #1e293b; transition: background 0.3s, color 0.3s; }
   .dark body { background: #0f172a; color: #f1f5f9; }
@@ -309,6 +303,7 @@
   }
 
 </style>
+<link rel="stylesheet" href="./styles.css">
 </head>
 <body>
 <div id="app">
@@ -599,6 +594,10 @@ function toggleDarkMode() {
   S.darkMode = !S.darkMode;
   document.documentElement.classList.toggle('dark', S.darkMode);
   localStorage.setItem('tpq_dark', S.darkMode);
+  const themeMeta=document.querySelector('meta[name="theme-color"]');
+  if(themeMeta) themeMeta.content=S.darkMode?'#111a2a':'#f5f7fb';
+  const themeButton=document.querySelector('.app-icon-button');
+  if(themeButton) themeButton.textContent=S.darkMode?'☀️':'🌙';
 }
 
 let filteredRosterCache = { key: '', data: [] };
@@ -637,11 +636,10 @@ function rosterPager(total, pageKey, pageSize) {
 let searchFocusState = null;
 let searchTimer = null;
 function handleSearchInput(el) {
-  searchFocusState = { id: 'searchInput', start: el.selectionStart, end: el.selectionEnd };
   S.searchTerm = el.value;
-  S.absenPage = S.setoranPage = S.poinPage = S.santriPage = 0;
+  S.absenPage = S.setoranPage = S.poinPage = S.santriPage = S.sessionPage = 0;
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => render(), 180);
+  searchTimer = setTimeout(() => renderMainOnly(), 120);
 }
 function getHadirIds() {
   if (Object.keys(S.absenData || {}).length) return S.students.filter(s => S.absenData[s.id]?.status === 'Hadir').map(s => s.id);
@@ -650,6 +648,30 @@ function getHadirIds() {
     return S.students.filter(s => !belumIds.includes(Number(s.id))).map(s => s.id);
   }
   return [];
+}
+
+function renderMainView(fStudents) {
+  return `
+        ${S.loading ? '<div class="app-alert app-alert-loading">Memuat data…</div>' : ''}
+        ${S.error ? `<div class="app-alert app-alert-error">Data belum berhasil dimuat: ${esc(S.error)}. Periksa koneksi lalu muat ulang aplikasi.</div>` : ''}
+        ${S.view==='dashboard' ? viewDashboard(fStudents) : ''}
+        ${S.view==='sesi' ? viewSession(fStudents) : ''}
+        ${S.view==='progres' ? viewProgress() : ''}
+        ${S.view==='laporan' ? viewRekap() : ''}
+        ${S.view==='santri' && isAdminSession() ? viewSantri() : ''}
+        ${S.view==='pengaturan' && isAdminSession() ? viewPengaturan() : ''}
+        ${S.view==='rapor' ? viewRapor() : ''}
+        ${S.view==='absensi' ? viewAbsensi(fStudents) : ''}
+        ${S.view==='poin' ? viewPoin(fStudents) : ''}
+        ${S.view==='setoran' ? viewSetoran(fStudents) : ''}
+        ${S.view==='rekap' ? viewRekap() : ''}
+        ${S.view==='klasemen' ? viewKlasemen(fStudents) : ''}
+      `;
+}
+function renderMainOnly() {
+  const main=document.querySelector('#app .app-main');
+  if(!main||!S.user) return render();
+  main.innerHTML=renderMainView(getFilteredStudents());
 }
 
 let lastView = '';
@@ -706,22 +728,7 @@ function render() {
         ${isStudentSession() ? `${navBtn('dashboard','🏠 Beranda')} ${navBtn('rapor','📝 Rapor')} ${navBtn('progres','📈 Progres')}` : `${navBtn('dashboard','🏠 Beranda')} ${navBtn('sesi','🧭 Sesi')} ${navBtn('progres','📈 Progres')} ${navBtn('laporan','📊 Laporan')} ${navBtn('rapor','📝 Rapor')} ${navBtn('poin','⭐ Apresiasi')} ${navBtn('klasemen','🏅 Klasemen')} ${isAdminSession()?navBtn('santri','👥 Santri'):''} ${isAdminSession()?navBtn('pengaturan','⚙️ Admin'):''}`}
       </nav>
 
-      <main class="app-main fade-in">
-        ${S.loading ? '<div class="app-alert app-alert-loading">Memuat data…</div>' : ''}
-        ${S.error ? `<div class="app-alert app-alert-error">Data belum berhasil dimuat: ${esc(S.error)}. Periksa koneksi lalu muat ulang aplikasi.</div>` : ''}
-        ${S.view==='dashboard' ? viewDashboard(fStudents) : ''}
-        ${S.view==='sesi' ? viewSession(fStudents) : ''}
-        ${S.view==='progres' ? viewProgress() : ''}
-        ${S.view==='laporan' ? viewRekap() : ''}
-        ${S.view==='santri' && isAdminSession() ? viewSantri() : ''}
-        ${S.view==='pengaturan' && isAdminSession() ? viewPengaturan() : ''}
-        ${S.view==='rapor' ? viewRapor() : ''}
-        ${S.view==='absensi' ? viewAbsensi(fStudents) : ''}
-        ${S.view==='poin' ? viewPoin(fStudents) : ''}
-        ${S.view==='setoran' ? viewSetoran(fStudents) : ''}
-        ${S.view==='rekap' ? viewRekap() : ''}
-        ${S.view==='klasemen' ? viewKlasemen(fStudents) : ''}
-      </main>
+      <main class="app-main fade-in">${renderMainView(fStudents)}</main>
     </div>
     <nav class="app-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-40" aria-label="Navigasi bawah">
       <div class="app-bottom-nav-inner" style="${isStudentSession()?'grid-template-columns:repeat(3,minmax(0,1fr))':''}">
@@ -730,15 +737,7 @@ function render() {
     </nav>
     ${S.moreSheetOpen ? moreSheet() : ''}
   `;
-  if (searchFocusState && searchFocusState.id === 'searchInput') {
-    const inp = document.getElementById('searchInput');
-    if (inp) {
-      inp.focus();
-      inp.setSelectionRange(searchFocusState.start, searchFocusState.end);
-    }
-    searchFocusState = null;
-  }
-  
+
   if (!viewChanged && (scrollY > 0 || Object.keys(scrolls).length)) {
     requestAnimationFrame(() => {
       if (scrollY > 0 && Math.abs(window.scrollY - scrollY) > 2) window.scrollTo(0, scrollY);
