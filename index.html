@@ -10,10 +10,11 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📖</text></svg>">
 <link rel="dns-prefetch" href="//cdn.tailwindcss.com">
 <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
-<script src="https://cdn.tailwindcss.com"></script>
 <script>
-  tailwind.config = { darkMode: 'class' }
+  window.tailwind = window.tailwind || {};
+  window.tailwind.config = { darkMode: 'class' };
 </script>
+<script defer src="https://cdn.tailwindcss.com"></script>
 <style>
   body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f8fafc; color: #1e293b; transition: background 0.3s, color 0.3s; }
   .dark body { background: #0f172a; color: #f1f5f9; }
@@ -84,6 +85,215 @@
   .status-btn { min-height: 40px; font-size: 12px; }
   [class~="text-[10px]"] { font-size: 12px !important; line-height: 1.35 !important; }
   @media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
+
+  /* TPQ Bani Saleh — friendly classroom UI */
+  :root {
+    --tpq-ink: #18233b;
+    --tpq-muted: #718096;
+    --tpq-line: #e7ebf2;
+    --tpq-paper: #f6f8fc;
+    --tpq-card: #ffffff;
+    --tpq-primary: #3b5ccc;
+    --tpq-primary-dark: #2948b5;
+    --tpq-gold: #f3ad32;
+    --tpq-green: #159b78;
+    --tpq-radius: 22px;
+    color-scheme: light;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--tpq-paper);
+    color: var(--tpq-ink);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #app { min-height: 100vh; }
+  .app-shell { padding: 14px 14px 28px; }
+  .app-topbar {
+    display: flex; flex-direction: column; gap: 12px;
+    padding: 15px; margin-bottom: 14px;
+    border: 1px solid rgba(226,232,240,.9); border-radius: 24px;
+    background: rgba(255,255,255,.94);
+    box-shadow: 0 8px 28px rgba(35,52,89,.055);
+  }
+  .app-topbar-main { display:flex; align-items:center; justify-content:space-between; gap:12px; min-width:0; }
+  .app-brand { display:flex; align-items:center; gap:11px; min-width:0; }
+  .app-brand-mark {
+    width:46px; height:46px; flex:0 0 46px; display:grid; place-items:center;
+    border-radius:16px; background:linear-gradient(145deg,#ffe7a9,#ffc95c);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.75);
+    font-size:24px;
+  }
+  .app-brand-copy { min-width:0; }
+  .app-brand-title { color:var(--tpq-ink); font-size:17px; line-height:1.15; font-weight:850; letter-spacing:-.035em; }
+  .app-brand-subtitle { margin-top:4px; color:#8792a6; font-size:11px; font-weight:650; letter-spacing:.035em; }
+  .app-brand-side { display:flex; align-items:center; gap:7px; flex-shrink:0; }
+  .app-role-pill { display:inline-flex; align-items:center; border-radius:999px; padding:5px 9px; background:#eef2ff; color:#4258ae; font-size:9px; font-weight:850; letter-spacing:.08em; }
+  .app-icon-button {
+    width:38px; height:38px; display:grid; place-items:center; border:1px solid #edf0f5;
+    border-radius:13px; background:#f8f9fc; color:#5b6680; font-size:17px;
+  }
+  .app-logout-button { border:0; border-radius:12px; padding:10px 12px; background:#fff0ee; color:#c44e4b; font-size:11px; font-weight:850; }
+  .app-toolbar { display:flex; align-items:center; gap:8px; width:100%; }
+  .app-search-wrap { position:relative; flex:1 1 42%; min-width:0; }
+  .app-search-icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:14px; opacity:.55; pointer-events:none; }
+  .app-input, .app-select {
+    width:100%; min-width:0; min-height:43px; border:1px solid #e5e9f1; border-radius:13px;
+    padding:10px 12px; background:#f8f9fc; color:var(--tpq-ink); font-size:13px; font-weight:650;
+    outline:none; box-shadow:none;
+  }
+  .app-search-wrap .app-input { padding-left:36px; }
+  .app-input:focus, .app-select:focus { border-color:#96a9f0; background:#fff; box-shadow:0 0 0 3px rgba(79,105,214,.10); }
+  .app-desktop-nav { display:none; }
+  .app-nav-btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:7px;
+    border:1px solid transparent; border-radius:13px; padding:10px 13px;
+    color:#66728a; background:transparent; font-size:12px; font-weight:800; white-space:nowrap;
+  }
+  .app-nav-btn.active { color:#334cae; background:#edf1ff; border-color:#e0e7ff; }
+  .app-main { color:var(--tpq-ink); min-height:58vh; }
+  .app-alert { padding:13px 15px; margin-bottom:13px; border-radius:16px; font-size:13px; line-height:1.55; font-weight:650; }
+  .app-alert-error { border:1px solid #f4c7c8; background:#fff1f1; color:#a93e49; }
+  .app-alert-loading { border:1px solid #f7e2b6; background:#fff8e8; color:#94641a; }
+  .app-hero {
+    position:relative; isolation:isolate; overflow:hidden;
+    display:flex; flex-direction:column; gap:18px;
+    padding:22px; border-radius:25px; color:#fff;
+    background:linear-gradient(118deg,#273d87 0%,#405ec2 58%,#667cda 100%);
+    box-shadow:0 14px 30px rgba(54,78,165,.18);
+  }
+  .app-hero::before, .app-hero::after { content:""; position:absolute; z-index:-1; border-radius:50%; pointer-events:none; }
+  .app-hero::before { width:190px; height:190px; right:-48px; top:-92px; background:rgba(255,255,255,.10); }
+  .app-hero::after { width:130px; height:130px; right:84px; bottom:-95px; background:rgba(255,205,104,.14); }
+  .app-hero-copy { position:relative; z-index:1; }
+  .app-eyebrow { color:#ffe3a6; font-size:10px; font-weight:900; letter-spacing:.13em; text-transform:uppercase; }
+  .app-hero h2 { margin:8px 0 5px; color:#fff; font-size:clamp(23px,5vw,30px); line-height:1.14; font-weight:900; letter-spacing:-.045em; }
+  .app-hero p { margin:0; color:rgba(255,255,255,.78); font-size:12px; line-height:1.55; font-weight:600; }
+  .app-hero-meta { display:flex; flex-wrap:wrap; gap:7px; margin-top:13px; }
+  .app-hero-chip { display:inline-flex; align-items:center; gap:5px; padding:6px 9px; border:1px solid rgba(255,255,255,.2); border-radius:999px; background:rgba(255,255,255,.12); color:#fff; font-size:10px; font-weight:750; }
+  .app-hero-actions { display:flex; gap:8px; width:100%; }
+  .app-primary-action, .app-secondary-action {
+    min-height:46px; display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    border-radius:14px; padding:12px 15px; font-size:12px; font-weight:900; text-align:center;
+  }
+  .app-primary-action { flex:1; border:1px solid rgba(255,255,255,.28); color:#5b3c0c; background:linear-gradient(180deg,#ffdf8e,#ffc65c); box-shadow:0 5px 0 rgba(126,84,20,.16); }
+  .app-secondary-action { border:1px solid rgba(255,255,255,.23); color:#fff; background:rgba(255,255,255,.10); }
+  .app-section { margin-top:16px; }
+  .app-section-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:10px; margin-bottom:10px; }
+  .app-section-heading h3 { margin:0; color:#24304a; font-size:15px; font-weight:900; letter-spacing:-.025em; }
+  .app-section-heading p { margin:3px 0 0; color:#8993a6; font-size:11px; font-weight:600; }
+  .app-section-link { border:0; background:transparent; color:#4862bd; font-size:11px; font-weight:850; white-space:nowrap; }
+  .app-stat-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .app-stat-card {
+    min-width:0; display:flex; align-items:center; gap:11px; padding:13px;
+    border:1px solid #e8edf4; border-radius:17px; background:#fff;
+    box-shadow:0 4px 14px rgba(32,48,82,.035);
+  }
+  .app-stat-icon { width:39px; height:39px; flex:0 0 39px; display:grid; place-items:center; border-radius:13px; font-size:18px; }
+  .app-stat-icon.blue { color:#465fc1; background:#edf1ff; }
+  .app-stat-icon.green { color:#148a6c; background:#e7f7f1; }
+  .app-stat-icon.amber { color:#a96f13; background:#fff4dc; }
+  .app-stat-icon.rose { color:#bf5964; background:#fff0f0; }
+  .app-stat-number { color:#1d2b49; font-size:23px; line-height:1.05; font-weight:900; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+  .app-stat-label { margin-top:4px; color:#8490a4; font-size:10px; line-height:1.25; font-weight:750; }
+  .app-panel {
+    padding:16px; border:1px solid #e8edf4; border-radius:20px; background:#fff;
+    box-shadow:0 5px 18px rgba(32,48,82,.035);
+  }
+  .app-attention-item { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; padding:12px 0; border-bottom:1px solid #eff2f7; text-align:left; }
+  .app-attention-item:last-child { border-bottom:0; padding-bottom:0; }
+  .app-attention-avatar { width:36px; height:36px; flex:0 0 36px; display:grid; place-items:center; border-radius:12px; background:#edf1ff; color:#4c61b4; font-size:13px; font-weight:900; }
+  .app-attention-copy { min-width:0; flex:1; }
+  .app-attention-name { color:#293651; font-size:12px; font-weight:850; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .app-attention-detail { margin-top:3px; color:#8490a4; font-size:10px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .app-status-pill { flex-shrink:0; padding:6px 8px; border-radius:999px; background:#fff1ee; color:#c65c53; font-size:9px; font-weight:850; }
+  .app-pending-list { display:flex; flex-wrap:wrap; gap:7px; }
+  .app-pending-chip { max-width:100%; padding:7px 10px; border:1px solid #f2e5c8; border-radius:999px; background:#fff8e8; color:#93651b; font-size:10px; font-weight:750; }
+  .app-empty-state { padding:18px 12px; border:1px dashed #dfe5ee; border-radius:15px; color:#8792a5; background:#fafbfe; font-size:12px; text-align:center; }
+  .app-bottom-nav {
+    padding:5px 8px calc(5px + env(safe-area-inset-bottom));
+    border-top:1px solid #e9edf4; background:rgba(255,255,255,.96);
+    box-shadow:0 -8px 24px rgba(32,48,82,.065); backdrop-filter:blur(14px);
+  }
+  .app-bottom-nav-inner { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); max-width:520px; margin:0 auto; gap:2px; }
+  .app-bottom-item {
+    position:relative; min-height:53px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    border:0; border-radius:14px; background:transparent; color:#929bad;
+    font-size:9px; font-weight:850; letter-spacing:.01em;
+  }
+  .app-bottom-item .app-nav-icon { font-size:18px; line-height:1.1; filter:grayscale(.15); }
+  .app-bottom-item.active { color:#3e58b6; background:#eef2ff; }
+  .app-bottom-item.active::before { content:""; position:absolute; top:0; width:20px; height:3px; border-radius:0 0 4px 4px; background:#526bd0; }
+  .app-page-title { margin:2px 0 4px; color:#24304a; font-size:23px; font-weight:900; letter-spacing:-.04em; }
+  .app-page-subtitle { margin:0 0 13px; color:#8792a5; font-size:12px; line-height:1.55; }
+  .app-login-screen { min-height:100vh; display:grid; place-items:center; padding:22px; background:radial-gradient(circle at top left,#fff2d4,transparent 50%),#f4f6fc; }
+  .app-login-card { width:100%; max-width:390px; padding:25px; border:1px solid #e8edf4; border-radius:26px; background:#fff; box-shadow:0 20px 55px rgba(35,52,89,.10); }
+  .app-login-brand { width:58px; height:58px; display:grid; place-items:center; margin:0 auto 12px; border-radius:19px; background:#fff0c8; font-size:29px; }
+  .app-shell article, .app-shell main section { border-radius:17px; }
+  .app-shell main article { border-color:#e8edf4; box-shadow:0 3px 12px rgba(32,48,82,.025); }
+  .app-shell main input:not([type="checkbox"]), .app-shell main select, .app-login-card input {
+    border-color:#e3e8f0; border-radius:12px; background-color:#fbfcfe; color:#26334e;
+  }
+  .app-shell main input:focus, .app-shell main select:focus { border-color:#8da2eb; outline:0; box-shadow:0 0 0 3px rgba(79,105,214,.10); }
+  .app-shell main button:disabled { cursor:not-allowed; }
+  .app-shell .status-btn { border-width:1px; border-radius:10px; font-weight:850; }
+  .app-shell .status-btn.active { box-shadow:0 0 0 2px rgba(255,255,255,.8),0 0 0 4px currentColor; }
+  .app-session-head { border:1px solid #e6ebf4; background:linear-gradient(135deg,#fff 0%,#f4f6ff 100%); padding:17px; }
+  .app-session-head .app-page-title { font-size:21px; }
+  .app-shell .fade-in { animation:appFadeIn .16s ease-out; }
+  @keyframes appFadeIn { from { opacity:.65; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
+  @media (min-width: 640px) {
+    .app-shell { padding:22px 22px 36px; }
+    .app-topbar { padding:17px 20px; }
+    .app-topbar { flex-direction:row; align-items:center; justify-content:space-between; }
+    .app-toolbar { width:auto; flex:1; max-width:510px; justify-content:flex-end; }
+    .app-search-wrap { flex:0 1 180px; }
+    .app-desktop-nav { display:flex; align-items:center; gap:5px; padding:5px; margin:0 0 16px; border:1px solid #e8edf4; border-radius:17px; background:#fff; box-shadow:0 4px 14px rgba(32,48,82,.035); overflow-x:auto; }
+    .app-hero { flex-direction:row; align-items:center; justify-content:space-between; padding:26px 28px; }
+    .app-hero-copy { max-width:62%; }
+    .app-hero-actions { width:auto; min-width:205px; flex-direction:column; }
+    .app-stat-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .app-bottom-nav { display:none; }
+  }
+  @media (max-width: 380px) {
+    .app-shell { padding-left:10px; padding-right:10px; }
+    .app-topbar { padding:12px; }
+    .app-brand-mark { width:40px; height:40px; flex-basis:40px; border-radius:13px; font-size:21px; }
+    .app-brand-title { font-size:15px; }
+    .app-logout-button { padding:9px 10px; }
+    .app-icon-button { width:35px; height:35px; }
+    .app-hero { padding:19px; }
+    .app-hero-actions { flex-direction:column; }
+  }
+  .dark { color-scheme:dark; }
+  .dark body { background:#10182a; color:#eef2ff; }
+  .dark .app-topbar, .dark .app-desktop-nav, .dark .app-panel, .dark .app-stat-card, .dark .app-login-card {
+    border-color:#2d3b58; background:#1a2740; box-shadow:0 8px 24px rgba(0,0,0,.15);
+  }
+  .dark .app-brand-title, .dark .app-section-heading h3, .dark .app-page-title, .dark .app-attention-name { color:#f1f5ff; }
+  .dark .app-brand-subtitle, .dark .app-section-heading p, .dark .app-page-subtitle, .dark .app-attention-detail, .dark .app-stat-label { color:#a7b2c9; }
+  .dark .app-role-pill { background:#2b3c70; color:#dce4ff; }
+  .dark .app-icon-button, .dark .app-input, .dark .app-select { border-color:#3a4968; background:#253451; color:#eef2ff; }
+  .dark .app-input:focus, .dark .app-select:focus { background:#1d2b47; }
+  .dark .app-alert-error { border-color:#813e4c; background:#422432; color:#ffd6dd; }
+  .dark .app-alert-loading { border-color:#775b35; background:#3a3023; color:#ffe4ae; }
+  .dark .app-panel, .dark .app-stat-card { background:#1a2740; }
+  .dark .app-stat-number { color:#f2f5ff; }
+  .dark .app-attention-item { border-color:#34425d; }
+  .dark .app-attention-avatar { background:#2b3c70; color:#dce4ff; }
+  .dark .app-pending-chip { border-color:#6f5932; background:#3c3224; color:#ffdf9c; }
+  .dark .app-empty-state { border-color:#45536d; background:#202d46; color:#aab5ca; }
+  .dark .app-bottom-nav { border-color:#2f3d58; background:rgba(24,37,61,.96); }
+  .dark .app-bottom-item { color:#a2aec5; }
+  .dark .app-bottom-item.active { color:#d7e0ff; background:#2b3c70; }
+  .dark .app-shell main input:not([type="checkbox"]), .dark .app-shell main select, .dark .app-login-card input { border-color:#3a4968; background:#253451; color:#f1f5ff; }
+  .dark .app-session-head { border-color:#394867; background:linear-gradient(135deg,#1a2740,#222f50); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+  }
+
 </style>
 </head>
 <body>
@@ -378,14 +588,23 @@ function toggleDarkMode() {
 }
 
 let filteredRosterCache = { key: '', data: [] };
+let sortedRosterCache = { version: -1, data: [] };
 function getFilteredStudents() {
   const key = JSON.stringify([S.rosterVersion, S.filterKelas, S.searchTerm]);
   if (filteredRosterCache.key === key) return filteredRosterCache.data;
-  const data = S.students.filter(s => {
-    const matchKelas = !S.filterKelas || (s.kelas||'').trim() === S.filterKelas.trim();
-    const matchSearch = !S.searchTerm || String(s.name||'').toLowerCase().includes(S.searchTerm.toLowerCase());
-    return matchKelas && matchSearch;
-  }).sort((a,b)=>(a.name||'').localeCompare(b.name||'','id',{sensitivity:'base'}));
+  if (sortedRosterCache.version !== S.rosterVersion) {
+    sortedRosterCache = {
+      version: S.rosterVersion,
+      data: S.students.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'','id',{sensitivity:'base'}))
+    };
+  }
+  const classFilter=String(S.filterKelas||'').trim();
+  const query=String(S.searchTerm||'').trim().toLocaleLowerCase('id');
+  const data=sortedRosterCache.data.filter(student=>{
+    const matchClass=!classFilter||String(student.kelas||'').trim()===classFilter;
+    const matchSearch=!query||String(student.name||'').toLocaleLowerCase('id').includes(query);
+    return matchClass&&matchSearch;
+  });
   filteredRosterCache = { key, data };
   return data;
 }
@@ -440,38 +659,42 @@ function render() {
   const kList = [...new Set(S.students.map(s=>s.kelas))];
 
   app.innerHTML = `
-    <div class="min-h-screen pb-24 md:pb-20 p-3 max-w-4xl mx-auto">
-      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3 bg-white dark:bg-gray-800 p-3 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
-        <div class="flex items-center justify-between w-full sm:w-auto">
-          <div>
-            <div class="font-bold text-gray-800 dark:text-white">TPQ Bani Saleh</div>
-            <div class="text-xs text-gray-500 dark:text-gray-400">${esc(S.user.data.name)}</div>
+    <div class="app-shell min-h-screen pb-24 md:pb-20 max-w-5xl mx-auto">
+      <header class="app-topbar">
+        <div class="app-topbar-main">
+          <div class="app-brand">
+            <div class="app-brand-mark" aria-hidden="true">📖</div>
+            <div class="app-brand-copy">
+              <div class="app-brand-title">TPQ Bani Saleh</div>
+              <div class="app-brand-subtitle">RUANG BELAJAR & MUTABAAH</div>
+            </div>
+          </div>
+          <div class="app-brand-side">
+            <span class="app-role-pill">${isStudentSession()?'SANTRI':isAdminSession()?'ADMIN':'GURU'}</span>
+            <button onclick="toggleDarkMode()" class="app-icon-button" aria-label="Ganti tema" title="Ganti tema">${S.darkMode?'☀️':'🌙'}</button>
+            <button onclick="doLogout()" class="app-logout-button">Keluar</button>
           </div>
         </div>
-        
-        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          ${isStudentSession() ? '' : `
-          <div class="relative flex-1 sm:flex-none">
-            <input type="text" id="searchInput" value="${esc(S.searchTerm)}" placeholder="Cari nama..." aria-label="Cari nama santri" oninput="handleSearchInput(this)" class="w-full sm:w-40 bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg pl-8 pr-2 py-1.5 text-xs text-gray-800 dark:text-white focus:outline-none">
-            <span class="absolute left-2 top-1.5 text-gray-400">🔍</span>
+        ${isStudentSession() ? '' : `
+        <div class="app-toolbar">
+          <div class="app-search-wrap">
+            <span class="app-search-icon" aria-hidden="true">⌕</span>
+            <input type="search" id="searchInput" value="${esc(S.searchTerm)}" placeholder="Cari nama santri" aria-label="Cari nama santri" oninput="handleSearchInput(this)" class="app-input">
           </div>
-          <select aria-label="Filter Kelas" onchange="S.filterKelas=this.value;S.absenPage=S.setoranPage=S.poinPage=S.santriPage=S.sessionPage=0;if(S.view==='sesi'){S.sessionAttendanceSaved=false;S.sessionEntries={}}if(S.view==='rekap'||S.view==='laporan')loadReportData();else render()" class="bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-lg px-2 py-1.5 text-xs font-bold text-gray-800 dark:text-white">
-            <option value="">Semua Kelas</option>
-            ${kList.map(k=>`<option value="${k}" ${S.filterKelas===k?'selected':''}>${k}</option>`).join('')}
+          <select aria-label="Filter kelas" onchange="S.filterKelas=this.value;S.absenPage=S.setoranPage=S.poinPage=S.santriPage=S.sessionPage=0;if(S.view==='sesi'){S.sessionAttendanceSaved=false;S.sessionEntries={}}if(S.view==='rekap'||S.view==='laporan')loadReportData();else render()" class="app-select" style="flex:0 1 145px">
+            <option value="">Semua kelas</option>
+            ${kList.map(k=>`<option value="${esc(k)}" ${S.filterKelas===k?'selected':''}>${esc(k)}</option>`).join('')}
           </select>
-          `}
-          <button onclick="toggleDarkMode()" class="text-xl p-1" aria-label="Toggle Dark Mode">${S.darkMode?'☀️':'🌙'}</button>
-          <button onclick="doLogout()" class="text-xs bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400 px-3 py-1.5 rounded-lg font-bold">Keluar</button>
-        </div>
-      </div>
+        </div>`}
+      </header>
 
-      <div class="hidden md:flex gap-1 overflow-x-auto hide-scroll pb-2 mb-3">
+      <nav class="app-desktop-nav" aria-label="Navigasi utama">
         ${isStudentSession() ? `${navBtn('dashboard','🏠 Beranda')} ${navBtn('rapor','📝 Rapor')} ${navBtn('progres','📈 Progres')}` : `${navBtn('dashboard','🏠 Beranda')} ${navBtn('sesi','🧭 Sesi')} ${navBtn('progres','📈 Progres')} ${navBtn('laporan','📊 Laporan')} ${navBtn('rapor','📝 Rapor')} ${navBtn('poin','⭐ Apresiasi')} ${navBtn('klasemen','🏅 Klasemen')} ${isAdminSession()?navBtn('santri','👥 Santri'):''} ${isAdminSession()?navBtn('pengaturan','⚙️ Admin'):''}`}
-      </div>
+      </nav>
 
-      <main class="fade-in text-gray-800 dark:text-gray-200">
-        ${S.loading ? '<div class="mb-2 rounded-lg bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 px-3 py-2 text-xs font-semibold">Memuat data…</div>' : ''}
-        ${S.error ? `<div class="mb-3 rounded-xl border border-red-200 bg-red-50 dark:bg-red-900/20 dark:border-red-800 p-3 text-sm text-red-700 dark:text-red-300">Data belum berhasil dimuat: ${esc(S.error)}. Periksa koneksi lalu muat ulang aplikasi.</div>` : ''}
+      <main class="app-main fade-in">
+        ${S.loading ? '<div class="app-alert app-alert-loading">Memuat data…</div>' : ''}
+        ${S.error ? `<div class="app-alert app-alert-error">Data belum berhasil dimuat: ${esc(S.error)}. Periksa koneksi lalu muat ulang aplikasi.</div>` : ''}
         ${S.view==='dashboard' ? viewDashboard(fStudents) : ''}
         ${S.view==='sesi' ? viewSession(fStudents) : ''}
         ${S.view==='progres' ? viewProgress() : ''}
@@ -486,9 +709,9 @@ function render() {
         ${S.view==='klasemen' ? viewKlasemen(fStudents) : ''}
       </main>
     </div>
-    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 shadow-2xl">
-      <div class="${isStudentSession() ? 'grid grid-cols-3' : 'grid grid-cols-5'} max-w-md mx-auto">
-        ${isStudentSession() ? `${bottomNavBtn('dashboard','🏠','Beranda')} ${bottomNavBtn('rapor','📝','Rapor')} ${bottomNavBtn('progres','📈','Progres')}` : `${bottomNavBtn('dashboard','🏠','Beranda')} ${bottomNavBtn('sesi','🧭','Sesi')} ${bottomNavBtn('progres','📈','Progres')} ${bottomNavBtn('laporan','📊','Laporan')} <button onclick="openMoreSheet()" class="flex flex-col items-center justify-center py-2 text-[10px] font-bold ${['santri','poin','setoran','rapor','rekap','klasemen','pengaturan'].includes(S.view)?'text-amber-500':'text-gray-500 dark:text-gray-400'}"><span class="text-xl">☰</span>Lainnya</button>`}
+    <nav class="app-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-40" aria-label="Navigasi bawah">
+      <div class="app-bottom-nav-inner" style="${isStudentSession()?'grid-template-columns:repeat(3,minmax(0,1fr))':''}">
+        ${isStudentSession() ? `${bottomNavBtn('dashboard','🏠','Beranda')} ${bottomNavBtn('rapor','📝','Rapor')} ${bottomNavBtn('progres','📈','Progres')}` : `${bottomNavBtn('dashboard','⌂','Beranda')} ${bottomNavBtn('sesi','🧭','Sesi')} ${bottomNavBtn('progres','◷','Progres')} ${bottomNavBtn('laporan','▥','Laporan')} <button onclick="openMoreSheet()" class="app-bottom-item ${['santri','poin','setoran','rapor','rekap','klasemen','pengaturan'].includes(S.view)?'active':''}"><span class="app-nav-icon">☰</span>Lainnya</button>`}
       </div>
     </nav>
     ${S.moreSheetOpen ? moreSheet() : ''}
@@ -502,19 +725,19 @@ function render() {
     searchFocusState = null;
   }
   
-  if (!viewChanged) {
+  if (!viewChanged && (scrollY > 0 || Object.keys(scrolls).length)) {
     requestAnimationFrame(() => {
-      window.scrollTo(0, scrollY);
+      if (scrollY > 0 && Math.abs(window.scrollY - scrollY) > 2) window.scrollTo(0, scrollY);
       document.querySelectorAll('[data-scroll]').forEach(el => {
-        if (scrolls[el.dataset.scroll] !== undefined) {
+        if (scrolls[el.dataset.scroll] !== undefined && el.scrollTop !== scrolls[el.dataset.scroll]) {
           el.scrollTop = scrolls[el.dataset.scroll];
         }
       });
     });
   }
 }
-const navBtn = (v, l) => `<button onclick="goto('${v}')" class="px-3 py-1.5 rounded-lg font-bold text-xs whitespace-nowrap ${S.view===v?'bg-amber-400 text-white shadow':'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300'}">${l}</button>`;
-const bottomNavBtn = (v, icon, label) => `<button onclick="goto('${v}')" class="flex flex-col items-center justify-center py-2 text-[10px] font-bold ${S.view===v?'text-amber-500':'text-gray-500 dark:text-gray-400'}"><span class="text-xl">${icon}</span>${label}</button>`;
+const navBtn = (v, l) => `<button onclick="goto('${v}')" class="app-nav-btn ${S.view===v?'active':''}">${l}</button>`;
+const bottomNavBtn = (v, icon, label) => `<button onclick="goto('${v}')" class="app-bottom-item ${S.view===v?'active':''}"><span class="app-nav-icon">${icon}</span>${label}</button>`;
 function openMoreSheet() { S.moreSheetOpen = true; render(); }
 function closeMoreSheet() { S.moreSheetOpen = false; render(); }
 function moreSheet() {
@@ -593,27 +816,34 @@ function renderLogin() {
       <button type="button" onclick="S.loginView='selection';render()" class="w-full text-gray-500 font-bold py-1">Kembali</button>
     </form>
   `;
-  return `<div class="min-h-screen flex items-center justify-center p-4 bg-yellow-50 dark:bg-gray-900"><div class="bg-white dark:bg-gray-800 p-6 rounded-3xl shadow-xl w-full max-w-sm border-4 border-yellow-100 dark:border-gray-700"><h1 class="text-center text-xl font-bold text-amber-500 mb-4">TPQ Bani Saleh</h1>${S.loginError?`<div class="text-red-500 text-sm mb-2 text-center">${S.loginError}</div>`:''}${c}</div></div>`;
+  return `<div class="app-login-screen"><div class="app-login-card"><div class="app-login-brand">📖</div><h1 class="text-center text-xl font-black text-gray-800 dark:text-white mb-2">TPQ Bani Saleh</h1><p class="text-center text-xs text-gray-500 mb-5">Mutabaah dan pembelajaran santri</p>${S.loginError?`<div class="text-red-500 text-sm mb-2 text-center">${S.loginError}</div>`:''}${c}</div></div>`;
 }
 
 function viewDashboard(fS) {
-  if (isStudentSession()) return '<div class="bg-white dark:bg-gray-800 p-5 rounded-2xl border"><div class="text-xs text-amber-700 font-bold mb-2">MUTABAAH PRIBADI</div><h2 class="text-xl font-black mb-2">Assalamu\'alaikum, '+esc(S.user.data.name||'Santri')+'.</h2><p class="text-sm text-gray-500 mb-4">Pantau riwayat kehadiran dan pembelajaranmu.</p><button onclick="goto(\'rapor\')" class="w-full bg-amber-400 text-white font-bold py-3 rounded-xl">Buka rapor saya</button></div>';
+  if (isStudentSession()) {
+    return '<div class="app-panel"><div class="app-login-brand">📖</div><div class="app-eyebrow" style="color:#b17a20">MUTABAAH PRIBADI</div><h2 class="app-page-title">Assalamu\'alaikum, '+esc(S.user.data.name||'Santri')+'.</h2><p class="app-page-subtitle">Lihat perjalanan belajar, catatan guru, dan perkembanganmu.</p><button onclick="goto(\'rapor\')" class="app-primary-action" style="width:100%;background:linear-gradient(180deg,#ffe4a1,#ffc857)">📝 Buka rapor saya</button></div>';
+  }
   const d=S.dashboard||{};
   const counts=d.statusCounts||{Hadir:d.totalHadir||0,Sakit:d.totalSakit||0,Izin:d.totalIzin||0,Alfa:d.totalAlfa||0,Belum:d.totalBelum||0};
   const follow=fS.filter(student=>student.lastSetoran&&/perlu ulang|tidak lancar|ada koreksi/i.test(student.lastSetoran.status||'')).slice(0,5);
   const belum=d.belumDicatat||d.belumHadir||[];
   const ready=!!S.dashboard;
-  let html='<div class="space-y-3"><section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700"><div class="text-xs font-bold text-amber-700 mb-1">TPQ BANI SALEH · RINGKASAN HARI INI</div><h2 class="text-xl font-black">Assalamu\'alaikum, '+esc(S.user.data.name||'Guru')+'.</h2><p class="text-xs text-gray-500 mt-1">'+todayLocalISO()+' · '+esc(S.filterKelas||'Semua kelompok')+'</p><div class="grid grid-cols-2 gap-2 mt-4">';
-  html+='<div class="bg-slate-50 dark:bg-gray-700 rounded-xl p-3"><div class="text-2xl font-black">'+(ready?(d.totalSantri||0):'—')+'</div><div class="text-xs text-gray-500">Santri aktif</div></div>';
-  html+='<div class="bg-emerald-50 dark:bg-emerald-900/30 rounded-xl p-3"><div class="text-2xl font-black text-emerald-700 dark:text-emerald-300">'+(ready?(counts.Hadir||0):'—')+'</div><div class="text-xs text-gray-500">Hadir hari ini</div></div>';
-  html+='<div class="bg-amber-50 dark:bg-amber-900/30 rounded-xl p-3"><div class="text-2xl font-black text-amber-700 dark:text-amber-300">'+(ready?(counts.Belum||0):'—')+'</div><div class="text-xs text-gray-500">Belum dicatat</div></div>';
-  html+='<div class="bg-rose-50 dark:bg-rose-900/30 rounded-xl p-3"><div class="text-2xl font-black text-rose-700 dark:text-rose-300">'+(ready?((counts.Sakit||0)+(counts.Izin||0)+(counts.Alfa||0)):'—')+'</div><div class="text-xs text-gray-500">Tidak hadir</div></div></div>';
-  html+='<button onclick="S.sessionStep=\'attendance\';S.sessionAttendanceSaved=false;goto(\'sesi\')" class="w-full bg-amber-500 text-white rounded-xl p-4 font-black mt-4">🧭 Mulai sesi pembelajaran</button></section>';
-  html+='<section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700"><div class="flex justify-between items-center mb-2"><b>Tindak lanjut pembelajaran</b><button onclick="goto(\'progres\')" class="text-xs font-bold text-blue-600">Lihat progres</button></div>';
-  html+=follow.length?follow.map(student=>'<button onclick="S.progressStudent=\''+student.id+'\';goto(\'progres\')" class="w-full flex items-center justify-between gap-2 border-b py-2 text-left"><span class="min-w-0"><b class="text-sm block truncate">'+esc(student.name)+'</b><span class="text-xs text-gray-500">'+esc(student.lastSetoran.detail||'')+'</span></span><span class="text-xs font-bold text-rose-600">'+esc(student.lastSetoran.status)+'</span></button>').join(''):'<p class="text-sm text-gray-500 py-2">Belum ada catatan tindak lanjut pada setoran terakhir.</p>';
-  html+='</section><section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700"><div class="flex justify-between items-center mb-2"><b>Presensi belum dicatat</b><span class="text-xs text-gray-500">'+belum.length+' santri</span></div>';
-  html+=belum.length?'<div class="flex flex-wrap gap-2">'+belum.slice(0,12).map(student=>'<span class="text-xs rounded-full bg-amber-50 text-amber-800 px-3 py-1">'+esc(student.name)+'</span>').join('')+'</div>':'<p class="text-sm text-emerald-600">Semua status kehadiran sudah tercatat.</p>';
-  return html+'</section></div>';
+  const classLabel=S.filterKelas||'Semua kelompok';
+  const statusTotal=(counts.Hadir||0)+(counts.Sakit||0)+(counts.Izin||0)+(counts.Alfa||0)+(counts.Belum||0);
+  const attended=ready&&statusTotal?Math.round((counts.Hadir||0)/statusTotal*100):0;
+  let html='<div class="space-y-4">';
+  html+='<section class="app-hero"><div class="app-hero-copy"><div class="app-eyebrow">TPQ BANI SALEH · '+(isAdminSession()?'DASHBOARD ADMIN':'DASHBOARD GURU')+'</div><h2>Assalamu\'alaikum, '+esc(S.user.data.name||'Guru')+' 👋</h2><p>Siap mendampingi santri hari ini? Mulai dari presensi, lalu catat hasil belajar dalam satu sesi.</p><div class="app-hero-meta"><span class="app-hero-chip">📅 '+esc(todayLocalISO())+'</span><span class="app-hero-chip">👥 '+esc(classLabel)+'</span></div></div><div class="app-hero-actions"><button onclick="S.sessionStep=\'attendance\';S.sessionAttendanceSaved=false;goto(\'sesi\')" class="app-primary-action">🧭 Mulai sesi</button><button onclick="goto(\'progres\')" class="app-secondary-action">Lihat progres →</button></div></section>';
+  html+='<section class="app-section"><div class="app-section-heading"><div><h3>Ringkasan kehadiran</h3><p>Gambaran kegiatan untuk hari ini</p></div><span class="app-role-pill">'+(ready?attended+'% hadir':'Memuat')+'</span></div><div class="app-stat-grid">';
+  html+='<div class="app-stat-card"><span class="app-stat-icon blue">👧</span><div><div class="app-stat-number">'+(ready?(d.totalSantri||0):'—')+'</div><div class="app-stat-label">Santri aktif</div></div></div>';
+  html+='<div class="app-stat-card"><span class="app-stat-icon green">✓</span><div><div class="app-stat-number">'+(ready?(counts.Hadir||0):'—')+'</div><div class="app-stat-label">Hadir hari ini</div></div></div>';
+  html+='<div class="app-stat-card"><span class="app-stat-icon amber">◷</span><div><div class="app-stat-number">'+(ready?(counts.Belum||0):'—')+'</div><div class="app-stat-label">Belum dicatat</div></div></div>';
+  html+='<div class="app-stat-card"><span class="app-stat-icon rose">!</span><div><div class="app-stat-number">'+(ready?((counts.Sakit||0)+(counts.Izin||0)+(counts.Alfa||0)):'—')+'</div><div class="app-stat-label">Tidak hadir</div></div></div></div></section>';
+  html+='<section class="app-section app-panel"><div class="app-section-heading"><div><h3>Perlu perhatian guru</h3><p>Santri dengan catatan yang perlu ditindaklanjuti</p></div><button onclick="goto(\'progres\')" class="app-section-link">Lihat semua →</button></div>';
+  html+=follow.length?follow.map(student=>'<button onclick="S.progressStudent=\''+student.id+'\';goto(\'progres\')" class="app-attention-item"><span class="app-attention-avatar">'+esc(String(student.name||'?').trim().charAt(0).toUpperCase())+'</span><span class="app-attention-copy"><span class="app-attention-name">'+esc(student.name)+'</span><span class="app-attention-detail">'+esc(student.lastSetoran.detail||'')+'</span></span><span class="app-status-pill">'+esc(student.lastSetoran.status)+'</span></button>').join(''):'<div class="app-empty-state">✨ Belum ada catatan yang memerlukan tindak lanjut.</div>';
+  html+='</section><section class="app-section app-panel"><div class="app-section-heading"><div><h3>Presensi belum lengkap</h3><p>Santri yang masih perlu dicatat kehadirannya</p></div><span class="app-role-pill">'+(ready?belum.length: '—')+' santri</span></div>';
+  html+=belum.length?'<div class="app-pending-list">'+belum.slice(0,12).map(student=>'<span class="app-pending-chip">'+esc(student.name)+'</span>').join('')+'</div>':ready?'<div class="app-empty-state">✓ Semua status kehadiran sudah tercatat.</div>':'<div class="app-empty-state">Ringkasan sedang dimuat.</div>';
+  html+='</section></div>';
+  return html;
 }
 function viewAbsensi(fS) {
   const pageSize = 30;
