@@ -109,6 +109,11 @@ const S = {
   loginView: 'selection', loginUser: '', loginPass: '', loginStudent: '', loginError: '', isLoggingIn: false,
   absenTanggal: todayLocalISO(), absenData: {}, absenLoading: false,
   absenPage: 0, setoranPage: 0, poinPage: 0, santriPage: 0, rosterVersion: 0,
+  sesiTab: 'presensi', sesiSetoranPrepared: false, sesiSaved: false,
+  progressStudent: '', progressStart: firstDayOfMonthLocalISO(), progressEnd: todayLocalISO(),
+  progressData: null, progressLoading: false,
+  santriShowArchive: false, archiveList: [], archivingSantri: null, archiveReason: '',
+  users: [], userDraft: { username:'', name:'', password:'', role:'guru', kelas:'' }, editingUser: '',
   poinTab: 'aturan', poinMode: 'individual', poinDrafts: {}, selectedStudents: [], selectedRules: {}, customAmount: '', customNote: '',
   setoranMode: 'individual', setoranDrafts: {},
   setoranData: { studentIds: [], tipe: 'Bacaan', subTipe: 'Iqra Hitam', jilid: '1', halaman: '', juz: '30', surah: '', ayatStart: '', ayatEnd: '', detailManual: '', status: 'Lancar', catatan: '' },
@@ -121,6 +126,12 @@ const S = {
 function isStudentSession() {
   const role = String(S.user && S.user.role || '').trim().toLowerCase();
   return role === 'santri' || role === 'student';
+}
+function isAdminSession() {
+  return String(S.user && S.user.role || '').trim().toLowerCase() === 'admin';
+}
+function isGuruSession() {
+  return String(S.user && S.user.role || '').trim().toLowerCase() === 'guru';
 }
 function currentStudentId() {
   const d = S.user && S.user.data || {};
@@ -412,7 +423,8 @@ function render() {
 
   if(S.loading && !S.user) return app.innerHTML = '<div class="min-h-screen flex items-center justify-center font-bold text-amber-500"><div class="text-center"><div class="text-5xl mb-4">📖</div>Menyiapkan aplikasi...</div></div>';
   if(!S.user) return app.innerHTML = renderLogin();
-  if (isStudentSession() && !['dashboard','rapor'].includes(S.view)) S.view = 'dashboard';
+  if (isStudentSession() && !['dashboard','rapor','progres'].includes(S.view)) S.view = 'dashboard';
+  if (!isAdminSession() && S.view === 'pengaturan') S.view = 'dashboard';
   if (isStudentSession() && currentStudentId()) S.raporStudent = String(currentStudentId());
   
   const fStudents = getFilteredStudents();
@@ -445,26 +457,30 @@ function render() {
       </div>
 
       <div class="hidden md:flex gap-1 overflow-x-auto hide-scroll pb-2 mb-3">
-        ${isStudentSession() ? `${navBtn('dashboard','🏠')} ${navBtn('rapor','📝 Rapor')}` : `${navBtn('dashboard','🏠')} ${navBtn('absensi','⚡ Absen')} ${navBtn('poin','🎯 Poin')} ${navBtn('setoran','📖 Setoran')} ${navBtn('rapor','📝 Rapor')} ${navBtn('rekap','📊 Rekap')} ${navBtn('klasemen','🏆 Klasemen')} ${navBtn('santri','👥 Santri')} ${navBtn('pengaturan','⚙️ Set')}`}
+        ${isStudentSession() ? `${navBtn('dashboard','🏠 Beranda')} ${navBtn('progres','📈 Progres')} ${navBtn('rapor','📝 Rapor')}` : `${navBtn('dashboard','🏠 Beranda')} ${navBtn('sesi','📚 Sesi Pembelajaran')} ${navBtn('progres','📈 Progres')} ${navBtn('santri','👥 Santri')} ${navBtn('rapor','📝 Laporan')} ${navBtn('rekap','📊 Rekap')}`}
       </div>
 
       <main class="fade-in text-gray-800 dark:text-gray-200">
         ${S.loading ? '<div class="mb-2 rounded-lg bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 px-3 py-2 text-xs font-semibold">Memuat data…</div>' : ''}
         ${S.error ? `<div class="mb-3 rounded-xl border border-red-200 bg-red-50 dark:bg-red-900/20 dark:border-red-800 p-3 text-sm text-red-700 dark:text-red-300">Data belum berhasil dimuat: ${esc(S.error)}. Periksa koneksi lalu muat ulang aplikasi.</div>` : ''}
         ${S.view==='dashboard' ? viewDashboard(fStudents) : ''}
+        ${S.view==='sesi' ? viewSesi(fStudents) : ''}
         ${S.view==='absensi' ? viewAbsensi(fStudents) : ''}
         ${S.view==='poin' ? viewPoin(fStudents) : ''}
         ${S.view==='setoran' ? viewSetoran(fStudents) : ''}
+        ${S.view==='progres' ? viewProgres() : ''}
         ${S.view==='rapor' ? viewRapor() : ''}
         ${S.view==='rekap' ? viewRekap() : ''}
         ${S.view==='klasemen' ? viewKlasemen(fStudents) : ''}
         ${S.view==='santri' ? viewSantri() : ''}
-        ${S.view==='pengaturan' ? viewPengaturan() : ''}
+        ${S.view==='pengaturan' && isAdminSession() ? viewPengaturan() : ''}
       </main>
     </div>
     <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 shadow-2xl">
-      <div class="${isStudentSession() ? 'grid grid-cols-2' : 'grid grid-cols-5'} max-w-md mx-auto">
-        ${isStudentSession() ? `${bottomNavBtn('dashboard','🏠','Beranda')} ${bottomNavBtn('rapor','📝','Rapor')}` : `${bottomNavBtn('dashboard','🏠','Dashboard')} ${bottomNavBtn('absensi','⚡','Absen')} ${bottomNavBtn('poin','🎯','Poin')} ${bottomNavBtn('setoran','📖','Setoran')} <button onclick="openMoreSheet()" class="flex flex-col items-center justify-center py-2 text-[10px] font-bold ${['rapor','rekap','klasemen','santri','pengaturan'].includes(S.view)?'text-amber-500':'text-gray-500 dark:text-gray-400'}"><span class="text-xl">☰</span>Lain</button>`}
+      <div class="grid grid-cols-5 max-w-md mx-auto">
+        ${isStudentSession()
+          ? `${bottomNavBtn('dashboard','🏠','Beranda')} ${bottomNavBtn('progres','📈','Progres')} ${bottomNavBtn('rapor','📝','Rapor')} <button onclick="openMoreSheet()" class="flex flex-col items-center justify-center py-2 text-[10px] font-bold text-gray-500"><span class="text-xl">☰</span>Lain</button>`
+          : `${bottomNavBtn('dashboard','🏠','Beranda')} ${bottomNavBtn('sesi','📚','Sesi')} ${bottomNavBtn('progres','📈','Progres')} ${bottomNavBtn('rapor','📝','Laporan')} <button onclick="openMoreSheet()" class="flex flex-col items-center justify-center py-2 text-[10px] font-bold ${['rekap','klasemen','santri','pengaturan','poin'].includes(S.view)?'text-amber-500':'text-gray-500 dark:text-gray-400'}"><span class="text-xl">☰</span>Lain</button>`}
       </div>
     </nav>
     ${S.moreSheetOpen ? moreSheet() : ''}
@@ -494,13 +510,15 @@ const bottomNavBtn = (v, icon, label) => `<button onclick="goto('${v}')" class="
 function openMoreSheet() { S.moreSheetOpen = true; render(); }
 function closeMoreSheet() { S.moreSheetOpen = false; render(); }
 function moreSheet() {
-  const items = isStudentSession() ? [{v:'rapor',i:'📝',t:'Rapor'}] : [
-    { v:'rapor', i:'📝', t:'Rapor' },
-    { v:'rekap', i:'📊', t:'Rekap' },
-    { v:'klasemen', i:'🏆', t:'Klasemen' },
-    { v:'santri', i:'👥', t:'Data Santri' },
-    { v:'pengaturan', i:'⚙️', t:'Pengaturan' }
-  ];
+  const items = isStudentSession()
+    ? [{v:'progres',i:'📈',t:'Progres Saya'},{v:'rapor',i:'📝',t:'Rapor Saya'}]
+    : [
+      { v:'poin', i:'🎯', t:'Apresiasi & Poin' },
+      { v:'rekap', i:'📊', t:'Rekap' },
+      { v:'klasemen', i:'🏆', t:'Klasemen' },
+      { v:'santri', i:'👥', t:'Data Santri' },
+      ...(isAdminSession() ? [{ v:'pengaturan', i:'⚙️', t:'Pengaturan' }] : [])
+    ];
   return `<div class="md:hidden fixed inset-0 z-50">
     <div onclick="closeMoreSheet()" class="absolute inset-0 bg-black/50"></div>
     <div class="absolute bottom-0 left-0 right-0 bg-white dark:bg-gray-800 rounded-t-2xl shadow-2xl p-4 toast-in">
@@ -513,29 +531,42 @@ function moreSheet() {
     </div>
   </div>`;
 }
-async function goto(v) { 
-  if (isStudentSession() && !['dashboard','rapor'].includes(v)) { S.view='dashboard'; S.moreSheetOpen=false; showToast('Menu ini hanya tersedia untuk guru/admin.', 'warn'); render(); return; }
-  if (S.view==='setoran' && S.setoranData.studentIds.length && v!=='setoran') {
-    if (!confirm('Setoran belum disimpan. Lanjut pindah halaman?')) return;
+async function goto(v) {
+  if (isStudentSession() && !['dashboard','rapor','progres'].includes(v)) {
+    S.view='dashboard'; S.moreSheetOpen=false;
+    showToast('Menu ini tidak tersedia untuk akun santri.', 'warn'); render(); return;
   }
-  S.view = v; 
+  if (!isAdminSession() && v==='pengaturan') {
+    showToast('Pengaturan hanya dapat dibuka admin.', 'warn'); return;
+  }
+  if (['setoran','absensi'].includes(S.view) && v!=='sesi' && S.setoranData.studentIds.length) {
+    if (!confirm('Ada santri yang sudah dipilih untuk setoran. Pindah halaman?')) return;
+  }
+  S.view = v;
   S.moreSheetOpen = false;
   if (v === 'dashboard') {
-    if (isStudentSession()) { render(); return; }
-    if (dashCache.data) S.dashboard = dashCache.data;
+    if (!isStudentSession() && dashCache.data) S.dashboard = dashCache.data;
     render();
-    await loadDashboard();
-    render();
-  } else if (v === 'absensi') {
+    if (!isStudentSession()) { await loadDashboard(); render(); }
+    return;
+  }
+  if (v === 'sesi' || v === 'absensi') {
+    S.view='sesi'; S.sesiTab='presensi';
     const pending = loadAbsensi();
     render();
     await pending;
     render();
-  } else if (v === 'rekap') {
-    await loadRekap();
-  } else {
-    render();
+    return;
   }
+  if (v === 'progres') {
+    if (!S.progressStudent && S.students.length) S.progressStudent = String(S.students[0].id);
+    render();
+    if (S.progressStudent) await loadProgress();
+    return;
+  }
+  if (v === 'rekap') { render(); await loadRekap(); return; }
+  if (v === 'santri' && S.santriShowArchive && isAdminSession()) await loadSantriArchive();
+  render();
 }
 
 function renderLogin() {
