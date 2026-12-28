@@ -394,8 +394,10 @@ async function submitSetoran(e) {
     await api('saveSetoranMassal', payload, requestId);
     clearTransactionRequestId('saveSetoranMassal', requestId);
     dashCache.data = null; dashCache.ts = 0;
-    showToast(`Setoran tersimpan untuk ${studentIds.length} santri.`, 'success');
+    S.sesiSaved = S.view === 'sesi';
+    showToast(`Setoran tersimpan untuk ${studentIds.length} santri pada ${S.absenTanggal}.`, 'success');
     S.setoranData.studentIds = [];
+    await loadData();
   } catch(e) { showToast(e.message || 'Setoran gagal disimpan.', 'error'); }
   S.submitting = false; render();
 }
@@ -578,10 +580,12 @@ async function goto(v) {
     showToast('Pengaturan hanya dapat dibuka admin.', 'warn'); return;
   }
   if (S.view === 'sesi' && S.sesiTab === 'setoran' && v !== 'sesi') {
-    const pendingSession = getFilteredStudents().some(student => {
-      const draft = getSetoranDraft(student);
-      return draft.include && !draft.saved;
-    });
+    const pendingSession = !S.sesiSaved && (S.setoranMode === 'massal'
+      ? (S.setoranData.studentIds || []).length > 0
+      : getFilteredStudents().some(student => {
+          const draft = getSetoranDraft(student);
+          return draft.include && !draft.saved;
+        }));
     if (pendingSession && !confirm('Masih ada setoran sesi ini yang belum disimpan. Tetap pindah halaman?')) return;
   }
   if (['setoran','absensi'].includes(S.view) && v!=='sesi' && S.setoranData.studentIds.length) {
@@ -644,19 +648,16 @@ function renderLogin() {
 
 function prepareSesiSetoran(doRender=true) {
   S.sesiTab = 'setoran';
-  S.setoranMode = 'individual';
+  S.setoranMode = 'massal';
   if (S.setoranDraftSessionDate !== S.absenTanggal) {
     S.setoranDrafts = {};
     S.setoranDraftSessionDate = S.absenTanggal;
+    S.setoranData.studentIds = [];
     S.sesiSaved = false;
   }
-  getFilteredStudents().forEach(student => {
-    const attendance = S.absenData[student.id] || {};
-    if (attendance.status === 'Hadir') {
-      const draft = getSetoranDraft(student);
-      if (!draft.saved) draft.include = true;
-    }
-  });
+  S.setoranData.studentIds = getFilteredStudents()
+    .filter(student => (S.absenData[student.id] || {}).status === 'Hadir')
+    .map(student => Number(student.id));
   S.sesiSetoranPrepared = true;
   if (doRender) render();
 }
@@ -670,28 +671,20 @@ function viewSesi(fS) {
     else if (status === 'Alfa') counts.alfa++;
     else counts.belum++;
   });
-  return `
-    <section class="mb-3 rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 p-3">
-      <div class="flex items-start justify-between gap-2">
-        <div><div class="text-xs font-bold uppercase tracking-wide text-amber-600">Sesi pembelajaran</div><h2 class="text-lg font-black text-gray-800 dark:text-white">Presensi → Setoran</h2><p class="text-xs text-gray-500">Satu alur untuk santri dalam kelompok yang sama.</p></div>
-        <label class="text-[10px] font-bold text-gray-500">Tanggal sesi<input type="date" value="${S.absenTanggal}" onchange="S.absenTanggal=this.value;S.sesiTab='presensi';S.sesiSaved=false;S.setoranDrafts={};S.setoranDraftSessionDate=this.value;loadAbsensi().then(()=>render());render()" class="mt-1 block rounded-lg border p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600"></label>
-      </div>
-      <div class="grid grid-cols-2 gap-2 mt-3">
-        <button onclick="S.sesiTab='presensi';render()" class="rounded-xl p-3 text-left border ${S.sesiTab==='presensi'?'bg-amber-50 border-amber-400 dark:bg-amber-900/20':'bg-gray-50 border-gray-100 dark:bg-gray-700 dark:border-gray-600'}">
-          <div class="text-xs font-bold text-gray-500">LANGKAH 1</div><div class="font-black">Presensi</div><div class="text-xs text-gray-500 mt-1">${counts.hadir} hadir · ${counts.belum} belum dicatat</div>
-        </button>
-        <button onclick="prepareSesiSetoran()" class="rounded-xl p-3 text-left border ${S.sesiTab==='setoran'?'bg-emerald-50 border-emerald-400 dark:bg-emerald-900/20':'bg-gray-50 border-gray-100 dark:bg-gray-700 dark:border-gray-600'}">
-          <div class="text-xs font-bold text-gray-500">LANGKAH 2</div><div class="font-black">Setoran</div><div class="text-xs text-gray-500 mt-1">Mulai dari santri yang hadir</div>
-        </button>
-      </div>
-      ${S.sesiTab==='presensi'
-        ? '<p class="text-xs text-gray-500 mt-3">Isi status kehadiran. Setelah disimpan, santri berstatus Hadir otomatis disiapkan sebagai daftar setoran.</p>'
-        : '<p class="text-xs text-gray-500 mt-3">Daftar santri hadir sudah dipilih otomatis. Materi setiap santri dapat berbeda.</p>'}
-    </section>
-    ${S.sesiTab==='presensi'
-      ? viewAbsensi(fS)
-      : `<div class="mb-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 p-3 text-xs text-emerald-800 dark:text-emerald-200"><b>${counts.hadir} santri hadir.</b> Isi materi dan hasil simakan untuk yang benar-benar menyetor. Hapus centang jika tidak menyetor.</div>${viewSetoranIndividual(fS)}`}
-  `;
+  const header = '<section class="mb-3 rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 p-3">' +
+    '<div class="flex items-start justify-between gap-2"><div><div class="text-xs font-bold uppercase tracking-wide text-amber-600">Sesi pembelajaran</div><h2 class="text-lg font-black text-gray-800 dark:text-white">Presensi → Setoran</h2><p class="text-xs text-gray-500">Satu alur untuk kelompok yang sama.</p></div>' +
+    '<label class="text-[10px] font-bold text-gray-500">Tanggal sesi<input type="date" value="' + S.absenTanggal + '" onchange="S.absenTanggal=this.value;S.sesiTab=\'presensi\';S.sesiSaved=false;S.setoranDrafts={};S.setoranData.studentIds=[];S.setoranDraftSessionDate=this.value;loadAbsensi().then(()=>render());render()" class="mt-1 block rounded-lg border p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600"></label></div>' +
+    '<div class="grid grid-cols-2 gap-2 mt-3">' +
+    '<button onclick="S.sesiTab=\'presensi\';render()" class="rounded-xl p-3 text-left border ' + (S.sesiTab==='presensi'?'bg-amber-50 border-amber-400 dark:bg-amber-900/20':'bg-gray-50 border-gray-100 dark:bg-gray-700 dark:border-gray-600') + '"><div class="text-xs font-bold text-gray-500">LANGKAH 1</div><div class="font-black">Presensi</div><div class="text-xs text-gray-500 mt-1">' + counts.hadir + ' hadir · ' + counts.belum + ' belum dicatat</div></button>' +
+    '<button onclick="prepareSesiSetoran()" class="rounded-xl p-3 text-left border ' + (S.sesiTab==='setoran'?'bg-emerald-50 border-emerald-400 dark:bg-emerald-900/20':'bg-gray-50 border-gray-100 dark:bg-gray-700 dark:border-gray-600') + '"><div class="text-xs font-bold text-gray-500">LANGKAH 2</div><div class="font-black">Setoran</div><div class="text-xs text-gray-500 mt-1">Materi bersama atau per santri</div></button></div>' +
+    (S.sesiTab==='presensi' ? '<p class="text-xs text-gray-500 mt-3">Isi status kehadiran. Setelah disimpan, santri berstatus Hadir otomatis dipilih untuk setoran.</p>' : '<p class="text-xs text-gray-500 mt-3">Materi yang sama menjadi pilihan awal. Gunakan Per Santri jika ada perbedaan materi.</p>') +
+    (S.sesiSaved ? '<div class="mt-2 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 p-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">Setoran pada sesi ini sudah tersimpan.</div>' : '') +
+    '</section>';
+  if (S.sesiTab === 'presensi') return header + viewAbsensi(fS);
+  if (S.sesiSaved) return header + '<section class="rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 p-5 text-center"><div class="text-3xl mb-2">✓</div><h3 class="font-black text-emerald-800 dark:text-emerald-200">Sesi pembelajaran selesai</h3><p class="text-sm text-emerald-700 dark:text-emerald-300 mt-1">Catatan setoran sudah tersimpan. Buka sesi baru untuk kegiatan berikutnya.</p><button onclick="S.absenTanggal=todayLocalISO();S.sesiSaved=false;S.setoranDrafts={};S.setoranDraftSessionDate=\'\';S.setoranData.studentIds=[];S.sesiTab=\'presensi\';loadAbsensi().then(render);render()" class="mt-3 rounded-xl bg-emerald-600 text-white font-bold px-4 py-3">Mulai sesi baru</button></section>';
+  const count = S.setoranMode === 'massal' ? (S.setoranData.studentIds || []).length : getFilteredStudents().filter(student => { const draft = getSetoranDraft(student); return draft.include && !draft.saved; }).length;
+  const note = '<div class="mb-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 p-3 text-xs text-emerald-800 dark:text-emerald-200"><b>' + counts.hadir + ' santri hadir.</b> ' + count + ' santri dipilih untuk setoran. Materi bersama dapat diubah per santri.</div>';
+  return header + note + viewSetoran(fS);
 }
 async function loadProgress() {
   if (isStudentSession()) S.progressStudent = String(currentStudentId() || '');
@@ -985,7 +978,7 @@ function viewSetoranIndividual(fS) {
   }).join('');
   const selected=fS.filter(s=>{const d=getSetoranDraft(s);return d.include&&!d.saved;});
   const invalid=selected.filter(s=>!String(getSetoranDraft(s).detail).trim()).length;
-  return '<div class="flex gap-2 mb-3"><button onclick="S.setoranMode=\'individual\';render()" class="flex-1 bg-amber-100 text-amber-700 p-2 rounded-lg text-xs font-bold">Per Santri</button><button onclick="S.setoranMode=\'massal\';render()" class="flex-1 bg-gray-100 text-gray-600 p-2 rounded-lg text-xs font-bold">Massal (Lama)</button></div>'+
+  return '<div class="flex gap-2 mb-3"><button onclick="S.setoranMode=\'individual\';render()" class="flex-1 bg-amber-100 text-amber-700 p-2 rounded-lg text-xs font-bold">Per Santri / detail berbeda</button><button onclick="S.setoranMode=\'massal\';render()" class="flex-1 bg-gray-100 text-gray-600 p-2 rounded-lg text-xs font-bold">Satu materi bersama</button></div>'+
   '<div class="bg-white dark:bg-gray-800 p-3 rounded-xl mb-3"><b class="text-sm">Setoran per santri</b><p class="text-xs text-gray-500">Centang santri yang menyetor, lalu isi materi berbeda pada masing-masing santri.</p><div class="flex gap-3 mt-2"><button onclick="getFilteredStudents().forEach(s=>{const d=getSetoranDraft(s);if(!d.saved)d.include=true});render()" class="text-xs font-bold text-blue-600">Pilih semua</button><button onclick="getFilteredStudents().forEach(s=>{const d=getSetoranDraft(s);if(!d.saved)d.include=false});render()" class="text-xs font-bold text-red-600">Batal pilih</button><span class="text-xs font-bold">'+selected.length+' dipilih</span></div>'+(invalid?'<p class="text-xs text-red-600">'+invalid+' detail belum diisi</p>':'')+'</div>'+
   rosterPager(fS.length,'setoranPage',pageSize)+cards+rosterPager(fS.length,'setoranPage',pageSize)+'<button onclick="submitSetoranIndividualBatch()" '+(!selected.length||invalid||S.submitting?'disabled':'')+' class="w-full bg-green-500 disabled:opacity-50 text-white font-bold p-4 rounded-xl">Simpan Setoran ('+selected.length+')</button>';
 }
@@ -1039,7 +1032,7 @@ function viewSetoran(fS) {
   const iqraCount = fS.filter(s=>/iqra/i.test(s.kelas)).length;
   const quranCount = fS.filter(s=>/qur/i.test(s.kelas)).length;
   return `
-    <div class="flex gap-2 mb-3"><button onclick="S.setoranMode='individual';render()" class="flex-1 bg-amber-100 text-amber-700 p-2 rounded-lg text-xs font-bold">Per Santri</button><button onclick="S.setoranMode='massal';render()" class="flex-1 bg-gray-100 text-gray-600 p-2 rounded-lg text-xs font-bold">Massal (Lama)</button></div>
+    <div class="flex gap-2 mb-3"><button onclick="S.setoranMode='individual';render()" class="flex-1 bg-amber-100 text-amber-700 p-2 rounded-lg text-xs font-bold">Per Santri / detail berbeda</button><button onclick="S.setoranMode='massal';render()" class="flex-1 bg-gray-100 text-gray-600 p-2 rounded-lg text-xs font-bold">Satu materi bersama</button></div>
     <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mb-3">
       <div class="flex justify-between items-center mb-2">
         <h3 class="font-bold text-sm text-gray-700 dark:text-gray-300">Pilih Santri (${d.studentIds.length})</h3>
