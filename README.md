@@ -41,7 +41,10 @@ Antarmuka menggunakan pola aplikasi kelas yang mudah dipindai: identitas kelas s
 ## Kecepatan dan keamanan
 
 - Roster dipaginasi dan hasil filter di-cache pada browser.
-- Font eksternal dihilangkan; antarmuka memakai font sistem.\n- Tailwind Play CDN dimuat secara defer agar tidak memblokir parsing halaman.\n- Roster diurutkan sekali saat data berubah; pencarian berikutnya hanya menyaring hasil terurut yang tersimpan.\n- Cache PWA dinaikkan ke v5 untuk shell tampilan terbaru.
+- Font eksternal dihilangkan; antarmuka memakai font sistem.
+- Tailwind Play CDN dimuat secara `defer` agar tidak memblokir parsing halaman.
+- Roster diurutkan sekali saat data berubah; pencarian berikutnya hanya menyaring hasil terurut yang tersimpan.
+- Cache PWA dinaikkan ke v5 untuk shell tampilan terbaru.
 - Beranda memakai satu panggilan `getHomeData`.
 - Poin dan setoran batch menggunakan request ID untuk melindungi pengiriman ulang dengan payload sama.
 - Presensi memakai upsert berdasarkan tanggal kegiatan dan ID santri; koreksi Hadir menyesuaikan poin otomatis.
