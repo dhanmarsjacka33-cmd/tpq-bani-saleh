@@ -603,6 +603,61 @@ function toggleDarkMode() {
 
 let filteredRosterCache = { key: '', data: [] };
 let sortedRosterCache = { version: -1, data: [] };
+
+function canonicalStudentProgram(student) {
+  const program=String(student&&student.program||'').trim().toLocaleLowerCase('id');
+  if (program.indexOf('iqra')>=0) return 'Iqra';
+  if (program.indexOf('tahsin')>=0) return 'Tahsin';
+  if (program.indexOf('tahfidz')>=0 || program.indexOf('tahfiz')>=0) return 'Tahfidz';
+  if (program.indexOf('quran')>=0 || program.indexOf("qur'an")>=0) return 'Al-Quran';
+  return program ? 'Lainnya' : 'Belum diatur';
+}
+function isIqraStudent(student) { return canonicalStudentProgram(student)==='Iqra'; }
+function isQuranStudent(student) { return ['Tahsin','Tahfidz','Al-Quran'].includes(canonicalStudentProgram(student)); }
+function studentIqraPlacementLabel(student) {
+  if (!isIqraStudent(student)) return '';
+  const parts=[];
+  if (student.jenisIqra) parts.push(student.jenisIqra);
+  if (student.jilidIqra) parts.push('Jilid '+student.jilidIqra);
+  if (student.halamanIqra) parts.push('Hal. '+student.halamanIqra);
+  return parts.join(' · ') || 'Penempatan Iqra belum diatur';
+}
+function getFilteredSantriManagementRows() {
+  const programFilter=S.santriProgramFilter||'Semua';
+  const bookFilter=S.santriBookFilter||'Semua';
+  const levelFilter=S.santriJilidFilter||'Semua';
+  return getFilteredStudents().filter(student=>{
+    if (programFilter!=='Semua' && canonicalStudentProgram(student)!==programFilter) return false;
+    if (bookFilter!=='Semua' && (!isIqraStudent(student) || (bookFilter==='Belum diatur' ? !!student.jenisIqra : student.jenisIqra!==bookFilter))) return false;
+    if (levelFilter!=='Semua' && (!isIqraStudent(student) || (levelFilter==='Belum diatur' ? !!student.jilidIqra : String(student.jilidIqra||'')!==levelFilter))) return false;
+    return true;
+  });
+}
+function markAttendanceForProgram(program) {
+  const matches=getFilteredStudents().filter(student=>program==='Iqra'?isIqraStudent(student):isQuranStudent(student));
+  if (!matches.length) return showToast('Tidak ada santri dengan Program '+program+' pada filter ini. Periksa data Program pada profil santri.','warn');
+  if (!confirm('Tandai '+matches.length+' santri Program '+program+' sebagai HADIR?')) return;
+  matches.forEach(student=>{
+    S.absenData[student.id] ||= {status:'',keterangan:''};
+    S.absenData[student.id].status='Hadir';
+  });
+  render();
+}
+function renderIqraDistribution(students) {
+  const iqra=(students||[]).filter(isIqraStudent);
+  if (!iqra.length) return '';
+  const groups={};
+  iqra.forEach(student=>{
+    const book=student.jenisIqra||'Jenis belum diatur';
+    const level=student.jilidIqra?'Jilid '+student.jilidIqra:'Jilid belum diatur';
+    const key=book+' · '+level;
+    groups[key]=(groups[key]||0)+1;
+  });
+  const chips=Object.keys(groups).sort((a,b)=>a.localeCompare(b,'id',{numeric:true})).map(key=>'<span class="app-iqra-chip"><b>'+groups[key]+'</b><span>'+esc(key)+'</span></span>').join('');
+  const missing=iqra.filter(student=>!student.jilidIqra).length;
+  return '<section class="app-section app-panel app-iqra-overview"><div class="app-section-heading"><div><h3>Pembagian santri Iqra</h3><p>'+iqra.length+' santri Iqra pada kelompok yang sedang dipilih</p></div><span class="app-role-pill">'+missing+' belum ada jilid</span></div><div class="app-iqra-chip-grid">'+chips+'</div><p class="app-iqra-note">Pengelompokan memakai Program, jenis buku, dan jilid pada profil santri—bukan menebak dari nama kelas.</p></section>';
+}
+
 function getFilteredStudents() {
   const key = JSON.stringify([S.rosterVersion, S.filterKelas, S.searchTerm]);
   if (filteredRosterCache.key === key) return filteredRosterCache.data;
