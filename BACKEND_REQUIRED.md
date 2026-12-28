@@ -1,6 +1,6 @@
 # Status Backend — Rilis Alur Sesi Pembelajaran
 
-Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google Apps Script. Source backend rilis disediakan sebagai file `CodeGS_TPQ_Bani_Saleh_Rilis.gs` terpisah dan tidak dimasukkan ke repository publik karena berisi konfigurasi ID spreadsheet.
+Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google Apps Script. Source backend tersedia di `Code.gs` pada repository. ID spreadsheet sengaja tidak disimpan di repository publik; backend membacanya dari Script Properties dan mencoba fallback ke spreadsheet aktif untuk project yang terikat langsung ke spreadsheet.
 
 ## Endpoint yang dipakai frontend
 
