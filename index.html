@@ -786,7 +786,7 @@ function viewAbsensi(fS) {
   const uc = fS.filter(s=>!['Hadir','Sakit','Izin','Alfa'].includes(S.absenData[s.id]?.status || '')).length;
   return `
     <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mb-3 space-y-2">
-      <label class="block text-xs font-bold text-gray-600 dark:text-gray-300">Tanggal presensi<input type="date" aria-label="Tanggal Absensi" value="${S.absenTanggal}" onchange="S.absenTanggal=this.value;loadAbsensi().then(render);render()" class="w-full border rounded px-3 py-2 font-bold text-sm dark:bg-gray-700 dark:border-gray-600 mt-1"></label>
+      <label class="${S.view==='sesi'?'hidden':'block'} text-xs font-bold text-gray-600 dark:text-gray-300">Tanggal presensi<input type="date" aria-label="Tanggal Absensi" value="${S.absenTanggal}" onchange="S.absenTanggal=this.value;S.setoranDrafts={};S.setoranDraftSessionDate=this.value;loadAbsensi().then(render);render()" class="w-full border rounded px-3 py-2 font-bold text-sm dark:bg-gray-700 dark:border-gray-600 mt-1"></label>
       ${S.absenError ? `<div class="rounded-lg bg-red-50 dark:bg-red-900/20 p-2 text-xs text-red-700 dark:text-red-300">Presensi gagal dimuat: ${esc(S.absenError)} <button onclick="loadAbsensi().then(render);render()" class="font-bold underline ml-1">Coba lagi</button></div>` : `<div class="text-xs text-gray-500">${S.absenLoading ? 'Memuat presensi...' : 'Daftar aktif: ' + fS.length + ' santri' + (S.filterKelas ? ' · ' + esc(S.filterKelas) : ' · semua kelas') + '. Status yang belum dipilih tidak akan otomatis dianggap hadir.'}</div>`}
       <div class="grid grid-cols-3 gap-1">
         <button ${S.absenLoading ? 'disabled' : ''} onclick="if(confirm('Set semua menjadi HADIR?')){getFilteredStudents().forEach(s=>{S.absenData[s.id] ||= {status:'',keterangan:''};S.absenData[s.id].status='Hadir'});render()}" class="bg-green-100 disabled:opacity-50 dark:bg-green-900/50 text-green-700 dark:text-green-300 text-xs font-bold py-2 rounded-lg">✅ Semua</button>
@@ -1305,18 +1305,33 @@ async function restoreArchivedSantri(id) {
 }
 
 async function saveSantri() {
-  const p = {...S.editingSantri}; p.name = String(p.name || '').trim(); p.kelas = String(p.kelas || '').trim(); p.pin = String(p.pin || '').trim();
+  if (!isAdminSession()) return showToast('Hanya admin yang dapat mengubah data santri.', 'warn');
+  const p = {...S.editingSantri};
+  p.name = String(p.name || '').trim();
+  p.kelas = String(p.kelas || '').trim();
+  p.pin = String(p.pin || '').trim();
   if (!p.name) return showToast('Nama santri wajib diisi.', 'warn');
   if (!p.kelas) return showToast('Kelas wajib diisi.', 'warn');
-  if (!p.id && !p.pin) return showToast('PIN wajib diisi untuk santri baru.', 'warn');
   if (p.id && !p.pin) delete p.pin;
-  const duplicate = S.students.find(s => String(s.id) !== String(p.id || '') && normalizeStudentName(s.name) === normalizeStudentName(p.name));
-  if (duplicate && !confirm(`Nama ${p.name} sudah tercatat pada kelas ${duplicate.kelas}. Pastikan ini bukan data ganda. Tetap simpan?`)) return;
-  try { if (p.id) await api('updateSantri', p.id, p); else await api('addSantri', p); S.editingSantri = null; await loadData(); showToast('Data santri tersimpan.', 'success'); }
-  catch(e) { showToast(e.message || 'Data santri gagal disimpan.', 'error'); }
+  if (!p.pin) delete p.pin;
+  const duplicate = S.students.find(student => String(student.id) !== String(p.id || '') && normalizeStudentName(student.name) === normalizeStudentName(p.name));
+  if (duplicate && !confirm('Nama ' + p.name + ' sudah tercatat pada kelas ' + duplicate.kelas + '. Pastikan bukan data ganda. Tetap simpan?')) return;
+  try {
+    let result;
+    if (p.id) {
+      await api('updateSantri', p.id, p);
+      showToast('Data santri berhasil diperbarui.', 'success');
+    } else {
+      result = await api('addSantri', p);
+      if (result && result.pin) showToast('Santri dibuat. PIN login sekali ini: ' + result.pin, 'success');
+      else showToast('Data santri berhasil ditambahkan.', 'success');
+    }
+    S.editingSantri = null;
+    await loadData();
+    if (S.santriShowArchive) await loadSantriArchive();
+  } catch(e) { showToast(e.message || 'Data santri gagal disimpan.', 'error'); }
   render();
 }
-
 async function loadUsers() {
   if (!isAdminSession()) return;
   try { S.users = await api('getUsers') || []; }
