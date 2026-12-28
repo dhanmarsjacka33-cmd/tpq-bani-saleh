@@ -51,8 +51,10 @@ Pengujian ini bukan runtime Google Apps Script produksi dan bukan tes terhadap s
 
 1. Buat salinan spreadsheet saat ini.
 2. Buka Apps Script project yang menjadi target `API_URL`.
-3. Ganti isi backend dengan `CodeGS_TPQ_Bani_Saleh_Rilis.gs` dari paket rilis. Pertahankan ID spreadsheet yang benar.
-4. Jangan menjalankan `setupDatabase` pada spreadsheet produksi tanpa memeriksa skema. Backend menambahkan kolom yang diperlukan, tetapi harus diuji di salinan.
+3. Ganti isi `Code.gs` dengan source dari repository.
+4. Buka **Project Settings → Script Properties** dan tambahkan properti bernama `SPREADSHEET_ID`; nilainya adalah ID spreadsheet TPQ Bani Saleh (bagian di antara `/d/` dan `/edit` pada URL Google Spreadsheet). Simpan perubahan. Jika project GAS terikat langsung ke spreadsheet, fallback aktif dapat mengisi properti ini otomatis; project standalone tetap harus diatur manual.
+5. Jangan menaruh ID spreadsheet di source code atau repository publik.
+6. Jangan menjalankan `setupDatabase` pada spreadsheet produksi tanpa memeriksa skema. Backend menambahkan kolom yang diperlukan, tetapi harus diuji di salinan.
 5. Uji login admin dan guru, kelas yang boleh diakses, penambahan santri dengan PIN otomatis, sesi presensi, koreksi Hadir, setoran batch, progres, laporan, arsip/pemulihan, dan pengelolaan akun.
 6. Pada Apps Script, pilih **Deploy → Manage deployments → Edit** dan deploy versi baru di deployment Web App yang sama agar URL `/exec` tidak berubah. Jika URL baru dibuat, sesuaikan `API_URL` di frontend.
 7. Pastikan GitHub Actions di PR lulus, lakukan review akhir, kemudian merge ke `main`.
