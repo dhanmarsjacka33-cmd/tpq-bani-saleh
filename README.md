@@ -34,10 +34,14 @@ Hasil individual menggunakan status Lancar, Ada Koreksi, dan Perlu Ulang. Poin a
 - Santri dapat diarsipkan/dipulihkan tanpa menghapus riwayat.
 - Admin dapat mengelola akun guru/admin dan menetapkan kelas tugas. Pembatasan kelas tetap ditegakkan di backend.
 
+## Prinsip tampilan dan pengalaman guru
+
+Antarmuka menggunakan pola aplikasi kelas yang mudah dipindai: identitas kelas selalu terlihat, navigasi inti konsisten, ringkasan visual singkat, dan satu tindakan utama yang jelas. Inspirasi alur dan pendekatan kelas diambil dari ClassDojo, tetapi warna, komponen, dan konten disesuaikan untuk kebutuhan Mutabaah TPQ Bani Saleh. Fitur komunikasi keluarga/portofolio ClassDojo tidak ditiru sebagai fitur semu.
+
 ## Kecepatan dan keamanan
 
 - Roster dipaginasi dan hasil filter di-cache pada browser.
-- Font eksternal dihilangkan; antarmuka memakai font sistem.
+- Font eksternal dihilangkan; antarmuka memakai font sistem.\n- Tailwind Play CDN dimuat secara defer agar tidak memblokir parsing halaman.\n- Roster diurutkan sekali saat data berubah; pencarian berikutnya hanya menyaring hasil terurut yang tersimpan.\n- Cache PWA dinaikkan ke v5 untuk shell tampilan terbaru.
 - Beranda memakai satu panggilan `getHomeData`.
 - Poin dan setoran batch menggunakan request ID untuk melindungi pengiriman ulang dengan payload sama.
 - Presensi memakai upsert berdasarkan tanggal kegiatan dan ID santri; koreksi Hadir menyesuaikan poin otomatis.
