@@ -19,6 +19,8 @@ Frontend aplikasi manajemen dan mutabaah pembelajaran TPQ Bani Saleh Cicadas. Gi
 - Beranda guru menggunakan satu request `getHomeData` untuk memuat roster, aturan poin, dan ringkasan dashboard.
 - Shell aplikasi tampil lebih cepat setelah login; request data tetap berjalan di latar.
 - Request API memiliki batas waktu 20 detik dengan pesan koneksi yang lebih jelas.
+- Daftar hasil filter dicache di frontend agar interaksi berikutnya tidak perlu menyortir ulang seluruh roster.
+- Google Fonts eksternal dihapus dan diganti font sistem perangkat agar halaman tidak menunggu unduhan font tambahan.
 - Presensi melakukan upsert berdasarkan tanggal dan ID santri; penyimpanan Hadir berulang tidak menambah poin otomatis lagi.
 - Koreksi status dari Hadir ke status lain membalik poin kehadiran otomatis dan dicatat.
 - Sesi santri hanya dapat membuka rapornya sendiri melalui backend.
@@ -31,6 +33,6 @@ Patch `Code.gs` diberikan sebagai file terpisah agar konfigurasi spreadsheet tid
 
 ## Catatan penggunaan dan pengujian
 
-Service worker menyimpan app shell agar halaman dapat dibuka kembali saat offline, tetapi **login, pemuatan data, dan penyimpanan tetap memerlukan koneksi internet**. CSS Tailwind dan font eksternal masih diambil dari CDN/Google Fonts.
+Service worker menyimpan app shell agar halaman dapat dibuka kembali saat offline, tetapi **login, pemuatan data, dan penyimpanan tetap memerlukan koneksi internet**. CSS Tailwind masih dimuat melalui CDN; font memakai font sistem perangkat.
 
 Sebelum deploy produksi, uji menggunakan salinan spreadsheet. Minimal uji login guru/santri, roster, presensi harian, koreksi presensi, poin batch, setoran batch per santri, data santri, dan rapor. Setelah backend siap, merge PR #2 untuk menerbitkan frontend GitHub Pages.
