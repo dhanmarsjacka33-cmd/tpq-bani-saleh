@@ -1,50 +1,61 @@
-# Status backend dan pekerjaan lanjutan
+# Status Backend — Rilis Alur Sesi Pembelajaran
 
-Frontend GitHub Pages memanggil Google Apps Script melalui konstanta `API_URL` di `index.html`. Source backend yang telah disesuaikan diberikan sebagai file `Code.gs` terpisah, bukan disimpan di repository publik karena file itu berisi konfigurasi ID spreadsheet.
+Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google Apps Script. Source backend rilis disediakan sebagai file `CodeGS_TPQ_Bani_Saleh_Rilis.gs` terpisah dan tidak dimasukkan ke repository publik karena berisi konfigurasi ID spreadsheet.
 
-## Perbaikan backend yang tersedia pada file Code.gs terpisah
+## Endpoint yang dipakai frontend
 
-- `getInitialData` mewajibkan sesi admin dan tidak lagi mengirim PIN santri ke browser.
-- Santri hanya dapat membuka rapornya sendiri; akun admin dapat membuka rapor santri mana pun.
-- `getHomeData` menggabungkan data roster, aturan poin, dan dashboard sehingga frontend cukup melakukan satu request saat membuka beranda.
-- `saveAttendance` melakukan upsert berdasarkan tanggal + ID santri. Menyimpan status Hadir yang sama berulang kali tidak memberi poin otomatis berulang.
-- Saat status yang sebelumnya Hadir dikoreksi menjadi Sakit/Izin/Alfa, poin Hadir otomatis dibalik dan koreksinya dicatat pada log poin.
-- Penyimpanan poin dan setoran per santri memiliki endpoint batch agar detail tiap santri dapat berbeda dengan satu request.
-- Penyimpanan poin utama menggunakan pembacaan/penulisan rentang spreadsheet secara massal untuk mengurangi pemanggilan Spreadsheet service.
-- Ringkasan dashboard disimpan dalam cache server singkat (45 detik) dan cache dibersihkan ketika data terkait berubah.
-- Mengedit data santri dengan kolom PIN kosong tidak menghapus PIN yang sudah ada.
-- Pembersihan sesi tidak lagi memindai semua properti saat setiap login.
+- Login: `loginAdmin`, `loginSantri`, `logoutUser`
+- Beranda: `getHomeData`, `getInitialData`, `getDashboardData`
+- Presensi: `getAttendanceByDate`, `saveAttendance`, `getRekapKehadiran`, `getCalendarData`
+- Poin: `savePointsMulti`, `saveCustomPoints`, `savePointsBatch`, `getLogPoin`
+- Setoran: `saveSetoranMassal`, `saveSetoranBatch`, `getSetoranHistory`, `getRekapSetoran`
+- Progres dan rapor: `getStudentProgress`, `getRaporSantri`, `generateRaporText`
+- Profil/arsip: `addSantri`, `updateSantri`, `archiveSantri`, `restoreSantri`, `getSantriArchive`
+- Akun staf: `getUsers`, `addUser`, `updateUser`, `deleteUser`
+- Aturan poin: `addAturan`, `deleteAturan`
 
-## Perbaikan frontend pada branch ini
+## Perubahan UX pada branch rilis
 
-- Daftar presensi menampilkan 30 santri per halaman.
-- Form poin dan setoran individual menampilkan 15 santri per halaman.
-- Daftar data santri menampilkan 30 santri per halaman.
-- Login menampilkan kerangka aplikasi segera setelah autentikasi berhasil.
-- Beranda dimuat dengan satu request `getHomeData`, bukan dua request terpisah.
-- Poin individual dan setoran individual dikirim melalui satu endpoint batch.
-- Request API memiliki batas waktu dan pesan error koneksi yang lebih mudah dipahami.
-- Kolom PIN pada form edit selalu kosong; PIN lama tidak pernah dipaparkan kembali ke frontend.
-- Service worker menggunakan cache versi baru agar perangkat membuang app shell lama.
+1. Navigasi mobile disederhanakan menjadi Beranda, Sesi, Progres, Laporan, dan Lainnya.
+2. Guru menjalankan presensi dan pencatatan pembelajaran dalam satu alur Sesi. Daftar santri hadir otomatis menjadi daftar kerja setoran.
+3. Materi bersama dapat diterapkan sekaligus, lalu detail dan status setiap santri dapat disunting sendiri.
+4. Input materi Iqra memakai jilid/halaman; Al-Qur'an memakai juz/surah/rentang ayat; hafalan memakai detail materi.
+5. Progres individual dan laporan setoran menampilkan riwayat berdasarkan tanggal kegiatan.
+6. Rapor menampilkan setoran di dalam periode rapor, bukan hanya daftar catatan terbaru di luar periode.
+7. Dashboard berfokus pada status kehadiran dan tindak lanjut pembelajaran, bukan peringkat poin.
+8. Profil santri mencakup program dan informasi wali; akun guru dibatasi ke kelas tugas melalui backend.
+9. Arsip santri mempertahankan riwayat; penghapusan permanen dinonaktifkan.
+10. Poin dan setoran batch memakai request ID agar retry dengan payload yang sama tidak menambah entri kedua.
+11. Service worker memakai cache `tpq-bani-saleh-v4`.
 
-## Hal yang masih perlu dikerjakan
+## Keamanan dan batasan
 
-1. Password admin/PIN santri pada kode yang disediakan masih mengikuti mekanisme lama. Belum ada hash satu arah, rate-limit percobaan login, maupun mekanisme reset yang kuat. Ganti kredensial bawaan sebelum pemakaian dan rencanakan peningkatan autentikasi terpisah.
-2. Endpoint batch belum memakai idempotency key permanen. Hindari menekan tombol simpan berulang kali ketika indikator masih memproses; backend menolak request paralel melalui lock, tetapi retry setelah timeout server tetap perlu pengamanan lanjutan.
-3. Belum ada soft-archive/nonaktif santri. Jangan menghapus baris santri yang masih terkait riwayat.
-4. Belum ada pengaturan akses guru berdasarkan halaqah/kelas pada backend ini; akun yang masuk melalui `loginAdmin` memiliki hak admin.
-5. Validasi terstruktur Iqra dan surah/ayat masih perlu ditambahkan di server, bukan hanya frontend.
-6. Audit perubahan profil dan laporan before/after belum tersedia.
-7. Offline hanya untuk membuka shell aplikasi; penyimpanan tetap memerlukan internet.
+- `getInitialData` tidak mengirim PIN. Data nama/nomor wali tidak diberikan ke roster guru.
+- Akun guru hanya dapat membaca dan menulis santri pada kelas tugas yang ditetapkan di USERS.
+- Password/PIN lama dimigrasikan ke hash bersalt pada login pertama; login dibatasi setelah enam percobaan gagal dalam jendela 10 menit.
+- Rapor dan progres santri dibatasi pada identitas santri yang sedang login.
+- Pengarsipan tidak menghapus catatan kehadiran, poin, atau setoran.
+- Transaksi idempotent disimpan sementara sesuai TTL pada backend; ini mengurangi duplikasi akibat retry. Itu bukan pengganti audit transaksi permanen.
 
-## Urutan penerapan yang aman
+**Belum termasuk:** akun wali santri dengan login tersendiri/OTP, pesan WhatsApp otomatis, jadwal, kuis, materi pembelajaran berbentuk LMS, penilaian tajwid/makhraj rubrik lengkap, serta audit perubahan before/after. Fitur-fitur ini memerlukan rancangan dan kebijakan akses tambahan, jadi tidak diaktifkan sebagai tombol semu.
 
-1. Buat salinan spreadsheet terlebih dahulu.
-2. Buka project Google Apps Script yang digunakan endpoint pada `API_URL`.
-3. Ganti isi file backend dengan file `Code.gs` hasil perbaikan dari percakapan ini. Jangan mengubah ID spreadsheet ke ID baru; pastikan tetap menunjuk ke database yang benar.
-4. Jalankan pemeriksaan sintaks dan uji fungsi pada salinan spreadsheet. Jangan menjalankan `setupDatabase` pada database produksi tanpa memastikan struktur sheet.
-5. Di **Deploy → Manage deployments**, edit deployment web app yang sudah digunakan dan terbitkan versi baru. Dengan mengedit deployment lama, URL `/exec` biasanya tetap sama. Bila membuat deployment baru, konstanta `API_URL` di frontend wajib diganti dengan URL baru.
-6. Setelah backend siap, review dan merge Pull Request #2 agar GitHub Pages menyajikan frontend baru.
-7. Buka aplikasi, lakukan refresh penuh atau tutup-buka PWA, kemudian uji login guru, dashboard, presensi, poin, setoran individual, rapor, dan koreksi presensi.
+## Tes yang sudah tersedia
 
-**Penting:** Perubahan pada branch dan file backend belum diterapkan ke aplikasi live. Jangan menganggap versi produksi sudah berubah sebelum backend dideploy dan PR frontend di-merge. Uji dahulu pada salinan spreadsheet.
+Frontend: `node scripts/check-frontend.js` dan workflow GitHub Actions pada PR.
+
+Backend rilis: diuji dengan Node VM harness pada data spreadsheet simulasi. Tes mencakup sintaks, migrasi hash credential dan throttling, peran dan kelas, PIN otomatis, upsert presensi dan koreksi poin, dashboard/rekap dengan tanggal kegiatan, user role, seluruh endpoint idempotent, batch setoran, laporan periode, serta arsip/pemulihan.
+
+Pengujian ini bukan runtime Google Apps Script produksi dan bukan tes terhadap spreadsheet live. Deploy tetap harus diuji pada salinan spreadsheet terlebih dahulu.
+
+## Urutan rilis wajib
+
+1. Buat salinan spreadsheet saat ini.
+2. Buka Apps Script project yang menjadi target `API_URL`.
+3. Ganti isi backend dengan `CodeGS_TPQ_Bani_Saleh_Rilis.gs` dari paket rilis. Pertahankan ID spreadsheet yang benar.
+4. Jangan menjalankan `setupDatabase` pada spreadsheet produksi tanpa memeriksa skema. Backend menambahkan kolom yang diperlukan, tetapi harus diuji di salinan.
+5. Uji login admin dan guru, kelas yang boleh diakses, penambahan santri dengan PIN otomatis, sesi presensi, koreksi Hadir, setoran batch, progres, laporan, arsip/pemulihan, dan pengelolaan akun.
+6. Pada Apps Script, pilih **Deploy → Manage deployments → Edit** dan deploy versi baru di deployment Web App yang sama agar URL `/exec` tidak berubah. Jika URL baru dibuat, sesuaikan `API_URL` di frontend.
+7. Pastikan GitHub Actions di PR lulus, lakukan review akhir, kemudian merge ke `main`.
+8. Buka ulang PWA di Android dan uji alur nyata.
+
+**Penting:** branch ini belum live sebelum backend di-deploy dan PR di-merge.
