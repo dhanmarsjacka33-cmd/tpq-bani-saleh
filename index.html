@@ -1186,44 +1186,54 @@ function viewSantri() {
   return modal+'<div class="space-y-3">'+pinNotice+'<section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700"><div class="flex items-center justify-between gap-2"><div><h2 class="text-lg font-black">Data santri</h2><p class="text-xs text-gray-500">Profil, program, wali dan arsip tanpa menghapus riwayat.</p></div>'+(archiveMode?'':'<button onclick="S.editingSantri={name:\'\',kelas:\'\',program:\'\',jenisKelamin:\'\',tanggalLahir:\'\',namaWali:\'\',whatsappWali:\'\',pin:\'\'};render()" class="bg-amber-500 text-white rounded-lg px-3 py-2 text-xs font-bold">+ Tambah</button>')+'</div>'+tabs+(archiveMode?'':'<p class="text-xs text-gray-500 mb-2">Informasi wali hanya dapat dilihat dan diubah admin.</p>')+pager+(list||'<div class="p-6 text-center text-sm text-gray-500">Belum ada data pada tab ini.</div>')+pager+'</section></div>';
 }
 
+
 async function saveSantri() {
-  const p = {...S.editingSantri}; p.name = String(p.name || '').trim(); p.kelas = String(p.kelas || '').trim(); p.pin = String(p.pin || '').trim();
-  if (!p.name) return showToast('Nama santri wajib diisi.', 'warn');
-  if (!p.kelas) return showToast('Kelas wajib diisi.', 'warn');
-  if (!p.id && !p.pin) return showToast('PIN wajib diisi untuk santri baru.', 'warn');
-  if (p.id && !p.pin) delete p.pin;
-  const duplicate = S.students.find(s => String(s.id) !== String(p.id || '') && normalizeStudentName(s.name) === normalizeStudentName(p.name));
-  if (duplicate && !confirm(`Nama ${p.name} sudah tercatat pada kelas ${duplicate.kelas}. Pastikan ini bukan data ganda. Tetap simpan?`)) return;
-  try { if (p.id) await api('updateSantri', p.id, p); else await api('addSantri', p); S.editingSantri = null; await loadData(); showToast('Data santri tersimpan.', 'success'); }
-  catch(e) { showToast(e.message || 'Data santri gagal disimpan.', 'error'); }
+  if (!isAdminSession() || !S.editingSantri) return;
+  const p={...S.editingSantri};
+  ['name','kelas','program','jenisKelamin','tanggalLahir','namaWali','whatsappWali','pin'].forEach(key=>p[key]=String(p[key]||'').trim());
+  if(!p.name||!p.kelas) return showToast('Nama dan kelas/halaqah wajib diisi.','warn');
+  if(p.id&&!p.pin) delete p.pin;
+  const duplicate=S.students.find(student=>String(student.id)!==String(p.id||'')&&normalizeStudentName(student.name)===normalizeStudentName(p.name));
+  if(duplicate&&!confirm('Nama ini mirip dengan '+duplicate.name+' pada '+duplicate.kelas+'. Pastikan bukan santri yang sama. Tetap simpan?')) return;
+  try {
+    if(p.id) {
+      await api('updateSantri',p.id,p);
+      S.createdSantriPin='';
+      showToast('Profil santri diperbarui.','success');
+    } else {
+      const result=await api('addSantri',p);
+      S.createdSantriPin=result.pin||'';
+      showToast('Santri ditambahkan. Simpan PIN sementara yang tampil di atas daftar.','success');
+    }
+    S.editingSantri=null; S.santriTab='aktif';
+    await loadData();
+  } catch(e) { showToast(e.message||'Profil santri gagal disimpan.','error'); }
   render();
 }
 
+
 function viewPengaturan() {
-  const renderRule = (r) => `<div class="flex justify-between items-center p-2 border-b dark:border-gray-700"><div class="text-xs font-bold text-gray-700 dark:text-gray-300">${esc(r.name)}</div><div class="flex items-center gap-2"><span class="text-xs font-black ${r.points>0?'text-green-600':'text-red-600'}">${r.points>0?'+':''}${r.points}</span><button onclick="if(confirm('Hapus?'))api('deleteAturan',${r.id}).then(()=>loadData()).then(render)" class="text-red-500 text-xs font-bold bg-red-50 dark:bg-red-900/30 px-2 rounded">X</button></div></div>`;
-  
-  const posRules = S.rules.filter(r => r.points > 0).sort((a,b) => b.points - a.points).map(renderRule).join('');
-  const negRules = S.rules.filter(r => r.points < 0).sort((a,b) => a.points - b.points).map(renderRule).join('');
-  
-  return `<div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mb-3">
-    <h2 class="font-bold mb-2 text-sm dark:text-white">Atur Poin Aktivitas</h2>
-    <form onsubmit="event.preventDefault();saveAturan()" class="flex gap-1 mb-2">
-      <input type="text" required oninput="S.newAturan.name=this.value" placeholder="Nama" class="flex-1 border rounded p-1 text-xs dark:bg-gray-700 dark:border-gray-600">
-      <input type="number" required oninput="S.newAturan.points=this.value" placeholder="Poin" class="w-16 border rounded p-1 text-xs dark:bg-gray-700 dark:border-gray-600">
-      <button type="submit" class="bg-blue-500 text-white px-2 rounded text-xs font-bold">+</button>
-    </form>
-    <div class="max-h-[50vh] overflow-y-auto">
-      <div class="mb-2">
-        <div class="text-[10px] font-bold text-green-600 mb-1 uppercase tracking-wide">Penambahan (+)</div>
-        ${posRules || '<div class="text-xs text-gray-400 italic p-2">Belum ada aturan positif</div>'}
-      </div>
-      <div>
-        <div class="text-[10px] font-bold text-red-600 mb-1 uppercase tracking-wide">Pengurangan (-)</div>
-        ${negRules || '<div class="text-xs text-gray-400 italic p-2">Belum ada aturan negatif</div>'}
-      </div>
-    </div>
-  </div>`;
+  const positive=S.rules.filter(rule=>rule.points>0).sort((a,b)=>b.points-a.points);
+  const negative=S.rules.filter(rule=>rule.points<0).sort((a,b)=>a.points-b.points);
+  const renderRule=rule=>'<div class="flex justify-between items-center gap-2 border-b dark:border-gray-700 py-2"><span class="text-sm font-semibold">'+esc(rule.name)+'</span><div class="flex items-center gap-2"><b class="text-sm '+(rule.points>0?'text-emerald-600':'text-red-600')+'">'+(rule.points>0?'+':'')+rule.points+'</b><button onclick="if(confirm(\'Hapus aturan poin ini?\'))api(\'deleteAturan\','+rule.id+').then(()=>loadData()).then(render).catch(e=>showToast(e.message,\'error\'))" class="rounded-lg bg-red-50 text-red-600 px-2 py-1 text-xs font-bold">Hapus</button></div></div>';
+  const rulePanel='<section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border"><h3 class="font-bold mb-2">Aturan apresiasi dan poin</h3><form onsubmit="event.preventDefault();saveAturan()" class="grid grid-cols-[1fr_90px_auto] gap-2 mb-3"><input required value="'+esc(S.newAturan.name||'')+'" oninput="S.newAturan.name=this.value" placeholder="Nama aktivitas" class="min-w-0 border rounded-lg p-2 text-sm dark:bg-gray-700"><input required type="number" value="'+esc(S.newAturan.points)+'" oninput="S.newAturan.points=this.value" placeholder="Poin" class="min-w-0 border rounded-lg p-2 text-sm dark:bg-gray-700"><button class="bg-blue-600 text-white rounded-lg px-3 font-bold">Tambah</button></form><div><b class="text-xs text-emerald-700">Penambahan poin</b>'+(positive.map(renderRule).join('')||'<p class="text-xs text-gray-500 py-2">Belum ada aturan.</p>')+'</div><div class="mt-3"><b class="text-xs text-red-700">Pengurangan poin</b>'+(negative.map(renderRule).join('')||'<p class="text-xs text-gray-500 py-2">Belum ada aturan.</p>')+'</div></section>';
+  const accounts=(S.users||[]).map(user=>{
+    const roleLabel=user.role==='admin'?'Admin':'Guru';
+    return '<article class="flex items-center justify-between gap-2 border-b dark:border-gray-700 py-3"><div class="min-w-0"><b class="text-sm block">'+esc(user.name)+'</b><span class="text-xs text-gray-500">@'+esc(user.username)+' · '+roleLabel+' · '+esc(user.kelas||'Semua kelas')+'</span></div><div class="flex gap-1 shrink-0"><button onclick="openUserEditor('+JSON.stringify(user.username)+')" class="bg-blue-100 text-blue-700 rounded-lg px-3 py-2 text-xs font-bold">Edit</button><button onclick="deleteUserAccount('+JSON.stringify(user.username)+')" class="bg-gray-100 dark:bg-gray-700 rounded-lg px-3 py-2 text-xs font-bold">Hapus</button></div></article>';
+  }).join('');
+  const userForm=S.editingUser
+    ? '<div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3"><form onsubmit="event.preventDefault();saveUserAccount()" class="bg-white dark:bg-gray-800 rounded-2xl p-4 w-full max-w-md space-y-3"><h3 class="font-black text-lg">'+(S.editingUser.originalUsername?'Edit akun':'Tambah akun')+'</h3><label class="block text-xs font-bold">Username<input required '+(S.editingUser.originalUsername?'disabled':'')+' value="'+esc(S.editingUser.username||'')+'" oninput="S.editingUser.username=this.value" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label><label class="block text-xs font-bold">Nama tampilan<input required value="'+esc(S.editingUser.name||'')+'" oninput="S.editingUser.name=this.value" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label><div class="grid grid-cols-2 gap-2"><label class="block text-xs font-bold">Peran<select onchange="S.editingUser.role=this.value;render()" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"><option value="guru" '+(S.editingUser.role==='guru'?'selected':'')+'>Guru</option><option value="admin" '+(S.editingUser.role==='admin'?'selected':'')+'>Admin</option></select></label><label class="block text-xs font-bold">Kelas tugas<input value="'+esc(S.editingUser.kelas||'')+'" oninput="S.editingUser.kelas=this.value" placeholder="Pisahkan dengan ;" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label></div><label class="block text-xs font-bold">Password '+(S.editingUser.originalUsername?'baru (kosongkan jika tetap)':'minimal 8 karakter')+'<input type="password" autocomplete="new-password" value="" oninput="S.editingUser.password=this.value" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label><p class="text-xs text-gray-500">Akun guru hanya dapat membuka kelas yang dicantumkan. Pisahkan beberapa kelas dengan titik koma.</p><div class="flex gap-2"><button type="button" onclick="S.editingUser=null;render()" class="flex-1 bg-gray-100 dark:bg-gray-700 rounded-lg p-3 font-bold">Batal</button><button type="submit" class="flex-1 bg-blue-600 text-white rounded-lg p-3 font-bold">Simpan akun</button></div></form></div>'
+    : '';
+  const userPanel='<section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border"><div class="flex items-center justify-between gap-2 mb-2"><div><h3 class="font-bold">Akun guru dan admin</h3><p class="text-xs text-gray-500">Hak akses guru ditentukan oleh kelas tugas pada backend.</p></div><button onclick="S.editingUser={username:\'\',name:\'\',role:\'guru\',kelas:\'\',password:\'\' };render()" class="bg-amber-500 text-white rounded-lg px-3 py-2 text-xs font-bold">+ Akun</button></div>'+(accounts||'<p class="text-sm text-gray-500 py-3">Belum ada akun lain yang terdaftar.</p>')+'</section>';
+  return userForm+'<div class="space-y-3"><section class="bg-white dark:bg-gray-800 rounded-2xl p-2 border grid grid-cols-2 gap-2"><button onclick="S.settingsTab=\'points\';render()" class="rounded-lg p-2 text-sm font-bold '+(S.settingsTab==='points'?'bg-amber-100 text-amber-800':'bg-gray-50 dark:bg-gray-700')+'">Poin</button><button onclick="S.settingsTab=\'users\';loadUsers()" class="rounded-lg p-2 text-sm font-bold '+(S.settingsTab==='users'?'bg-amber-100 text-amber-800':'bg-gray-50 dark:bg-gray-700')+'">Akun guru/admin</button></section>'+(S.settingsTab==='users'?userPanel:rulePanel)+'</div>';
 }
+function openUserEditor(username) {
+  const user=S.users.find(item=>item.username===username);
+  if(!user) return;
+  S.editingUser={originalUsername:user.username,username:user.username,name:user.name,role:user.role,kelas:user.kelas||'',password:''};
+  render();
+}
+
 async function saveAturan() { try { await api('addAturan', S.newAturan); S.newAturan={name:'',points:1}; await loadData(); showToast('Tersimpan','success'); } catch(e){ showToast(e.message,'error'); } render(); }
 
 
