@@ -3,6 +3,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const css = fs.readFileSync(path.join(root, 'styles.css'), 'utf8');
+const backend = fs.readFileSync(path.join(root, 'Code.gs'), 'utf8');
+const serviceWorker = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
 const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
 if (!scripts.length) throw new Error('Tidak ditemukan script inline di index.html.');
 const appScript = scripts[scripts.length - 1][1];
@@ -43,4 +47,24 @@ if (html.includes('google.script.run')) throw new Error('Frontend GitHub Pages t
 if (!html.includes("api('getHomeData')")) throw new Error('Endpoint dashboard gabungan tidak digunakan.');
 const leakedPinPattern = "pin:'" + "$" + "{esc(s.pin)}'";
 if (html.includes(leakedPinPattern)) throw new Error('PIN tidak boleh dimasukkan ke form edit dari data roster.');
-console.log('PASS: frontend syntax, key routes, required workflows, and API contract (' + calledApi.length + ' endpoints).');
+
+// Production styling and rendering safeguards.
+if (html.includes('cdn.tailwindcss.com')) throw new Error('Tailwind runtime CDN must not be loaded in production.');
+if (!html.includes('href="./styles.css"')) throw new Error('Local stylesheet is not linked.');
+if (serviceWorker.includes('tpq-bani-saleh-v6') === false || !serviceWorker.includes("'./styles.css'")) {
+  throw new Error('Service worker must cache the local stylesheet with cache v6.');
+}
+if (!html.includes('setTimeout(() => renderMainOnly(), 120)')) throw new Error('Search must update only the main content region.');
+if (!html.includes('S.rosterVersion || 0')) throw new Error('App shell reuse key must use roster version.');
+if (!html.includes('function renderSessionStudentCard') || !html.includes('function toggleSessionEntryEdit')) {
+  throw new Error('Compact session cards and on-demand detail editor are required.');
+}
+if (html.includes('const ayatOptions=value=>')) throw new Error('Quran ayat form must not build large option dropdowns.');
+if ((css.match(/\{/g) || []).length !== (css.match(/\}/g) || []).length) throw new Error('Stylesheet braces are unbalanced.');
+for (const token of ['--tpq-page:', '--tpq-surface:', '--tpq-text-strong:', '--tpq-text-secondary:', '--tpq-border:', '.dark{', '.app-session-student-card{']) {
+  if (!css.includes(token)) throw new Error('Required semantic theme token/component missing: ' + token);
+}
+new Function(backend);
+if (!manifest.theme_color || !manifest.background_color) throw new Error('PWA theme colors are missing.');
+console.log('PASS: frontend/backend syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark tokens, session form and PWA cache.');
+
