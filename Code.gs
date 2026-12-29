@@ -51,6 +51,8 @@ const INITIAL_DATA_CACHE_KEY = 'initial_data_v3';
 const DASHBOARD_CACHE_KEY = 'dashboard_data_v1';
 const DASHBOARD_CACHE_TTL = 90;
 const DASHBOARD_SCOPE_INDEX_KEY = 'dashboard_scope_cache_keys_v1';
+const ATTENDANCE_DATE_CACHE_INDEX_KEY = 'attendance_date_cache_keys_v1';
+const ATTENDANCE_DATE_CACHE_TTL_SECONDS = 60;
 const POIN_HADIR_OTOMATIS = 2;
 const IDEMPOTENCY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -258,6 +260,7 @@ function getActiveStudentRecords() {
 
 function invalidateCache() {
   const cache = CacheService.getScriptCache();
+  clearAttendanceDateCache_();
   cache.remove(INITIAL_DATA_CACHE_KEY);
   cache.remove(DASHBOARD_CACHE_KEY);
   cache.remove('dashboard_data_v2_admin');
@@ -274,6 +277,38 @@ function invalidateCache() {
     }
     props.deleteProperty(DASHBOARD_SCOPE_INDEX_KEY);
   }
+}
+
+function attendanceDateCacheKey_(session, tanggal) {
+  const classes=session&&session.role==='admin'
+    ? 'admin'
+    : Object.keys(allowedClassMap(session)||{}).sort().join('|');
+  const raw=String(tanggal)+'|'+String(session&&session.role||'staff')+'|'+classes;
+  const digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,raw,Utilities.Charset.UTF_8);
+  return 'attendance_date_'+Utilities.base64EncodeWebSafe(digest).replace(/=+$/g,'').slice(0,36);
+}
+function registerAttendanceDateCacheKey_(cacheKey) {
+  if(!cacheKey) return;
+  const props=PropertiesService.getScriptProperties();
+  let keys=[];
+  try {
+    const stored=JSON.parse(props.getProperty(ATTENDANCE_DATE_CACHE_INDEX_KEY)||'[]');
+    if(Array.isArray(stored)) keys=stored;
+  } catch(error) {}
+  if(!keys.includes(cacheKey)) {
+    keys.push(cacheKey);
+    if(keys.length>100) keys=keys.slice(-100);
+    props.setProperty(ATTENDANCE_DATE_CACHE_INDEX_KEY,JSON.stringify(keys));
+  }
+}
+function clearAttendanceDateCache_() {
+  const props=PropertiesService.getScriptProperties();
+  const cache=CacheService.getScriptCache();
+  try {
+    const keys=JSON.parse(props.getProperty(ATTENDANCE_DATE_CACHE_INDEX_KEY)||'[]');
+    if(Array.isArray(keys)) keys.forEach(key=>cache.remove(safeStr(key)));
+  } catch(error) {}
+  props.deleteProperty(ATTENDANCE_DATE_CACHE_INDEX_KEY);
 }
 
 function getDashboardScopeCacheKey_(session) {
@@ -557,6 +592,8 @@ function getHomeData(token) {
 function saveAttendance(token, payload) {
   const session = verifyStaffSession(token);
   if (!payload || !/^\d{4}-\d{2}-\d{2}$/.test(String(payload.tanggal || ''))) throw new Error('Tanggal presensi tidak valid.');
+  const expectedClass=safeStr(payload.kelas).trim();
+  if (Object.prototype.hasOwnProperty.call(payload,'kelas') && !expectedClass) throw new Error('Pilih satu kelas untuk sesi presensi.');
   if (!Array.isArray(payload.records) || !payload.records.length || payload.records.length > 1000) throw new Error('Daftar presensi tidak valid.');
   const validStatuses = { Hadir: true, Sakit: true, Izin: true, Alfa: true };
 
@@ -596,6 +633,7 @@ function saveAttendance(token, payload) {
       const status = safeStr(record.status);
       if (!student) throw new Error('Ada santri aktif yang tidak ditemukan. Muat ulang data santri.');
       assertStudentAccess(session, student);
+      if (expectedClass && safeStr(student.kelas).trim()!==expectedClass) throw new Error('Presensi sesi hanya boleh berisi santri dari kelas '+expectedClass+'.');
       if (!validStatuses[status]) throw new Error('Status presensi tidak valid untuk ' + student.name + '.');
       if (seen[id]) throw new Error('Data presensi ganda untuk ' + student.name + '.');
       seen[id] = true;
@@ -696,10 +734,18 @@ function getAttendanceGuru(token) {
 function getAttendanceByDate(token, tanggal) {
   const session = verifyStaffSession(token);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(tanggal || ''))) throw new Error('Tanggal presensi tidak valid.');
+  const cache=CacheService.getScriptCache();
+  const cacheKey=attendanceDateCacheKey_(session,tanggal);
+  const cached=cache.get(cacheKey);
+  if(cached) {
+    try { return JSON.parse(cached); } catch(error) { cache.remove(cacheKey); }
+  }
   const allowedStudents = getInitialData(token).students.reduce((map, student) => { map[student.id] = true; return map; }, {});
-  const data = getSheetOrThrow('LOG_KEHADIRAN').getDataRange().getValues();
+  const sheet=getSheetOrThrow('LOG_KEHADIRAN');
+  const lastRow=sheet.getLastRow();
+  const data=lastRow>1?sheet.getRange(2,1,lastRow-1,8).getValues():[];
   const latest = {};
-  for (let i = 1; i < data.length; i++) {
+  for (let i = 0; i < data.length; i++) {
     const rawDate = data[i][1];
     const dateKey = rawDate instanceof Date ? formatDateKey(rawDate) : String(rawDate).slice(0, 10);
     if (dateKey !== tanggal) continue;
@@ -707,7 +753,12 @@ function getAttendanceByDate(token, tanggal) {
     if (!studentId || !allowedStudents[studentId]) continue;
     latest[studentId] = { studentId, status: safeStr(data[i][5]), keterangan: safeStr(data[i][6]) };
   }
-  return Object.values(latest);
+  const result=Object.values(latest);
+  try {
+    cache.put(cacheKey,JSON.stringify(result),ATTENDANCE_DATE_CACHE_TTL_SECONDS);
+    registerAttendanceDateCacheKey_(cacheKey);
+  } catch(error) {}
+  return result;
 }
 
 function getCalendarData(token, startDateStr, endDateStr) {
@@ -933,8 +984,10 @@ function saveSetoranMassal(token, data, requestId) {
 }
 
 
-function saveSetoranBatch(token, entries, requestId) {
+function saveSetoranBatch(token, entries, requestId, sessionClass) {
   const session = verifyStaffSession(token);
+  const expectedClass=safeStr(sessionClass).trim();
+  if (sessionClass!==undefined && !expectedClass) throw new Error('Pilih satu kelas untuk sesi pembelajaran.');
   if (!Array.isArray(entries) || !entries.length || entries.length > 1000) throw new Error('Data setoran tidak valid.');
   return withLock(() => {
     const transaction = beginIdempotentAction('setoran_batch', requestId, entries);
@@ -954,6 +1007,7 @@ function saveSetoranBatch(token, entries, requestId) {
       const student = studentMap[id];
       if (!student) throw new Error('Ada santri aktif yang tidak ditemukan. Muat ulang data.');
       assertStudentAccess(session, student);
+      if (expectedClass && safeStr(student.kelas).trim()!==expectedClass) throw new Error('Catatan pembelajaran sesi hanya boleh berisi santri dari kelas '+expectedClass+'.');
       if (seen[id]) throw new Error('Data setoran ganda untuk satu santri.');
       seen[id] = true;
       const tipe = safeStr(entry.tipe).trim();
@@ -962,7 +1016,9 @@ function saveSetoranBatch(token, entries, requestId) {
       const tanggal = safeStr(entry.tanggal).trim() || formatDateKey(new Date());
       if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw new Error('Tanggal kegiatan tidak valid.');
       if (!tipe || !subTipe || !detail) throw new Error('Jenis, materi, dan detail setiap setoran wajib diisi.');
-      return [new Date(), id, student.name, tipe, subTipe, detail, safeStr(entry.status) || 'Lancar', safeStr(entry.catatan), tanggal];
+      const rating=safeStr(entry.status).trim();
+      if (!['Lancar','Ada Koreksi','Perlu Ulang'].includes(rating)) throw new Error('Hasil penilaian setiap santri wajib dipilih.');
+      return [new Date(), id, student.name, tipe, subTipe, detail, rating, safeStr(entry.catatan), tanggal];
     });
     sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 9).setValues(rows);
     invalidateCache();
