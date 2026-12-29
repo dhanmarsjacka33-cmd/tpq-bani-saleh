@@ -1169,10 +1169,12 @@ function viewAbsensi(fS) {
   const ic = fS.filter(s=>S.absenData[s.id]?.status==='Izin').length;
   const ac = fS.filter(s=>S.absenData[s.id]?.status==='Alfa').length;
   const uc = fS.filter(s=>!['Hadir','Sakit','Izin','Alfa'].includes(S.absenData[s.id]?.status || '')).length;
+  const searchActive=String(S.searchTerm||'').trim();
   return `
     <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mb-3 space-y-2">
       <label class="block text-xs font-bold text-gray-600 dark:text-gray-300">Tanggal presensi<input type="date" aria-label="Tanggal Absensi" value="${S.absenTanggal}" onchange="if(S.submitting||S.absenLoading)return;S.absenTanggal=this.value;loadAbsensi().then(render);render()" ${S.absenLoading||S.submitting?'disabled':''} class="w-full border rounded px-3 py-2 font-bold text-sm dark:bg-gray-700 dark:border-gray-600 mt-1"></label>
       ${S.absenError ? `<div class="rounded-lg bg-red-50 dark:bg-red-900/20 p-2 text-xs text-red-700 dark:text-red-300">Presensi gagal dimuat: ${esc(S.absenError)} <button onclick="loadAbsensi().then(render);render()" class="font-bold underline ml-1">Coba lagi</button></div>` : `<div class="text-xs text-gray-500">${S.absenLoading ? 'Memuat presensi...' : 'Daftar aktif: ' + fS.length + ' santri' + (S.filterKelas ? ' · ' + esc(S.filterKelas) : ' · semua kelas') + '. Status yang belum dipilih tidak akan otomatis dianggap hadir.'}</div>`}
+      ${searchActive ? '<p class="app-session-bulk-hint">Pencarian aktif: “'+esc(searchActive)+'”. Aksi massal dan simpan presensi hanya mencakup '+fS.length+' santri yang cocok. Hapus pencarian untuk kembali ke seluruh daftar sesuai filter kelas.</p>' : ''}
       <div class="grid grid-cols-3 gap-1">
         <button type="button" ${S.absenLoading||S.submitting||S.absenError ? 'disabled' : ''} onclick="markRemainingAttendancePresent()" class="bg-green-100 disabled:opacity-50 dark:bg-green-900/50 text-green-700 dark:text-green-300 text-xs font-bold py-2 rounded-lg">✅ Semua yang belum</button>
         <button ${S.absenLoading||S.submitting||S.absenError ? 'disabled' : ''} onclick="markAttendanceForProgram('Iqra')" class="bg-emerald-100 disabled:opacity-50 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold py-2 rounded-lg">✅ Iqra</button>
