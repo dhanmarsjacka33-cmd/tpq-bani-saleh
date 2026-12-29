@@ -7,7 +7,7 @@ Aplikasi pengelolaan pembelajaran TPQ Bani Saleh Cicadas. GitHub Pages menyajika
 - `index.html` — aplikasi web mobile-first.
 - `styles.css` — utility CSS lokal dan token warna untuk mode terang/gelap; tidak memerlukan Tailwind runtime CDN.
 - `Code.gs` — backend Google Apps Script; ID spreadsheet tidak disimpan di source publik.
-- `manifest.json` — metadata instalasi PWA.
+- `manifest.json` — metadata instalasi PWA dengan pintasan Sesi dan Laporan.
 - `sw.js` — app shell cache dan fallback offline.
 - `scripts/check-frontend.js` — pemeriksaan sintaks frontend, endpoint API, rute utama, dan alur transaksi.
 - `BACKEND_REQUIRED.md` — status backend, batasan, dan panduan rilis.
@@ -15,14 +15,14 @@ Aplikasi pengelolaan pembelajaran TPQ Bani Saleh Cicadas. GitHub Pages menyajika
 ## Alur kerja utama
 
 ### Sesi pembelajaran
-Guru membuka **Sesi**, memilih kelompok melalui filter kelas, mengisi presensi, lalu melanjutkan ke catatan pembelajaran untuk santri yang hadir. Materi dapat diterapkan serentak, kemudian detail setiap santri dapat disesuaikan.
+Guru membuka **Sesi**, wajib memilih satu kelas/halaqah, mengisi presensi, lalu melanjutkan ke catatan pembelajaran untuk santri yang hadir. Materi massal hanya diterapkan pada kelompok yang cocok dengan program; untuk Iqra, jenis buku dan jilid juga harus sama. Hasil penilaian terpisah dari materi dan wajib dipilih per santri. Draft presensi, materi, dan catatan disimpan lokal per akun–kelas–tanggal agar dapat dipulihkan ketika halaman ditinggalkan atau koneksi terputus.
 
 Jenis materi terstruktur:
 - Iqra: jilid dan halaman.
 - Al-Qur'an: juz, surah, ayat awal dan ayat akhir.
 - Hafalan: jenis materi dan detail hafalan.
 
-Hasil individual menggunakan status Lancar, Ada Koreksi, dan Perlu Ulang. Poin apresiasi tetap menjadi fitur pendukung, bukan ukuran utama kualitas belajar.
+Hasil individual menggunakan status Lancar, Ada Koreksi, dan Perlu Ulang. Tidak ada nilai default; catatan belum dapat dikirim sebelum guru memilih hasil. Poin apresiasi tetap menjadi fitur pendukung, bukan ukuran utama kualitas belajar.
 
 ### Progres dan laporan
 - Progres santri menampilkan riwayat pembelajaran per tanggal kegiatan serta distribusi status.
@@ -42,13 +42,15 @@ Antarmuka memakai pola aplikasi kelas yang mudah dipindai: identitas kelas jelas
 ## Kecepatan dan keamanan
 
 - Tailwind Play CDN runtime dihapus; utilitas CSS dipaketkan lokal di `styles.css`.
-- Service worker mem-cache `styles.css` bersama app shell (cache v7), jadi aset antarmuka dapat dipakai ulang setelah kunjungan pertama.
+- Service worker mem-cache `styles.css` bersama app shell (cache v8), jadi aset antarmuka dapat dipakai ulang setelah kunjungan pertama.
 - Pencarian hanya memperbarui konten utama; header, filter kelas, dan navigasi tidak dibangun ulang saat mengetik.
 - Render dalam halaman memakai shell yang dipertahankan selama rute/akses/kelompok tidak berubah.
 - Roster diurutkan sekali saat data berubah, lalu hasil pencarian memanfaatkan cache filter.
 - Kartu setoran menampilkan hasil belajar lebih dulu; detail/catatan individual dibuka saat perlu.
 - Input rentang ayat Al-Qur'an memakai angka awal/akhir tervalidasi, tidak membuat ratusan opsi dropdown.
 - Dashboard backend di-cache sesuai lingkup kelas guru yang diizinkan; cache dibersihkan setiap ada mutasi data.
+- Presensi per tanggal di-cache selama 60 detik dengan kunci yang dibatasi menurut peran dan kelas tugas; cache diinvalidasi saat data berubah.
+- Sesi menyimpan draft lokal terpisah per akun, kelas, dan tanggal; draft kedaluwarsa otomatis setelah 14 hari.
 - Beranda memakai satu endpoint gabungan `getHomeData`; poin dan setoran batch memakai request ID untuk mencegah duplikasi retry.
 - Presensi memakai upsert tanggal kegiatan + ID santri; koreksi status Hadir menyesuaikan poin otomatis.
 - PIN/password tidak dikirim ke roster frontend.
