@@ -86,6 +86,18 @@ if (!appScript.includes("S.sessionStep='attendance'; S.sessionAttendanceSaved=fa
     !appScript.includes("S.sessionEntries={}; S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionResultCount=0; S.sessionPage=0;")) {
   throw new Error('Nomor halaman sesi harus kembali ke awal ketika tanggal, draft, atau langkah sesi berubah.');
 }
+// Editing a non-present attendance remark invalidates the saved-presence checkpoint and blocks continuing.
+if (!appScript.includes('function refreshSessionAttendanceActions()') ||
+    !appScript.includes('S.sessionAttendanceSaved=false;markSessionDraftDirty();refreshSessionAttendanceActions()') ||
+    !appScript.includes('data-session-next-step') ||
+    !appScript.includes('next.disabled=!S.sessionAttendanceSaved||S.submitting||S.sessionSaving;')) {
+  throw new Error('Perubahan keterangan presensi harus meminta simpan ulang dan mengunci tombol lanjut.');
+}
+// The subtype label must reflect whether the student is recording Bacaan or Hafalan.
+if (!appScript.includes("const subLabel=value.tipe==='Bacaan'?'Jenis bacaan':'Jenis hafalan'") ||
+    !appScript.includes('${subLabel}')) {
+  throw new Error('Label subjenis materi per santri harus sesuai dengan jenis Bacaan atau Hafalan.');
+}
 // Opening an individual note editor should place focus directly in the detail input.
 const cardRenderer = appScript.slice(appScript.indexOf('function renderSessionStudentCard'), appScript.indexOf('function refreshSessionSaveReadiness'));
 const cardEditor = cardRenderer.slice(cardRenderer.indexOf('const editor=value.editing'), cardRenderer.indexOf('    : \'\';', cardRenderer.indexOf('const editor=value.editing')));
