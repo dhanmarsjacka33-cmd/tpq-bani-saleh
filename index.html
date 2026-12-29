@@ -1777,25 +1777,37 @@ function resetSessionMaterialRange() {
   S.setoranData.ayatStart='';
   S.setoranData.ayatEnd='';
   S.sessionMaterial.detail='';
+
+  markSessionDraftDirty();
 }
 function changeSessionMaterialType(value) {
   S.sessionMaterial.tipe=value;
   S.sessionMaterial.subTipe=value==='Bacaan'?'Iqra Hitam':'Hafalan Surah';
   resetSessionMaterialRange();
+  const present=getFilteredStudents().filter(student=>S.absenData[student.id]?.status==='Hadir');
+  const options=getSessionProgramOptions(present);
+  S.sessionGroupProgram=options[0]||'';
+  markSessionDraftDirty();
+  render();
+}
+function changeSessionMaterialSubtype(value) {
+  S.sessionMaterial.subTipe=value;
+  resetSessionMaterialRange();
+  markSessionDraftDirty();
   render();
 }
 function sessionMaterialFields() {
   const d=S.setoranData;
   if (S.sessionMaterial.tipe==='Bacaan' && /Iqra/i.test(S.sessionMaterial.subTipe)) {
-    return '<div class="grid grid-cols-2 gap-2"><label class="text-xs font-bold">Jilid<select onchange="S.setoranData.jilid=this.value" class="mt-1 w-full border rounded-lg p-2 text-sm dark:bg-gray-700">'+[1,2,3,4,5,6].map(n=>'<option value="'+n+'" '+(Number(d.jilid)===n?'selected':'')+'>Jilid '+n+'</option>').join('')+'</select></label><label class="text-xs font-bold">Halaman<input type="number" min="1" value="'+esc(d.halaman||'')+'" oninput="S.setoranData.halaman=this.value" placeholder="Contoh: 8" class="mt-1 w-full border rounded-lg p-2 text-sm dark:bg-gray-700"></label></div>';
+    return '<div class="grid grid-cols-2 gap-2"><label class="app-field-label">Jilid<select onchange="S.setoranData.jilid=this.value;markSessionDraftDirty();renderMainOnly()" class="app-select">'+[1,2,3,4,5,6].map(n=>'<option value="'+n+'" '+(Number(d.jilid)===n?'selected':'')+'>Jilid '+n+'</option>').join('')+'</select></label><label class="app-field-label">Halaman<input type="number" inputmode="numeric" min="1" value="'+esc(d.halaman||'')+'" oninput="S.setoranData.halaman=this.value;markSessionDraftDirty()" placeholder="Contoh: 8" class="app-input"></label></div>';
   }
   if (S.sessionMaterial.tipe==='Bacaan' && S.sessionMaterial.subTipe==='Al-Quran') {
     const juz=Number(d.juz)||30, surahs=JUZ_SURAH[juz]||[], max=SURAH_AYAT[d.surah]||0;
     const juzOptions=Array.from({length:30},(_,i)=>i+1).map(n=>'<option value="'+n+'" '+(juz===n?'selected':'')+'>Juz '+n+'</option>').join('');
     const surahOptions='<option value="">Pilih surah</option>'+surahs.map(name=>'<option value="'+esc(name)+'" '+(d.surah===name?'selected':'')+'>'+esc(name)+'</option>').join('');
-    return '<div class="space-y-2"><label class="text-xs font-bold">Juz<select onchange="S.setoranData.juz=this.value;resetSessionMaterialRange();renderMainOnly()" class="mt-1 w-full border rounded-lg p-2 text-sm dark:bg-gray-700">'+juzOptions+'</select></label><label class="text-xs font-bold">Surah<select onchange="S.setoranData.surah=this.value;S.setoranData.ayatStart=\'\';S.setoranData.ayatEnd=\'\';renderMainOnly()" class="mt-1 w-full border rounded-lg p-2 text-sm dark:bg-gray-700">'+surahOptions+'</select></label><div class="grid grid-cols-2 gap-2"><label class="text-xs font-bold">Dari ayat<input type="number" inputmode="numeric" min="1" max="'+max+'" value="'+esc(d.ayatStart||'')+'" oninput="S.setoranData.ayatStart=this.value" placeholder="1" class="mt-1 w-full border rounded-lg p-2 text-sm dark:bg-gray-700"></label><label class="text-xs font-bold">Sampai ayat<input type="number" inputmode="numeric" min="1" max="'+max+'" value="'+esc(d.ayatEnd||'')+'" oninput="S.setoranData.ayatEnd=this.value" placeholder="'+(max||'—')+'" class="mt-1 w-full border rounded-lg p-2 text-sm dark:bg-gray-700"></label></div><p class="text-xs text-gray-500">Rentang ayat 1–'+(max||'—')+'.</p></div>';
+    return '<div class="space-y-2"><label class="app-field-label">Juz<select onchange="S.setoranData.juz=this.value;S.setoranData.surah=\'\';S.setoranData.ayatStart=\'\';S.setoranData.ayatEnd=\'\';markSessionDraftDirty();renderMainOnly()" class="app-select">'+juzOptions+'</select></label><label class="app-field-label">Surah<select onchange="S.setoranData.surah=this.value;S.setoranData.ayatStart=\'\';S.setoranData.ayatEnd=\'\';markSessionDraftDirty();renderMainOnly()" class="app-select">'+surahOptions+'</select></label><div class="grid grid-cols-2 gap-2"><label class="app-field-label">Dari ayat<input type="number" inputmode="numeric" min="1" max="'+max+'" value="'+esc(d.ayatStart||'')+'" oninput="S.setoranData.ayatStart=this.value;markSessionDraftDirty()" placeholder="1" class="app-input"></label><label class="app-field-label">Sampai ayat<input type="number" inputmode="numeric" min="1" max="'+max+'" value="'+esc(d.ayatEnd||'')+'" oninput="S.setoranData.ayatEnd=this.value;markSessionDraftDirty()" placeholder="'+(max||'—')+'" class="app-input"></label></div><p class="app-iqra-note">Rentang ayat 1–'+(max||'—')+'.</p></div>';
   }
-  return '<label class="block text-xs font-bold">Detail materi<input value="'+esc(S.sessionMaterial.detail||'')+'" oninput="S.sessionMaterial.detail=this.value" placeholder="Contoh: Surah An-Nas ayat 1–6 / doa sebelum makan" class="mt-1 w-full border rounded-lg p-2 text-sm dark:bg-gray-700"></label>';
+  return '<label class="app-field-label">Detail materi<input value="'+esc(S.sessionMaterial.detail||'')+'" oninput="S.sessionMaterial.detail=this.value;markSessionDraftDirty()" placeholder="Contoh: Surah An-Nas ayat 1–6 / doa sebelum makan" class="app-input"></label>';
 }
 function buildSessionMaterialDetail() {
   const d=S.setoranData;
