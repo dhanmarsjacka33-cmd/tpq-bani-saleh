@@ -794,11 +794,26 @@ function getFilteredSantriManagementRows() {
     return true;
   });
 }
+function markRemainingAttendancePresent() {
+  if(S.submitting||S.absenLoading||S.absenError) return;
+  const target=getFilteredStudents();
+  const pending=target.filter(student=>!['Hadir','Sakit','Izin','Alfa'].includes((S.absenData[student.id]||{}).status||''));
+  if(!pending.length) return showToast('Semua santri pada filter ini sudah memiliki status.','info');
+  if(!confirm('Tandai '+pending.length+' santri yang masih kosong sebagai HADIR? Status yang sudah dipilih tidak diubah.')) return;
+  pending.forEach(student=>{
+    S.absenData[student.id] ||= {status:'',keterangan:''};
+    S.absenData[student.id].status='Hadir';
+  });
+  render();
+}
 function markAttendanceForProgram(program) {
+  if(S.submitting||S.absenLoading||S.absenError) return;
   const matches=getFilteredStudents().filter(student=>program==='Iqra'?isIqraStudent(student):isQuranStudent(student));
-  if (!matches.length) return showToast('Tidak ada santri dengan Program '+program+' pada filter ini. Periksa data Program pada profil santri.','warn');
-  if (!confirm('Tandai '+matches.length+' santri Program '+program+' sebagai HADIR?')) return;
-  matches.forEach(student=>{
+  if(!matches.length) return showToast('Tidak ada santri dengan Program '+program+' pada filter ini. Periksa data Program pada profil santri.','warn');
+  const pending=matches.filter(student=>!['Hadir','Sakit','Izin','Alfa'].includes((S.absenData[student.id]||{}).status||''));
+  if(!pending.length) return showToast('Semua santri Program '+program+' pada filter ini sudah memiliki status.','info');
+  if(!confirm('Tandai '+pending.length+' dari '+matches.length+' santri Program '+program+' yang masih kosong sebagai HADIR? Status Sakit, Izin, dan Alfa tetap.')) return;
+  pending.forEach(student=>{
     S.absenData[student.id] ||= {status:'',keterangan:''};
     S.absenData[student.id].status='Hadir';
   });
@@ -1159,10 +1174,11 @@ function viewAbsensi(fS) {
       <label class="block text-xs font-bold text-gray-600 dark:text-gray-300">Tanggal presensi<input type="date" aria-label="Tanggal Absensi" value="${S.absenTanggal}" onchange="S.absenTanggal=this.value;loadAbsensi().then(render);render()" class="w-full border rounded px-3 py-2 font-bold text-sm dark:bg-gray-700 dark:border-gray-600 mt-1"></label>
       ${S.absenError ? `<div class="rounded-lg bg-red-50 dark:bg-red-900/20 p-2 text-xs text-red-700 dark:text-red-300">Presensi gagal dimuat: ${esc(S.absenError)} <button onclick="loadAbsensi().then(render);render()" class="font-bold underline ml-1">Coba lagi</button></div>` : `<div class="text-xs text-gray-500">${S.absenLoading ? 'Memuat presensi...' : 'Daftar aktif: ' + fS.length + ' santri' + (S.filterKelas ? ' · ' + esc(S.filterKelas) : ' · semua kelas') + '. Status yang belum dipilih tidak akan otomatis dianggap hadir.'}</div>`}
       <div class="grid grid-cols-3 gap-1">
-        <button ${S.absenLoading ? 'disabled' : ''} onclick="if(confirm('Set semua menjadi HADIR?')){getFilteredStudents().forEach(s=>{S.absenData[s.id] ||= {status:'',keterangan:''};S.absenData[s.id].status='Hadir'});render()}" class="bg-green-100 disabled:opacity-50 dark:bg-green-900/50 text-green-700 dark:text-green-300 text-xs font-bold py-2 rounded-lg">✅ Semua</button>
+        <button type="button" ${S.absenLoading||S.submitting||S.absenError ? 'disabled' : ''} onclick="markRemainingAttendancePresent()" class="bg-green-100 disabled:opacity-50 dark:bg-green-900/50 text-green-700 dark:text-green-300 text-xs font-bold py-2 rounded-lg">✅ Semua yang belum</button>
         <button ${S.absenLoading ? 'disabled' : ''} onclick="markAttendanceForProgram('Iqra')" class="bg-emerald-100 disabled:opacity-50 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold py-2 rounded-lg">✅ Iqra</button>
         <button ${S.absenLoading ? 'disabled' : ''} onclick="markAttendanceForProgram('Quran')" class="bg-purple-100 disabled:opacity-50 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 text-xs font-bold py-2 rounded-lg">✅ Quran</button>
       </div>
+      <p class="text-xs text-gray-500">Aksi massal hanya mengisi status kosong; status Hadir, Sakit, Izin, atau Alfa yang sudah dipilih tidak akan ditimpa.</p>
     </div>
     <div class="sticky top-0 z-10 bg-amber-50 dark:bg-amber-900/30 border-2 border-amber-300 dark:border-amber-700 rounded-lg p-2 mb-2 text-center text-xs font-bold">
       <span class="text-green-700 dark:text-green-300">H:${hc}</span> · 
