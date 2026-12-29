@@ -95,7 +95,7 @@ if (!absensiView.includes("S.absenLoading||S.submitting ? 'disabled' : ''") ||
   throw new Error('Kontrol pada halaman Absensi harus terkunci selama pemuatan dan penyimpanan.');
 }
 // The separate Absensi page must never overwrite existing attendance with bulk "Hadir".
-const bulkAttendanceHelper = appScript.slice(appScript.indexOf('function markRemainingAttendancePresent'), appScript.indexOf('function submitAbsen()'));
+const bulkAttendanceHelper = appScript.slice(appScript.indexOf('function markRemainingAttendancePresent'), appScript.indexOf('function renderIqraDistribution'));
 if (!bulkAttendanceHelper.includes("const pending=target.filter(student=>!['Hadir','Sakit','Izin','Alfa'].includes((S.absenData[student.id]||{}).status||''))") ||
     !bulkAttendanceHelper.includes("const pending=matches.filter(student=>!['Hadir','Sakit','Izin','Alfa'].includes((S.absenData[student.id]||{}).status||''))") ||
     !bulkAttendanceHelper.includes('Status yang sudah dipilih tidak diubah.') ||
