@@ -140,6 +140,8 @@ if (!appScript.includes('function prepareUserEditor(user)') ||
     !appScript.includes('const userClassOptions=getStudentClassOptions()') ||
     !appScript.includes('app-user-class-chip') ||
     !appScript.includes('Kelompok lain (opsional)') ||
+    !appScript.includes('dari daftar dipilih') ||
+    !appScript.includes('Kosongkan semua pilihan') ||
     !appScript.includes('payload.kelas=[...uniqueClasses.values()].join(\'; \')') ||
     !css.includes('.app-user-class-grid{') ||
     !css.includes('.app-user-class-chip.selected{') ||
