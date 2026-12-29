@@ -56,7 +56,7 @@ if (html.includes(leakedPinPattern)) throw new Error('PIN tidak boleh dimasukkan
 // Production styling and rendering safeguards.
 if (html.includes('cdn.tailwindcss.com')) throw new Error('Tailwind runtime CDN must not be loaded in production.');
 if (!html.includes('href="./styles.css"')) throw new Error('Local stylesheet is not linked.');
-if (serviceWorker.includes('tpq-bani-saleh-v8') === false || !serviceWorker.includes("'./styles.css'")) {
+if (serviceWorker.includes('tpq-bani-saleh-v9') === false || !serviceWorker.includes("'./styles.css'")) {
   throw new Error('Service worker must cache the local stylesheet with cache v8.');
 }
 if (!html.includes('setTimeout(() => renderMainOnly(), 120)')) throw new Error('Search must update only the main content region.');
