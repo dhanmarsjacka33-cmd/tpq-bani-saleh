@@ -488,34 +488,101 @@ async function loadAbsensi() {
     return false;
   }
 }
-async function loadRekap() {
-  if (S.rekapStart > S.rekapEnd) return showToast('Rentang tanggal rekap tidak valid.', 'warn');
-  S.loading = true; render();
-  try { S.rekapData = await api('getRekapKehadiran', S.rekapStart, S.rekapEnd, S.filterKelas); }
-  catch(e) { showToast('Rekap kehadiran gagal dimuat: ' + (e.message || 'kesalahan server'), 'error'); }
-  S.loading = false; render();
+let reportLoadVersion=0;
+let raporLoadVersion=0;
+function changeReportDate(which,value) {
+  if(which==='start') S.rekapStart=value;
+  else if(which==='end') S.rekapEnd=value;
+  else return;
+  reportLoadVersion++;
+  S.reportLoading=false;
+  S.rekapData=[];
+  S.rekapSetoranData=[];
+  S.rekapCalendar={};
+  renderMainOnly();
 }
-async function loadCalendar() { 
+function selectRaporStudent(value,loadNow) {
+  raporLoadVersion++;
+  S.raporStudent=String(value||'');
+  S.raporData=null;
+  S.reportLoading=false;
+  if(loadNow&&S.raporStudent) return loadRapor();
+  renderMainOnly();
+}
+function changeRaporPeriod(which,value) {
+  if(which==='start') S.raporStart=value;
+  else if(which==='end') S.raporEnd=value;
+  else return;
+  raporLoadVersion++;
+  S.raporData=null;
+  S.reportLoading=false;
+  renderMainOnly();
+}
+function setQuickDateRange(target,preset) {
+  const today=parseLocalDate(todayLocalISO());
+  const end=new Date(today.getFullYear(),today.getMonth(),today.getDate());
+  const start=new Date(end.getFullYear(),end.getMonth(),end.getDate());
+  if(preset==='7d') start.setDate(start.getDate()-6);
+  else if(preset==='30d') start.setDate(start.getDate()-29);
+  else if(preset==='month') start.setDate(1);
+  else return;
+  const startKey=localDateKey(start), endKey=localDateKey(end);
+  if(target==='rapor') {
+    S.raporStart=startKey; S.raporEnd=endKey; S.raporData=null;
+    raporLoadVersion++;
+    if(S.raporStudent || isStudentSession()) return loadRapor();
+    renderMainOnly();
+    return;
+  }
+  S.rekapStart=startKey; S.rekapEnd=endKey;
+  S.rekapData=[]; S.rekapSetoranData=[]; S.rekapCalendar={};
+  reportLoadVersion++;
+  if(S.rekapTab==='kehadiran'&&S.rekapView==='kalender') return loadCalendar();
+  return loadReportData();
+}
+async function loadRekap() {
+  S.rekapTab='kehadiran';
+  return loadReportData();
+}
+async function loadCalendar() {
   if(S.rekapView !== 'kalender') return;
-  S.loading=true; render(); 
-  try { S.rekapCalendar = await api('getCalendarData', S.rekapStart, S.rekapEnd); } catch(e) { showToast('Kalender gagal dimuat: ' + (e.message || 'kesalahan server'), 'error'); } 
-  S.loading=false; render(); 
+  if(!S.rekapStart||!S.rekapEnd||S.rekapStart>S.rekapEnd) return showToast('Rentang tanggal laporan tidak valid.','warn');
+  const requestVersion=++reportLoadVersion;
+  const start=S.rekapStart, end=S.rekapEnd;
+  S.reportLoading=true; render();
+  try {
+    const result=await api('getCalendarData',start,end);
+    if(requestVersion!==reportLoadVersion||start!==S.rekapStart||end!==S.rekapEnd||S.rekapView!=='kalender') return;
+    S.rekapCalendar=result||{};
+  } catch(e) {
+    if(requestVersion===reportLoadVersion) showToast('Kalender gagal dimuat: '+(e.message||'kesalahan server'),'error');
+  } finally {
+    if(requestVersion===reportLoadVersion) { S.reportLoading=false; render(); }
+  }
 }
 async function loadRekapSetoran() {
-  if (!S.rekapStart || !S.rekapEnd || S.rekapStart>S.rekapEnd) return showToast('Rentang tanggal laporan tidak valid.','warn');
-  S.reportLoading=true; render();
-  try { S.rekapSetoranData=await api('getRekapSetoran',S.rekapStart,S.rekapEnd,S.filterKelas); }
-  catch(e) { showToast(e.message||'Rekap setoran gagal dimuat.','error'); }
-  finally { S.reportLoading=false; render(); }
+  S.rekapTab='setoran';
+  return loadReportData();
 }
 async function loadRapor() {
-  if (isStudentSession()) S.raporStudent = String(currentStudentId() || '');
-  if (!S.raporStudent) return showToast('Pilih santri', 'warn');
-  if (!S.raporStart || !S.raporEnd || S.raporStart > S.raporEnd) return showToast('Rentang tanggal rapor tidak valid.', 'warn');
-  S.loading = true; render();
-  try { S.raporData = await api('getRaporSantri', S.raporStudent, S.raporStart, S.raporEnd); }
-  catch(e) { showToast('Rapor gagal dimuat: ' + (e.message || 'kesalahan server'), 'error'); }
-  S.loading = false; render();
+  if(isStudentSession()) S.raporStudent=String(currentStudentId()||'');
+  const requestVersion=++raporLoadVersion;
+  const studentId=String(S.raporStudent||''), start=S.raporStart, end=S.raporEnd;
+  if(!studentId) return showToast('Pilih santri terlebih dahulu.','warn');
+  if(!start||!end||start>end) return showToast('Rentang tanggal rapor tidak valid.','warn');
+  S.reportLoading=true; render();
+  try {
+    const result=await api('getRaporSantri',studentId,start,end);
+    if(requestVersion!==raporLoadVersion||studentId!==String(S.raporStudent||'')||start!==S.raporStart||end!==S.raporEnd) return;
+    S.raporData=result;
+  } catch(e) {
+    if(requestVersion===raporLoadVersion) {
+      showToast('Rapor gagal dimuat: '+(e.message||'kesalahan server'),'error');
+      S.raporData=null;
+    }
+  } finally {
+    if(requestVersion===raporLoadVersion) { S.reportLoading=false; render(); }
+  }
 }
 
 async function doLogin() {
@@ -1390,10 +1457,10 @@ function viewRekap() {
           ${S.rekapData.map(r=>`<div class="bg-gray-50 dark:bg-gray-700 rounded-lg p-2">
             <div class="font-bold text-xs text-gray-800 dark:text-gray-200 mb-1">${esc(r.name)}</div>
             <div class="flex gap-1 text-[10px] font-bold">
-              <span class="badge-hadir px-2 py-0.5 rounded">H:${r.hadir}</span>
-              <span class="badge-sakit px-2 py-0.5 rounded">S:${r.sakit}</span>
-              <span class="badge-izin px-2 py-0.5 rounded">I:${r.izin}</span>
-              <span class="badge-alfa px-2 py-0.5 rounded">A:${r.alfa}</span>
+              <span class="badge-hadir px-2 py-1 rounded">Hadir ${r.hadir}</span>
+              <span class="badge-sakit px-2 py-1 rounded">Sakit ${r.sakit}</span>
+              <span class="badge-izin px-2 py-1 rounded">Izin ${r.izin}</span>
+              <span class="badge-alfa px-2 py-1 rounded">Alfa ${r.alfa}</span>
             </div>
           </div>`).join('')}
         </div>
@@ -1440,18 +1507,15 @@ function viewRekap() {
       <button onclick="S.rekapTab='kehadiran';loadReportData()" class="flex-1 py-1 text-xs font-bold rounded-lg ${S.rekapTab==='kehadiran'?'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300':'text-gray-500'}">Kehadiran</button>
       <button onclick="S.rekapTab='setoran';loadReportData()" class="flex-1 py-1 text-xs font-bold rounded-lg ${S.rekapTab==='setoran'?'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300':'text-gray-500'}">Sesi Baca (Setoran)</button>
     </div>
-    <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
-      ${S.rekapTab==='kehadiran'?`
-        <div class="flex flex-col sm:flex-row gap-2 mb-3">
-          <div class="flex items-center gap-1 flex-1"><span class="text-xs font-bold">Dari:</span><input type="date" value="${S.rekapStart}" onchange="S.rekapStart=this.value" class="flex-1 border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600"></div>
-          <div class="flex items-center gap-1 flex-1"><span class="text-xs font-bold">Ke:</span><input type="date" value="${S.rekapEnd}" onchange="S.rekapEnd=this.value" class="flex-1 border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600"></div>
-          <button onclick="S.rekapView==='kalender'?loadCalendar():loadRekap()" class="bg-blue-500 text-white px-4 py-2 rounded text-sm font-bold">Cari</button>
-        </div>
-      `:`
-        <div class="flex flex-col sm:flex-row gap-2 mb-3"><label class="flex-1 text-xs font-bold">Dari<input type="date" value="${S.rekapStart}" onchange="S.rekapStart=this.value" class="mt-1 w-full border rounded-lg p-2 text-sm dark:bg-gray-700"></label><label class="flex-1 text-xs font-bold">Sampai<input type="date" value="${S.rekapEnd}" onchange="S.rekapEnd=this.value" class="mt-1 w-full border rounded-lg p-2 text-sm dark:bg-gray-700"></label></div><button onclick="loadRekapSetoran()" class="w-full bg-blue-600 text-white py-3 rounded-xl text-sm font-bold mb-3" ${S.reportLoading?'disabled':''}>${S.reportLoading?'Memuat laporan…':'Tampilkan setoran pada periode ini'}</button>
-      `}
-      ${content}
-    </div>
+    <section class="app-report-panel">
+      <div class="app-report-heading"><div><span class="app-eyebrow">LAPORAN KELOMPOK</span><h2 class="app-page-title">${S.rekapTab==='kehadiran'?'Rekap kehadiran':'Catatan pembelajaran'}</h2><p class="app-page-subtitle">Lingkup: <b>${esc(S.filterKelas||'Semua kelas yang dapat diakses')}</b> · Periode ${esc(S.rekapStart)} s/d ${esc(S.rekapEnd)}</p></div></div>
+      <div class="app-report-period"><span class="app-field-label">Periode cepat</span><div class="app-quick-range-row"><button type="button" class="app-quick-range" onclick="setQuickDateRange('laporan','7d')">7 hari</button><button type="button" class="app-quick-range" onclick="setQuickDateRange('laporan','30d')">30 hari</button><button type="button" class="app-quick-range" onclick="setQuickDateRange('laporan','month')">Bulan ini</button></div>
+        <div class="grid grid-cols-2 gap-2"><label class="app-field-label">Dari<input type="date" value="${S.rekapStart}" onchange="changeReportDate('start',this.value)" class="app-input"></label><label class="app-field-label">Sampai<input type="date" value="${S.rekapEnd}" onchange="changeReportDate('end',this.value)" class="app-input"></label></div>
+      </div>
+      <button type="button" onclick="S.rekapTab==='kehadiran'?(S.rekapView==='kalender'?loadCalendar():loadRekap()):loadRekapSetoran()" class="app-primary-action app-report-submit" ${S.reportLoading?'disabled':''}>${S.reportLoading?'Memuat laporan…':S.rekapTab==='kehadiran'?'Tampilkan rekap kehadiran':'Tampilkan catatan pembelajaran'}</button>
+    </section>
+    <div class="app-report-results">${content}</div>
+    </div>`;
   `;
 }
 
@@ -1479,7 +1543,8 @@ function viewRapor() {
   const ownId = currentStudentId();
   if (isStudentSession() && !ownId) return `<div class="bg-white dark:bg-gray-800 p-4 rounded-xl"><h2 class="font-bold mb-2">Rapor Mutabaah</h2><p class="text-sm text-red-600">Akun ini belum terhubung dengan ID santri. Hubungi admin untuk memperbaiki relasi akun.</p></div>`;
   if (isStudentSession()) S.raporStudent = String(ownId);
-  let opts = isStudentSession() ? `<option value="${esc(ownId)}">${esc(S.user.data.name || 'Rapor Saya')}</option>` : `<option value="">-- Pilih --</option>` + S.students.map(s=>`<option value="${s.id}" ${S.raporStudent==s.id?'selected':''}>${esc(s.name)}</option>`).join('');
+  const raporStudents=isStudentSession()?[]:(S.filterKelas?S.students.filter(student=>String(student.kelas||'').trim()===String(S.filterKelas).trim()):S.students);
+  let opts = isStudentSession() ? `<option value="${esc(ownId)}">${esc(S.user.data.name || 'Rapor Saya')}</option>` : `<option value="">Pilih santri</option>` + raporStudents.map(s=>`<option value="${s.id}" ${S.raporStudent==s.id?'selected':''}>${esc(s.name)}</option>`).join('');
   let h = '';
   if(S.raporData) {
     const r = S.raporData;
@@ -1551,15 +1616,16 @@ function viewRapor() {
       <div class="flex gap-2 no-print"><button onclick="window.print()" class="flex-1 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-white font-bold py-2 rounded-lg text-sm">Print</button><button onclick="shareWA()" class="flex-1 bg-green-500 text-white font-bold py-2 rounded-lg text-sm">Share WA</button></div>
     </div>`;
   }
-  return `<div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mb-3"><h2 class="font-bold mb-2">📝 Rapor</h2>
-  <div class="space-y-2 mb-2">
-    ${isStudentSession() ? `<div class="border rounded p-3 text-sm bg-gray-50 dark:bg-gray-700">Rapor untuk: <b>${esc(S.user.data.name || 'Santri')}</b></div>` : `<select aria-label="Pilih santri untuk rapor" onchange="S.raporStudent=this.value;S.raporData=null;if(this.value)loadRapor()" class="w-full border p-2 text-sm rounded dark:bg-gray-700 dark:border-gray-600">${opts}</select>`}
-    <div class="flex gap-2">
-      <input type="date" aria-label="Tanggal awal rapor" value="${S.raporStart}" onchange="S.raporStart=this.value;S.raporData=null" class="flex-1 border p-2 text-sm rounded dark:bg-gray-700 dark:border-gray-600">
-      <input type="date" aria-label="Tanggal akhir rapor" value="${S.raporEnd}" onchange="S.raporEnd=this.value;S.raporData=null" class="flex-1 border p-2 text-sm rounded dark:bg-gray-700 dark:border-gray-600">
+  const raporQuickRanges=`<div class="app-quick-range-row"><button type="button" class="app-quick-range" onclick="setQuickDateRange('rapor','7d')">7 hari</button><button type="button" class="app-quick-range" onclick="setQuickDateRange('rapor','30d')">30 hari</button><button type="button" class="app-quick-range" onclick="setQuickDateRange('rapor','month')">Bulan ini</button></div>`;
+  return `<section class="app-report-panel mb-3">
+    <div class="app-report-heading"><div><span class="app-eyebrow">LAPORAN INDIVIDU</span><h2 class="app-page-title">Rapor santri</h2><p class="app-page-subtitle">Pilih santri dan periode, lalu tampilkan rapor untuk dicetak atau dibagikan.</p></div></div>
+    ${isStudentSession() ? `<div class="app-selected-student">Rapor untuk <b>${esc(S.user.data.name || 'Santri')}</b></div>` : `<label class="app-field-label">Santri<select aria-label="Pilih santri untuk rapor" onchange="selectRaporStudent(this.value,true)" class="app-select">${opts}</select></label>`}
+    <div class="app-report-period"><span class="app-field-label">Periode laporan</span>${raporQuickRanges}
+      <div class="grid grid-cols-2 gap-2"><label class="app-field-label">Dari<input type="date" aria-label="Tanggal awal rapor" value="${S.raporStart}" onchange="changeRaporPeriod('start',this.value)" class="app-input"></label><label class="app-field-label">Sampai<input type="date" aria-label="Tanggal akhir rapor" value="${S.raporEnd}" onchange="changeRaporPeriod('end',this.value)" class="app-input"></label></div>
     </div>
-  </div>
-  <button onclick="loadRapor()" class="w-full bg-blue-500 text-white font-bold py-2 rounded">Tampilkan</button></div>${h}`;
+    <button type="button" onclick="loadRapor()" ${(!S.raporStudent&&!isStudentSession())||S.reportLoading?'disabled':''} class="app-primary-action app-report-submit">${S.reportLoading?'Memuat rapor…':'Tampilkan rapor'}</button>
+    ${!isStudentSession()&&!S.raporStudent?'<p class="app-inline-hint">Pilih kelas di filter atas untuk mempersempit daftar santri, atau pilih langsung dari daftar.</p>':''}
+  </section>${h}`;
 }
 async function shareWA() { 
   if(!S.raporStudent) return showToast('Pilih santri terlebih dahulu','warn');
@@ -2055,6 +2121,13 @@ function changeClassFilter(nextClass) {
     S.progressData=null;
     S.reportLoading=false;
   }
+  if(S.view==='rapor') {
+    const selectedRaporStudent=S.students.find(student=>String(student.id)===String(S.raporStudent));
+    if(nextClass && selectedRaporStudent && String(selectedRaporStudent.kelas||'').trim()!==String(nextClass).trim()) S.raporStudent='';
+    raporLoadVersion++;
+    S.raporData=null;
+    S.reportLoading=false;
+  }
   S.absenPage=S.setoranPage=S.poinPage=S.santriPage=S.progressPage=S.sessionPage=0;
   if(S.view==='sesi') {
     S.sessionDraftDirty=false; S.sessionDraftRestored=false;
@@ -2169,12 +2242,21 @@ function viewProgress(fS) {
 }
 async function loadReportData() {
   if (!S.rekapStart||!S.rekapEnd||S.rekapStart>S.rekapEnd) return showToast('Rentang tanggal laporan tidak valid.','warn');
+  const requestVersion=++reportLoadVersion;
+  const tab=S.rekapTab, start=S.rekapStart, end=S.rekapEnd, kelas=S.filterKelas;
   S.reportLoading=true; render();
   try {
-    if(S.rekapTab==='kehadiran') S.rekapData=await api('getRekapKehadiran',S.rekapStart,S.rekapEnd,S.filterKelas);
-    else S.rekapSetoranData=await api('getRekapSetoran',S.rekapStart,S.rekapEnd,S.filterKelas);
-  } catch(e) { showToast(e.message||'Laporan gagal dimuat.','error'); }
-  finally { S.reportLoading=false; render(); }
+    const result=tab==='kehadiran'
+      ? await api('getRekapKehadiran',start,end,kelas)
+      : await api('getRekapSetoran',start,end,kelas);
+    if(requestVersion!==reportLoadVersion||tab!==S.rekapTab||start!==S.rekapStart||end!==S.rekapEnd||kelas!==S.filterKelas) return;
+    if(tab==='kehadiran') S.rekapData=result||[];
+    else S.rekapSetoranData=result||[];
+  } catch(e) {
+    if(requestVersion===reportLoadVersion) showToast(e.message||'Laporan gagal dimuat.','error');
+  } finally {
+    if(requestVersion===reportLoadVersion) { S.reportLoading=false; render(); }
+  }
 }
 
 // PWA: manifest and service worker enable installability on HTTPS hosting.
