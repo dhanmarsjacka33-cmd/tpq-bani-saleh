@@ -288,7 +288,10 @@ if (!html.includes("navBtn('progres','👥 Santri')") ||
 if (!appScript.includes('function openPointsForStudent(') || !appScript.includes('Beri poin')) {
   throw new Error('Aksi poin cepat dari profil santri tidak tersedia.');
 }
-if (!appScript.includes('const chunkSize = 500;') || !backend.includes('let endRow = pointLastRow;')) {
+if (!backend.includes('const chunkSize = 500;') ||
+    !backend.includes('let endRow = pointLastRow;') ||
+    !backend.includes('getRange(startRow, 1, endRow - startRow + 1, 5)') ||
+    !backend.includes('for (let i = data.length - 1; i >= 0; i--)')) {
   throw new Error('Riwayat poin belum memakai pembacaan bertahap dari baris terbaru.');
 }
 if (!appScript.includes('function updateCustomPointPreview(')) {
