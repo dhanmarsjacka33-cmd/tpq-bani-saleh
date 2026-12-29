@@ -462,11 +462,15 @@ async function loadDashboard() {
     S.dashboard = d; dashCache.data = d; dashCache.ts = Date.now();
   } catch(e){}
 }
+let attendanceLoadVersion = 0;
 async function loadAbsensi() {
+  const loadVersion=++attendanceLoadVersion;
+  const requestedDate=S.absenTanggal;
   S.absenLoading = true; S.absenError = ''; S.absenData = {};
   S.students.forEach(s => { S.absenData[s.id] = {status:'',keterangan:''}; });
   try {
-    const rows = await api('getAttendanceByDate', S.absenTanggal);
+    const rows = await api('getAttendanceByDate', requestedDate);
+    if(loadVersion!==attendanceLoadVersion || requestedDate!==S.absenTanggal) return false;
     (rows || []).forEach(x => { if (S.absenData[x.studentId]) S.absenData[x.studentId] = {status:x.status || '',keterangan:x.keterangan || ''}; });
     S.absenLoading = false;
     if (S.view==='sesi' && S.filterKelas) {
@@ -477,6 +481,7 @@ async function loadAbsensi() {
     }
     return true;
   } catch(e) {
+    if(loadVersion!==attendanceLoadVersion || requestedDate!==S.absenTanggal) return false;
     S.absenLoading = false; S.absenError = e.message || 'Gagal memuat presensi.';
     if (S.view==='sesi' && S.filterKelas) S.sessionDraftRestored=restoreSessionDraft();
     showToast('Presensi gagal dimuat: ' + S.absenError, 'error');
