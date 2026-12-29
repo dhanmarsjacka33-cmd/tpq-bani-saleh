@@ -18,7 +18,10 @@ const requiredFunctions = [
   'saveUserAccount', 'deleteUserAccount', 'openStudentEditor',
   'openUserEditor', 'loadReportData',
   'canonicalStudentProgram', 'isIqraStudent', 'isQuranStudent',
-  'getFilteredSantriManagementRows', 'renderIqraDistribution', 'markAttendanceForProgram'
+  'getFilteredSantriManagementRows', 'renderIqraDistribution', 'markAttendanceForProgram',
+  'sessionDraftKey', 'persistSessionDraft', 'restoreSessionDraft', 'changeClassFilter',
+  'changeSessionDate', 'isSessionMaterialMatch', 'getSessionMaterialCandidates',
+  'applySessionMaterialToPresent', 'discardSessionDraft'
 ];
 for (const name of requiredFunctions) {
   if (!new RegExp('function\\s+' + name + '\\s*\\(').test(appScript)) {
@@ -41,7 +44,7 @@ for (const route of ['sesi','progres','laporan']) {
   if (!html.includes("S.view==='" + route + "'")) throw new Error('Route tidak terpasang: ' + route);
 }
 if (!html.includes("idempotencyKey('session_setoran'") ||
-    !html.includes("idempotencyKey('points_individual'") ||
+    (!html.includes("idempotencyKey('points_multi'") || !html.includes("idempotencyKey('points_custom'")) ||
     !html.includes("idempotencyKey('setoran_individual'")) {
   throw new Error('Perlindungan retry transaksi belum lengkap.');
 }
@@ -53,11 +56,56 @@ if (html.includes(leakedPinPattern)) throw new Error('PIN tidak boleh dimasukkan
 // Production styling and rendering safeguards.
 if (html.includes('cdn.tailwindcss.com')) throw new Error('Tailwind runtime CDN must not be loaded in production.');
 if (!html.includes('href="./styles.css"')) throw new Error('Local stylesheet is not linked.');
-if (serviceWorker.includes('tpq-bani-saleh-v7') === false || !serviceWorker.includes("'./styles.css'")) {
-  throw new Error('Service worker must cache the local stylesheet with cache v7.');
+if (serviceWorker.includes('tpq-bani-saleh-v9') === false || !serviceWorker.includes("'./styles.css'")) {
+  throw new Error('Service worker must cache the local stylesheet with cache v8.');
 }
 if (!html.includes('setTimeout(() => renderMainOnly(), 120)')) throw new Error('Search must update only the main content region.');
 if (!html.includes('S.rosterVersion || 0')) throw new Error('App shell reuse key must use roster version.');
+if (!appScript.includes('changeClassFilter(this.value)') || !appScript.includes("S.view==='sesi'?'disabled':''")) {
+  throw new Error('Sesi wajib meminta satu kelas dan tidak boleh menawarkan Semua kelas.');
+}
+if (!appScript.includes('localStorage.setItem(sessionDraftKey()') || !appScript.includes("window.addEventListener('beforeunload'") || !appScript.includes("document.addEventListener('visibilitychange'")) {
+  throw new Error('Draft sesi harus disimpan dan dipulihkan ketika aplikasi ditinggalkan atau disembunyikan.');
+}
+if (!appScript.includes("student.jenisIqra") || !appScript.includes('Number(student.jilidIqra)===Number(S.setoranData.jilid)') || !appScript.includes('S.sessionGroupProgram')) {
+  throw new Error('Materi massal belum dibatasi oleh jenis buku, jilid, dan program.');
+}
+if (!appScript.includes("const unrated=selected.filter") || !appScript.includes("status:value.status")) {
+  throw new Error('Hasil penilaian wajib dipilih dan tidak boleh default Lancar.');
+}
+if (/getSheetOrThrow\('LOG_(?:KEHADIRAN|SETORAN|POIN)'\)\.getDataRange\(\)\.getValues\(\)/.test(backend)) {
+  throw new Error('Pembacaan log harus membatasi kolom yang diperlukan, bukan seluruh rentang sheet.');
+}
+if (!backend.includes("beginIdempotentAction('setoran_batch', requestId, {entries, sessionClass:expectedClass})")) {
+  throw new Error('Idempotency batch harus mengikat request ke kelas sesi.');
+}
+if (!backend.includes('function normalizeStudentProgram_(value)') ||
+    !backend.includes('normalizeStudentProgram_(p.program)') ||
+    !backend.includes('if(!program) throw new Error(\'Pilih program belajar santri.\')')) {
+  throw new Error('Backend harus memvalidasi program santri yang terstruktur.');
+}
+if (!backend.includes('payload.kelas') || !backend.includes('safeStr(student.kelas).trim()!==expectedClass') || !backend.includes('function saveSetoranBatch(token, entries, requestId, sessionClass)')) {
+  throw new Error('Backend belum mengunci transaksi sesi pada satu kelas.');
+}
+if (!backend.includes("const rating=safeStr(entry.status).trim()") || !backend.includes("includes(rating)")) {
+  throw new Error('Backend harus menolak penilaian kosong atau tidak dikenal.');
+}
+if (!manifest.shortcuts || manifest.shortcuts.length!==2 || !manifest.shortcuts.some(item=>item.url==='./index.html#sesi') || !manifest.shortcuts.some(item=>item.url==='./index.html#laporan')) {
+  throw new Error('Pintasan PWA harus sesuai dengan halaman Sesi dan Laporan.');
+}
+if (!html.includes('class="app-session-attendance-card"') || !css.includes('.app-session-attendance-card .status-btn{min-height:44px')) {
+  throw new Error('Tombol presensi sesi harus memiliki target sentuh minimal 44 px.');
+}
+if (!css.includes('font-size:12px !important') || !css.includes('min-height:44px')) {
+  throw new Error('Ukuran teks dan target sentuh sesi perlu memenuhi batas minimum.');
+}
+if (!appScript.includes("programOptions=[['','Belum diatur']") ||
+    !appScript.includes("const showIqra=programValue==='Iqra'") ||
+    !appScript.includes("const iqraForm=showIqra?") ||
+    !appScript.includes("Informasi tambahan dan wali santri") ||
+    !appScript.includes('changeEditingSantriProgram(this.value)')) {
+  throw new Error('Form santri harus memakai pilihan program, penempatan Iqra kondisional, dan detail wali progresif.');
+}
 if (!html.includes('function renderSessionStudentCard') || !html.includes('function toggleSessionEntryEdit')) {
   throw new Error('Compact session cards and on-demand detail editor are required.');
 }
@@ -113,6 +161,44 @@ helpers.markAttendanceForProgram('Iqra');
 if (confirmCalls !== 1 || Object.keys(testState.absenData).length !== 2 ||
     testState.absenData[1].status !== 'Hadir' || testState.absenData[2].status !== 'Hadir') {
   throw new Error('Aksi massal Iqra tidak memilih santri berdasarkan Program.');
+}
+
+const sessionMatchStart=appScript.indexOf('function isSessionMaterialMatch(');
+const sessionMatchEnd=appScript.indexOf('function sessionMaterialGroupSelector(',sessionMatchStart);
+if(sessionMatchStart<0||sessionMatchEnd<0) throw new Error('Filter materi sesi tidak dapat diuji.');
+const sessionMatchSource=appScript.slice(sessionMatchStart,sessionMatchEnd);
+const sessionState={
+  sessionMaterial:{tipe:'Bacaan',subTipe:'Iqra Hitam'},
+  setoranData:{jilid:'2'},
+  sessionGroupProgram:''
+};
+const sessionMatchHelpers=new Function('S','isIqraStudent','isQuranStudent','canonicalStudentProgram',
+  sessionMatchSource+'\nreturn {isSessionMaterialMatch,getSessionMaterialCandidates};'
+)(sessionState,helpers.isIqraStudent,helpers.isQuranStudent,helpers.canonicalStudentProgram);
+const sampleSessionStudents=[
+  {id:11,program:'Iqra',jenisIqra:'Iqra Hitam',jilidIqra:'2'},
+  {id:12,program:'Iqra',jenisIqra:'Iqra Hijau',jilidIqra:'2'},
+  {id:13,program:'Iqra',jenisIqra:'Iqra Hitam',jilidIqra:'3'},
+  {id:14,program:'Tahsin'}
+];
+const onlyBlackLevelTwo=sessionMatchHelpers.getSessionMaterialCandidates(sampleSessionStudents);
+if(onlyBlackLevelTwo.length!==1||onlyBlackLevelTwo[0].id!==11) {
+  throw new Error('Materi Iqra massal harus tepat memilih jenis buku dan jilid yang sesuai.');
+}
+sessionState.sessionMaterial={tipe:'Bacaan',subTipe:'Al-Quran'};
+sessionState.sessionGroupProgram='';
+const quranCandidates=sessionMatchHelpers.getSessionMaterialCandidates([{id:21,program:'Tahsin'}]);
+if(quranCandidates.length!==1||quranCandidates[0].id!==21||sessionState.sessionGroupProgram!=='Tahsin') {
+  throw new Error('Program awal Al-Quran harus dipilih sebelum jumlah kandidat dihitung.');
+}
+sessionState.sessionGroupProgram='Tahsin';
+const quranCandidatesScoped=sessionMatchHelpers.getSessionMaterialCandidates([
+  {id:21,program:'Tahsin'},
+  {id:22,program:'Tahfidz'},
+  {id:23,program:'Iqra'}
+]);
+if(quranCandidatesScoped.length!==1||quranCandidatesScoped[0].id!==21) {
+  throw new Error('Materi Al-Quran massal harus dibatasi ke program yang dipilih.');
 }
 
 const validatorStart = backend.indexOf('function validateIqraPlacement_(');
@@ -173,5 +259,45 @@ for (const [label, foreground, background] of contrastPairs) {
 for (const selector of ['.bg-blue-500{background-color:#304da9}', '.bg-green-500,.bg-emerald-600{background-color:#12634b}', '.bg-amber-400,.bg-amber-500{background-color:#805000}']) {
   if (!css.includes(selector)) throw new Error('Warna tombol aksi belum memakai warna kontras tinggi.');
 }
+
+const pointSubmitStart=appScript.indexOf('async function submitPoin() {');
+const pointSubmitEnd=appScript.indexOf('async function submitSetoran(e) {',pointSubmitStart);
+if(pointSubmitStart<0||pointSubmitEnd<0) throw new Error('Alur penyimpanan poin cepat tidak ditemukan.');
+const pointSubmitSource=appScript.slice(pointSubmitStart,pointSubmitEnd);
+if(pointSubmitSource.includes('loadData(')) throw new Error('Penyimpanan poin tidak boleh memuat ulang seluruh roster.');
+for (const label of ['togglePointStudent','selectPointStudents','selectPointRule','openPointsForStudent','Hadir hari ini','Berikan poin']) {
+  if (!appScript.includes(label)) throw new Error('Kontrol poin cepat tidak tersedia: '+label);
+}
+if (!pointSubmitSource.includes('api(action, ...args)') ||
+    !pointSubmitSource.includes("idempotencyKey('points_multi'") ||
+    !pointSubmitSource.includes("idempotencyKey('points_custom'")) {
+  throw new Error('Poin harus memakai endpoint batch dan idempotensi.');
+}
+const pointUiStart = appScript.indexOf('function viewPoin(fS) {');
+const pointUiEnd = appScript.indexOf('function getSetoranDraft(student) {', pointUiStart);
+if (pointUiStart < 0 || pointUiEnd < 0) throw new Error('UI apresiasi poin tidak ditemukan.');
+const pointUiSource = appScript.slice(pointUiStart, pointUiEnd);
+if (appScript.includes('function viewPoinIndividual(') || pointUiSource.includes('Massal (Lama)')) {
+  throw new Error('Tampilan input poin lama masih aktif.');
+}
+if (!html.includes("navBtn('progres','👥 Santri')") ||
+    !html.includes("bottomNavBtn('progres','♙','Santri')") ||
+    !html.includes("bottomNavBtn('sesi','🧭','Kegiatan')")) {
+  throw new Error('Navigasi utama harus memuat Beranda, Kegiatan, Santri, dan Laporan.');
+}
+if (!appScript.includes('function openPointsForStudent(') || !appScript.includes('Beri poin')) {
+  throw new Error('Aksi poin cepat dari profil santri tidak tersedia.');
+}
+if (!backend.includes('const chunkSize = 500;') ||
+    !backend.includes('let endRow = pointLastRow;') ||
+    !backend.includes('getRange(startRow, 1, endRow - startRow + 1, 5)') ||
+    !backend.includes('for (let i = data.length - 1; i >= 0; i--)')) {
+  throw new Error('Riwayat poin belum memakai pembacaan bertahap dari baris terbaru.');
+}
+if (!appScript.includes('function updateCustomPointPreview(')) {
+  throw new Error('Ringkasan input poin khusus harus diperbarui langsung saat mengetik.');
+}
+if (!serviceWorker.includes('tpq-bani-saleh-v9')) throw new Error('Service worker cache harus dinaikkan ke v9.');
+
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 

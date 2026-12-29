@@ -25,16 +25,16 @@
   ],
   "shortcuts": [
     {
-      "name": "Absen & Poin",
-      "short_name": "Absen",
-      "url": "./index.html#absen",
-      "description": "Langsung buka menu absen"
+      "name": "Sesi Pembelajaran",
+      "short_name": "Sesi",
+      "url": "./index.html#sesi",
+      "description": "Langsung membuka alur presensi dan pembelajaran"
     },
     {
-      "name": "Scan QR",
-      "short_name": "QR",
-      "url": "./index.html#qr",
-      "description": "Langsung buka scanner QR"
+      "name": "Laporan",
+      "short_name": "Laporan",
+      "url": "./index.html#laporan",
+      "description": "Langsung membuka laporan TPQ"
     }
   ]
 }
