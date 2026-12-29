@@ -44,7 +44,7 @@ for (const route of ['sesi','progres','laporan']) {
   if (!html.includes("S.view==='" + route + "'")) throw new Error('Route tidak terpasang: ' + route);
 }
 if (!html.includes("idempotencyKey('session_setoran'") ||
-    !html.includes("idempotencyKey('points_individual'") ||
+    (!html.includes("idempotencyKey('points_multi'") || !html.includes("idempotencyKey('points_custom'")) ||
     !html.includes("idempotencyKey('setoran_individual'")) {
   throw new Error('Perlindungan retry transaksi belum lengkap.');
 }
