@@ -86,6 +86,17 @@ if (!appScript.includes("S.sessionStep='attendance'; S.sessionAttendanceSaved=fa
     !appScript.includes("S.sessionEntries={}; S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionResultCount=0; S.sessionPage=0;")) {
   throw new Error('Nomor halaman sesi harus kembali ke awal ketika tanggal, draft, atau langkah sesi berubah.');
 }
+// Live readiness updates after typing without re-rendering the active input (preserves keyboard focus).
+if (!appScript.includes('function refreshSessionSaveReadiness()') ||
+    !appScript.includes('refreshSessionSaveReadiness();') ||
+    !appScript.includes('[data-session-save-hint]') ||
+    !appScript.includes('[data-session-save-button]') ||
+    !appScript.includes("hint.classList.toggle('ready',ready)") ||
+    !appScript.includes('button.disabled=!ready||S.submitting||S.sessionSaving;') ||
+    !appScript.includes('data-session-save-hint aria-live="polite"') ||
+    !appScript.includes('data-session-save-button type="button"')) {
+  throw new Error('Indikator kelengkapan dan tombol simpan harus diperbarui langsung saat detail diketik tanpa kehilangan fokus input.');
+}
 // Session attendance bulk completion only fills unmarked students and reset requires explicit confirmation.
 if (!appScript.includes('function markRemainingSessionAttendancePresent()') ||
     !appScript.includes('function clearVisibleSessionAttendance()') ||
