@@ -120,6 +120,18 @@ if (!appScript.includes("const reportScope=S.rekapTab==='kehadiran'&&S.rekapView
     !appScript.includes('Lingkup: <b>${esc(reportScope)}</b>')) {
   throw new Error('Lingkup kalender kehadiran harus menjelaskan bahwa datanya merupakan gabungan semua kelas yang dapat diakses.');
 }
+// Student admin entry should reuse existing class names, allow new groups and keep save actions reachable.
+if (!appScript.includes('function getStudentClassOptions()') ||
+    !appScript.includes('list="tpq-student-class-options"') ||
+    !appScript.includes('id="tpq-student-class-options"') ||
+    !appScript.includes('Pilih kelompok yang sudah ada agar penulisan konsisten.') ||
+    !appScript.includes("!data.id?'autofocus':''") ||
+    !appScript.includes('class="app-student-editor-footer"') ||
+    !css.includes('.app-student-editor-footer{') ||
+    !css.includes('env(safe-area-inset-bottom)') ||
+    !appScript.includes('inputmode="tel" autocomplete="tel"')) {
+  throw new Error('Form santri harus mendukung pilihan kelompok cepat, fokus awal, input sesuai jenis data, dan tombol simpan yang selalu terjangkau.');
+}
 const knownApi = new Set([
   'loginAdmin','loginSantri','logoutUser','getInitialData','getDashboardData','getHomeData',
   'saveAttendance','getAttendanceByDate','getRekapKehadiran','getCalendarData',
@@ -148,8 +160,8 @@ if (html.includes(leakedPinPattern)) throw new Error('PIN tidak boleh dimasukkan
 // Production styling and rendering safeguards.
 if (html.includes('cdn.tailwindcss.com')) throw new Error('Tailwind runtime CDN must not be loaded in production.');
 if (!html.includes('href="./styles.css"')) throw new Error('Local stylesheet is not linked.');
-if (serviceWorker.includes('tpq-bani-saleh-v10') === false || !serviceWorker.includes("'./styles.css'")) {
-  throw new Error('Service worker must cache the local stylesheet with cache v10.');
+if (serviceWorker.includes('tpq-bani-saleh-v11') === false || !serviceWorker.includes("'./styles.css'")) {
+  throw new Error('Service worker must cache the local stylesheet with cache v11.');
 }
 if (!html.includes('setTimeout(() => renderMainOnly(), 120)')) throw new Error('Search must update only the main content region.');
 if (!html.includes('S.rosterVersion || 0')) throw new Error('App shell reuse key must use roster version.');
@@ -392,7 +404,7 @@ if (!backend.includes('const chunkSize = 500;') ||
 if (!appScript.includes('function updateCustomPointPreview(')) {
   throw new Error('Ringkasan input poin khusus harus diperbarui langsung saat mengetik.');
 }
-if (!serviceWorker.includes('tpq-bani-saleh-v10')) throw new Error('Service worker cache harus dinaikkan ke v10.');
+if (!serviceWorker.includes('tpq-bani-saleh-v11')) throw new Error('Service worker cache harus dinaikkan ke v11.');
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
