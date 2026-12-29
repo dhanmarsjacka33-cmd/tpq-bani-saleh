@@ -147,3 +147,5 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 - Kontrol status, tanggal, dan aksi massal pada halaman Absensi terkunci saat data sedang dimuat atau disimpan agar isi layar tidak berubah di tengah penyimpanan.
 
 - Cache PWA dinaikkan ke v14 agar halaman Absensi yang diperbarui ikut dimuat ulang pada instalasi aplikasi.
+
+- Pada halaman Absensi, ketika pencarian aktif, aplikasi kini menegaskan bahwa aksi massal dan simpan hanya mencakup santri yang cocok dengan pencarian; cache PWA dinaikkan ke v15.
