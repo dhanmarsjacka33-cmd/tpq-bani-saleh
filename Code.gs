@@ -996,7 +996,7 @@ function saveSetoranBatch(token, entries, requestId, sessionClass) {
   if (sessionClass!==undefined && !expectedClass) throw new Error('Pilih satu kelas untuk sesi pembelajaran.');
   if (!Array.isArray(entries) || !entries.length || entries.length > 1000) throw new Error('Data setoran tidak valid.');
   return withLock(() => {
-    const transaction = beginIdempotentAction('setoran_batch', requestId, entries);
+    const transaction = beginIdempotentAction('setoran_batch', requestId, {entries, sessionClass:expectedClass});
     if (transaction.cacheHit) return transaction.result;
     const sheet = getSheetOrThrow('LOG_SETORAN');
     const studentData = getSheetOrThrow('SANTRI').getDataRange().getValues();
