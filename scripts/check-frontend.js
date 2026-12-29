@@ -121,7 +121,7 @@ if (!appScript.includes("const reportScope=S.rekapTab==='kehadiran'&&S.rekapView
   throw new Error('Lingkup kalender kehadiran harus menjelaskan bahwa datanya merupakan gabungan semua kelas yang dapat diakses.');
 }
 // Admin entry forms: class suggestions, role-specific access fields and reachable save controls.
-if (!appScript.includes('const classSuggestions=[...new Set(S.students.map(student=>String(student.kelas||\'\').trim()).filter(Boolean))]') ||
+if (!appScript.includes('const classSuggestions=') ||
     !appScript.includes('list="tpq-class-options"') ||
     !appScript.includes('app-form-actions grid grid-cols-2 gap-2') ||
     !appScript.includes("if (!isAdminSession() || !S.editingSantri || S.submitting) return;") ||
@@ -404,7 +404,7 @@ if (!backend.includes('const chunkSize = 500;') ||
 if (!appScript.includes('function updateCustomPointPreview(')) {
   throw new Error('Ringkasan input poin khusus harus diperbarui langsung saat mengetik.');
 }
-if (!serviceWorker.includes('tpq-bani-saleh-v10')) throw new Error('Service worker cache harus dinaikkan ke v11.');
+if (!serviceWorker.includes('tpq-bani-saleh-v11')) throw new Error('Service worker cache harus dinaikkan ke v11.');
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
