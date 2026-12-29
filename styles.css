@@ -908,3 +908,19 @@ button:disabled{opacity:.48}
   .app-entry-status{min-height:44px;font-size:11px}
   .app-session-student-copy b{font-size:13px}
 }
+
+
+/* Put the actionable detail field first and keep the editor easy to reach on phones. */
+.app-session-editor{gap:9px}
+.app-session-editor .app-field-label{gap:6px}
+.app-session-editor .app-field-label .app-input,
+.app-session-editor .app-field-label .app-select{min-height:46px;font-size:14px}
+.app-session-editor input:focus{
+  outline:3px solid var(--tpq-primary-soft);
+  border-color:var(--tpq-primary)
+}
+.app-session-editor input[id^="session-detail-"]{scroll-margin-block:14px}
+.app-entry-edit{min-width:82px;min-height:44px;font-size:11px}
+@media(max-width:380px){
+  .app-entry-edit{min-width:76px;padding:8px;font-size:10px}
+}

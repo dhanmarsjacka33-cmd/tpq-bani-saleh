@@ -125,3 +125,7 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 
 
 - Indikator kelengkapan dan tombol Simpan pada catatan pembelajaran diperbarui langsung ketika guru mengetik detail, tanpa menggambar ulang kartu atau menghilangkan fokus keyboard.
+
+
+- Tombol "Isi detail" pada kartu santri langsung membuka editor dan memfokuskan kolom detail setoran, sehingga guru dapat langsung mengetik tanpa mengetuk kolom untuk kedua kalinya.
+- Kolom detail diletakkan sebelum pilihan jenis materi dan catatan opsional; ringkasan kartu diperbarui saat mengetik tanpa merender ulang kartu.
