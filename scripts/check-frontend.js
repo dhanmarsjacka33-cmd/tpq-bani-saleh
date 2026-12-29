@@ -73,6 +73,9 @@ if (!appScript.includes("student.jenisIqra") || !appScript.includes('Number(stud
 if (!appScript.includes("const unrated=selected.filter") || !appScript.includes("status:value.status")) {
   throw new Error('Hasil penilaian wajib dipilih dan tidak boleh default Lancar.');
 }
+if (/getSheetOrThrow\('LOG_(?:KEHADIRAN|SETORAN|POIN)'\)\.getDataRange\(\)\.getValues\(\)/.test(backend)) {
+  throw new Error('Pembacaan log harus membatasi kolom yang diperlukan, bukan seluruh rentang sheet.');
+}
 if (!backend.includes('payload.kelas') || !backend.includes('safeStr(student.kelas).trim()!==expectedClass') || !backend.includes('function saveSetoranBatch(token, entries, requestId, sessionClass)')) {
   throw new Error('Backend belum mengunci transaksi sesi pada satu kelas.');
 }
