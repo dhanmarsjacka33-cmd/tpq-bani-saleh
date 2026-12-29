@@ -468,9 +468,17 @@ async function loadAbsensi() {
   try {
     const rows = await api('getAttendanceByDate', S.absenTanggal);
     (rows || []).forEach(x => { if (S.absenData[x.studentId]) S.absenData[x.studentId] = {status:x.status || '',keterangan:x.keterangan || ''}; });
-    S.absenLoading = false; return true;
+    S.absenLoading = false;
+    if (S.view==='sesi' && S.filterKelas) {
+      S.sessionDraftRestored=restoreSessionDraft();
+      if (!S.sessionDraftRestored) {
+        S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionEntries={}; S.sessionDraftDirty=false;
+      }
+    }
+    return true;
   } catch(e) {
     S.absenLoading = false; S.absenError = e.message || 'Gagal memuat presensi.';
+    if (S.view==='sesi' && S.filterKelas) S.sessionDraftRestored=restoreSessionDraft();
     showToast('Presensi gagal dimuat: ' + S.absenError, 'error');
     return false;
   }
@@ -795,8 +803,8 @@ function render() {
             <span class="app-search-icon" aria-hidden="true">⌕</span>
             <input type="search" id="searchInput" value="${esc(S.searchTerm)}" placeholder="Cari nama santri" aria-label="Cari nama santri" oninput="handleSearchInput(this)" class="app-input">
           </div>
-          <select aria-label="Filter kelas" onchange="S.filterKelas=this.value;S.absenPage=S.setoranPage=S.poinPage=S.santriPage=S.sessionPage=0;if(S.view==='sesi'){S.sessionAttendanceSaved=false;S.sessionEntries={}}if(S.view==='rekap'||S.view==='laporan')loadReportData();else render()" class="app-select" style="flex:0 1 145px">
-            <option value="">Semua kelas</option>
+          <select aria-label="${S.view==='sesi'?'Kelas sesi':'Filter kelas'}" onchange="changeClassFilter(this.value)" class="app-select" style="flex:0 1 145px">
+            <option value="" ${!S.filterKelas?'selected':''} ${S.view==='sesi'?'disabled':''}>${S.view==='sesi'?'Pilih kelas':'Semua kelas'}</option>
             ${kList.map(k=>`<option value="${esc(k)}" ${S.filterKelas===k?'selected':''}>${esc(k)}</option>`).join('')}
           </select>
         </div>`}
@@ -858,14 +866,23 @@ async function goto(v) {
     S.view='dashboard'; S.moreSheetOpen=false;
     showToast('Menu administrasi hanya tersedia untuk admin.','warn'); render(); return;
   }
+  if (S.view==='sesi' && v!=='sesi' && S.sessionDraftDirty) {
+    persistSessionDraft();
+    if (!confirm('Ada pekerjaan sesi yang belum selesai. Draft disimpan di perangkat ini agar dapat dipulihkan saat kembali. Tetap pindah halaman?')) return;
+  }
   if (S.view==='setoran' && S.setoranData.studentIds.length && v!=='setoran' && !confirm('Ada setoran massal yang belum disimpan. Tetap pindah halaman?')) return;
   S.view=v; S.moreSheetOpen=false;
   if (v==='dashboard') {
     render();
     if (!isStudentSession()) { await loadDashboard(); render(); }
   } else if (v==='sesi') {
-    S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionEntries={}; S.sessionResultCount=0;
-    const pending=loadAbsensi(); render(); await pending; render();
+    S.sessionDraftRestored=false;
+    if (!S.filterKelas) {
+      S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionEntries={}; S.sessionDraftDirty=false;
+      render();
+    } else {
+      const pending=loadAbsensi(); render(); await pending; render();
+    }
   } else if (v==='progres') {
     if (isStudentSession()) S.progressStudent=String(currentStudentId()||'');
     render(); await loadStudentProgress();
