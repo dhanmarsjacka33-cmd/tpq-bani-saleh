@@ -113,3 +113,12 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 - Kelompok yang belum muncul di daftar tetap bisa ditambahkan melalui kolom kelompok lain, dipisahkan titik koma.
 - Daftar terpilih disimpan ke format kelas yang sama dengan backend saat ini; tidak ada perubahan skema atau API.
 - Cache PWA dinaikkan ke v12 untuk antarmuka penugasan kelas.
+
+
+## Efisiensi input sesi pembelajaran
+
+- Aksi massal presensi hanya mengisi santri yang statusnya masih kosong; status Sakit, Izin, dan Alfa yang telah dipilih tidak akan tertimpa.
+- Reset status hanya berlaku pada daftar yang sedang tampil dan meminta konfirmasi.
+- Tahap catatan pembelajaran menampilkan jumlah materi yang belum lengkap dan penilaian yang belum dipilih; tombol simpan hanya aktif ketika seluruh catatan terpilih lengkap.
+- Tombol detail santri dibuat lebih jelas dan target sentuh penilaian dibuat lebih mudah digunakan pada layar HP.
+- Cache PWA dinaikkan ke v13.

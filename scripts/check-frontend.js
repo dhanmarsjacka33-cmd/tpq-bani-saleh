@@ -78,6 +78,25 @@ if (!appScript.includes('const busy=!!(S.submitting||S.sessionSaving)') ||
     !appScript.includes("S.submitting||S.sessionSaving?'disabled':'')+' placeholder=\"Keterangan opsional\"")) {
   throw new Error('Kontrol input dan perubahan sesi harus terkunci saat penyimpanan berlangsung.');
 }
+// Session attendance bulk completion only fills unmarked students and reset requires explicit confirmation.
+if (!appScript.includes('function markRemainingSessionAttendancePresent()') ||
+    !appScript.includes('function clearVisibleSessionAttendance()') ||
+    !appScript.includes("const pending=target.filter(student=>!['Hadir','Sakit','Izin','Alfa'].includes((S.absenData[student.id]||{}).status||''))") ||
+    !appScript.includes("if(!confirm('Kosongkan status '+changed.length+' santri yang tampil?") ||
+    !appScript.includes("Tandai '+unmarkedVisible+' yang belum sebagai Hadir") ||
+    !appScript.includes('Reset status yang tampil')) {
+  throw new Error('Aksi massal presensi harus menjaga status yang sudah dipilih dan mengonfirmasi reset.');
+}
+// Session notes cannot be saved while any selected student lacks material detail or an individual rating.
+if (!appScript.includes('const selectedNeedsDetail=selected.filter(') ||
+    !appScript.includes('const selectedNeedsRating=selected.filter(') ||
+    !appScript.includes('const canSaveSessionNotes=selected.length>0&&!selectedNeedsDetail.length&&!selectedNeedsRating.length') ||
+    !appScript.includes('Belum siap · ') ||
+    !appScript.includes("!canSaveSessionNotes||S.submitting||S.sessionSaving?'disabled':''") ||
+    !css.includes('.app-session-save-hint.needs-work') ||
+    !css.includes('.app-session-bulk-actions{')) {
+  throw new Error('Validasi materi dan penilaian sesi harus terlihat sebelum tombol simpan diaktifkan.');
+}
 // Progres page should not auto-fetch an empty selection and must ignore stale student/period responses.
 if (!appScript.includes("if (S.progressStudent) await loadStudentProgress();") ||
     !appScript.includes('let progressLoadVersion=0;') ||
@@ -178,8 +197,8 @@ if (html.includes(leakedPinPattern)) throw new Error('PIN tidak boleh dimasukkan
 // Production styling and rendering safeguards.
 if (html.includes('cdn.tailwindcss.com')) throw new Error('Tailwind runtime CDN must not be loaded in production.');
 if (!html.includes('href="./styles.css"')) throw new Error('Local stylesheet is not linked.');
-if (serviceWorker.includes('tpq-bani-saleh-v12') === false || !serviceWorker.includes("'./styles.css'")) {
-  throw new Error('Service worker must cache the local stylesheet with cache v12.');
+if (serviceWorker.includes('tpq-bani-saleh-v13') === false || !serviceWorker.includes("'./styles.css'")) {
+  throw new Error('Service worker must cache the local stylesheet with cache v13.');
 }
 if (!html.includes('setTimeout(() => renderMainOnly(), 120)')) throw new Error('Search must update only the main content region.');
 if (!html.includes('S.rosterVersion || 0')) throw new Error('App shell reuse key must use roster version.');
@@ -228,7 +247,9 @@ if (!appScript.includes("programOptions=[['','Belum diatur']") ||
     !appScript.includes('changeEditingSantriProgram(this.value)')) {
   throw new Error('Form santri harus memakai pilihan program, penempatan Iqra kondisional, dan detail wali progresif.');
 }
-if (!html.includes('function renderSessionStudentCard') || !html.includes('function toggleSessionEntryEdit')) {
+if (!html.includes('function renderSessionStudentCard') || !html.includes('function toggleSessionEntryEdit') ||
+    !html.includes("value.editing?'Tutup':value.detail?'Ubah detail':'Isi detail'") ||
+    !html.includes('aria-label="Materi dan catatan ${esc(student.name)}"')) {
   throw new Error('Compact session cards and on-demand detail editor are required.');
 }
 if (html.includes('const ayatOptions=value=>')) throw new Error('Quran ayat form must not build large option dropdowns.');
@@ -422,7 +443,7 @@ if (!backend.includes('const chunkSize = 500;') ||
 if (!appScript.includes('function updateCustomPointPreview(')) {
   throw new Error('Ringkasan input poin khusus harus diperbarui langsung saat mengetik.');
 }
-if (!serviceWorker.includes('tpq-bani-saleh-v12')) throw new Error('Service worker cache harus dinaikkan ke v12.');
+if (!serviceWorker.includes('tpq-bani-saleh-v13')) throw new Error('Service worker cache harus dinaikkan ke v13.');
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
