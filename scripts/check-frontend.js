@@ -76,6 +76,9 @@ if (!appScript.includes("const unrated=selected.filter") || !appScript.includes(
 if (/getSheetOrThrow\('LOG_(?:KEHADIRAN|SETORAN|POIN)'\)\.getDataRange\(\)\.getValues\(\)/.test(backend)) {
   throw new Error('Pembacaan log harus membatasi kolom yang diperlukan, bukan seluruh rentang sheet.');
 }
+if (!backend.includes("beginIdempotentAction('setoran_batch', requestId, {entries, sessionClass:expectedClass})")) {
+  throw new Error('Idempotency batch harus mengikat request ke kelas sesi.');
+}
 if (!backend.includes('function normalizeStudentProgram_(value)') ||
     !backend.includes('normalizeStudentProgram_(p.program)') ||
     !backend.includes('if(!program) throw new Error(\'Pilih program belajar santri.\')')) {
