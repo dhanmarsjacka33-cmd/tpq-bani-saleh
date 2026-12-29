@@ -1450,10 +1450,12 @@ function getLogPoin(token, limit) {
   const session = verifySession(token);
   const targetId = session.role === 'santri' ? safeInt(session.data.id) : 0;
   const allowedStudents = session.role === 'admin' || session.role === 'santri' ? null : getInitialData(token).students.reduce((map, student) => { map[student.id] = true; return map; }, {});
-  const data = getSheetOrThrow('LOG_POIN').getDataRange().getValues();
+  const pointSheet=getSheetOrThrow('LOG_POIN');
+  const pointLastRow=pointSheet.getLastRow();
+  const data=pointLastRow>1?pointSheet.getRange(2,1,pointLastRow-1,5).getValues():[];
   const result = [];
   const max = Math.min(Math.max(safeInt(limit, 50), 1), 500);
-  for (let i = data.length - 1; i >= 1; i--) {
+  for (let i = data.length - 1; i >= 0; i--) {
     const id = safeInt(data[i][1]);
     if (!data[i][0] || (targetId && id !== targetId) || (allowedStudents && !allowedStudents[id])) continue;
     const stamp = data[i][0];
