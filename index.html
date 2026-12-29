@@ -1743,17 +1743,62 @@ function viewPengaturan() {
     const roleLabel=user.role==='admin'?'Admin':'Guru';
     return '<article class="flex items-center justify-between gap-2 border-b dark:border-gray-700 py-3"><div class="min-w-0"><b class="text-sm block">'+esc(user.name)+'</b><span class="text-xs text-gray-500">@'+esc(user.username)+' · '+roleLabel+' · '+esc(user.kelas||'Semua kelas')+'</span></div><div class="flex gap-1 shrink-0"><button onclick="openUserEditor('+JSON.stringify(user.username)+')" class="bg-blue-100 text-blue-700 rounded-lg px-3 py-2 text-xs font-bold">Edit</button><button onclick="deleteUserAccount('+JSON.stringify(user.username)+')" class="bg-gray-100 dark:bg-gray-700 rounded-lg px-3 py-2 text-xs font-bold">Hapus</button></div></article>';
   }).join('');
+  const userClassOptions=getStudentClassOptions();
+  const selectedUserClassKeys=new Set((S.editingUser&&Array.isArray(S.editingUser.kelasTerpilih)?S.editingUser.kelasTerpilih:[]).map(value=>String(value).trim().toLocaleLowerCase('id')));
+  const userClassChoices=userClassOptions.map(value=>{
+    const selected=selectedUserClassKeys.has(value.toLocaleLowerCase('id'));
+    return '<label class="app-user-class-chip '+(selected?'selected':'')+'"><input type="checkbox" data-class-name="'+esc(value)+'" '+(selected?'checked':'')+' onchange="toggleUserClassAssignment(this.dataset.className,this.checked)"><span>'+esc(value)+'</span></label>';
+  }).join('');
+  const userClassAssignment=S.editingUser&&S.editingUser.role==='guru'
+    ? '<section class="app-user-class-panel"><div class="app-user-class-heading"><div><b>Kelompok yang boleh diakses</b><small>Pilih satu atau beberapa kelas untuk akun guru.</small></div><span class="app-user-class-count">'+((S.editingUser.kelasTerpilih||[]).length+(String(S.editingUser.kelasTambahan||'').split(/[;,]/).filter(value=>value.trim()).length))+' dipilih</span></div><div class="app-user-class-actions"><button type="button" onclick="clearUserClassAssignments()">Kosongkan pilihan</button></div><div class="app-user-class-grid">'+(userClassChoices||'<p class="text-xs text-gray-500">Belum ada kelas aktif. Isi kelompok tambahan di bawah.</p>')+'</div><label class="app-field-label">Kelompok lain (opsional)<textarea rows="2" oninput="updateUserExtraClasses(this.value)" placeholder="Nama kelompok baru atau yang belum ada di daftar. Pisahkan dengan titik koma.">'+esc(S.editingUser.kelasTambahan||'')+'</textarea></label><p class="text-xs text-gray-500">Akun guru hanya dapat membuka kelas yang dipilih di sini. Kelompok tambahan harus sama persis dengan nama kelas pada data santri.</p></section>'
+    : '<div class="app-user-admin-scope">Akun admin memiliki akses ke seluruh kelas. Penugasan kelas tidak diperlukan.</div>';
   const userForm=S.editingUser
-    ? '<div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3"><form onsubmit="event.preventDefault();saveUserAccount()" class="bg-white dark:bg-gray-800 rounded-2xl p-4 w-full max-w-md space-y-3"><h3 class="font-black text-lg">'+(S.editingUser.originalUsername?'Edit akun':'Tambah akun')+'</h3><label class="block text-xs font-bold">Username<input required '+(S.editingUser.originalUsername?'disabled':'')+' value="'+esc(S.editingUser.username||'')+'" oninput="S.editingUser.username=this.value" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label><label class="block text-xs font-bold">Nama tampilan<input required value="'+esc(S.editingUser.name||'')+'" oninput="S.editingUser.name=this.value" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label><div class="grid grid-cols-2 gap-2"><label class="block text-xs font-bold">Peran<select onchange="S.editingUser.role=this.value;render()" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"><option value="guru" '+(S.editingUser.role==='guru'?'selected':'')+'>Guru</option><option value="admin" '+(S.editingUser.role==='admin'?'selected':'')+'>Admin</option></select></label><label class="block text-xs font-bold">Kelas tugas<input value="'+esc(S.editingUser.kelas||'')+'" oninput="S.editingUser.kelas=this.value" placeholder="Pisahkan dengan ;" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label></div><label class="block text-xs font-bold">Password '+(S.editingUser.originalUsername?'baru (kosongkan jika tetap)':'minimal 8 karakter')+'<input type="password" autocomplete="new-password" value="" oninput="S.editingUser.password=this.value" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label><p class="text-xs text-gray-500">Akun guru hanya dapat membuka kelas yang dicantumkan. Pisahkan beberapa kelas dengan titik koma.</p><div class="flex gap-2"><button type="button" onclick="S.editingUser=null;render()" class="flex-1 bg-gray-100 dark:bg-gray-700 rounded-lg p-3 font-bold">Batal</button><button type="submit" class="flex-1 bg-blue-600 text-white rounded-lg p-3 font-bold">Simpan akun</button></div></form></div>'
+    ? '<div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3"><form onsubmit="event.preventDefault();saveUserAccount()" class="bg-white dark:bg-gray-800 rounded-2xl p-4 w-full max-w-md space-y-3"><h3 class="font-black text-lg">'+(S.editingUser.originalUsername?'Edit akun':'Tambah akun')+'</h3><label class="block text-xs font-bold">Username<input required '+(S.editingUser.originalUsername?'disabled':'')+' value="'+esc(S.editingUser.username||'')+'" oninput="S.editingUser.username=this.value" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label><label class="block text-xs font-bold">Nama tampilan<input required value="'+esc(S.editingUser.name||'')+'" oninput="S.editingUser.name=this.value" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label><label class="block text-xs font-bold">Peran<select onchange="S.editingUser.role=this.value;render()" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"><option value="guru" '+(S.editingUser.role==='guru'?'selected':'')+'>Guru</option><option value="admin" '+(S.editingUser.role==='admin'?'selected':'')+'>Admin</option></select></label>'+userClassAssignment+<label class="block text-xs font-bold">Password '+(S.editingUser.originalUsername?'baru (kosongkan jika tetap)':'minimal 8 karakter')+'<input type="password" autocomplete="new-password" value="" oninput="S.editingUser.password=this.value" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label><p class="text-xs text-gray-500">Akun guru hanya dapat membuka kelas yang dicantumkan. Pisahkan beberapa kelas dengan titik koma.</p><div class="flex gap-2"><button type="button" onclick="S.editingUser=null;render()" class="flex-1 bg-gray-100 dark:bg-gray-700 rounded-lg p-3 font-bold">Batal</button><button type="submit" class="flex-1 bg-blue-600 text-white rounded-lg p-3 font-bold">Simpan akun</button></div></form></div>'
     : '';
-  const userPanel='<section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border"><div class="flex items-center justify-between gap-2 mb-2"><div><h3 class="font-bold">Akun guru dan admin</h3><p class="text-xs text-gray-500">Hak akses guru ditentukan oleh kelas tugas pada backend.</p></div><button onclick="S.editingUser={username:\'\',name:\'\',role:\'guru\',kelas:\'\',password:\'\' };render()" class="bg-amber-500 text-white rounded-lg px-3 py-2 text-xs font-bold">+ Akun</button></div>'+(accounts||'<p class="text-sm text-gray-500 py-3">Belum ada akun lain yang terdaftar.</p>')+'</section>';
+  const userPanel='<section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border"><div class="flex items-center justify-between gap-2 mb-2"><div><h3 class="font-bold">Akun guru dan admin</h3><p class="text-xs text-gray-500">Hak akses guru ditentukan oleh kelas tugas pada backend.</p></div><button onclick="startNewUserEditor()" class="bg-amber-500 text-white rounded-lg px-3 py-2 text-xs font-bold">+ Akun</button></div>'+(accounts||'<p class="text-sm text-gray-500 py-3">Belum ada akun lain yang terdaftar.</p>')+'</section>';
   return userForm+'<div class="space-y-3"><section class="bg-white dark:bg-gray-800 rounded-2xl p-2 border grid grid-cols-2 gap-2"><button onclick="S.settingsTab=\'points\';render()" class="rounded-lg p-2 text-sm font-bold '+(S.settingsTab==='points'?'bg-amber-100 text-amber-800':'bg-gray-50 dark:bg-gray-700')+'">Poin</button><button onclick="S.settingsTab=\'users\';loadUsers()" class="rounded-lg p-2 text-sm font-bold '+(S.settingsTab==='users'?'bg-amber-100 text-amber-800':'bg-gray-50 dark:bg-gray-700')+'">Akun guru/admin</button></section>'+(S.settingsTab==='users'?userPanel:rulePanel)+'</div>';
+}
+function prepareUserEditor(user) {
+  const available=getStudentClassOptions();
+  const byKey=new Map(available.map(value=>[value.toLocaleLowerCase('id'),value]));
+  const selected=[], additional=[], seen=new Set();
+  String(user.kelas||'').split(/[;,]/).map(value=>value.trim()).filter(Boolean).forEach(value=>{
+    const key=value.toLocaleLowerCase('id');
+    if(seen.has(key)) return;
+    seen.add(key);
+    if(byKey.has(key)) selected.push(byKey.get(key));
+    else additional.push(value);
+  });
+  S.editingUser={...user,kelasTerpilih:selected,kelasTambahan:additional.join('; ')};
+  render();
+}
+function startNewUserEditor() {
+  prepareUserEditor({username:'',name:'',role:'guru',kelas:'',password:''});
+}
+function toggleUserClassAssignment(value,checked) {
+  if(!S.editingUser) return;
+  const key=String(value||'').trim().toLocaleLowerCase('id');
+  const selected=Array.isArray(S.editingUser.kelasTerpilih)?S.editingUser.kelasTerpilih.slice():[];
+  const exists=selected.some(item=>String(item).trim().toLocaleLowerCase('id')===key);
+  if(checked&&!exists) selected.push(String(value).trim());
+  if(!checked) {
+    S.editingUser.kelasTerpilih=selected.filter(item=>String(item).trim().toLocaleLowerCase('id')!==key);
+  } else S.editingUser.kelasTerpilih=selected;
+  renderMainOnly();
+}
+function clearUserClassAssignments() {
+  if(!S.editingUser) return;
+  S.editingUser.kelasTerpilih=[];
+  S.editingUser.kelasTambahan='';
+  renderMainOnly();
+}
+function updateUserExtraClasses(value) {
+  if(S.editingUser) S.editingUser.kelasTambahan=value;
 }
 function openUserEditor(username) {
   const user=S.users.find(item=>item.username===username);
   if(!user) return;
-  S.editingUser={originalUsername:user.username,username:user.username,name:user.name,role:user.role,kelas:user.kelas||'',password:''};
-  render();
+  prepareUserEditor({originalUsername:user.username,username:user.username,name:user.name,role:user.role,kelas:user.kelas||'',password:''});
 }
 
 async function saveAturan() { try { await api('addAturan', S.newAturan); S.newAturan={name:'',points:1}; await loadData(); showToast('Tersimpan','success'); } catch(e){ showToast(e.message,'error'); } render(); }
@@ -1966,7 +2011,16 @@ async function saveUserAccount() {
   if(!isAdminSession()||!S.editingUser) return;
   const payload={...S.editingUser};
   payload.username=String(payload.username||'').trim(); payload.name=String(payload.name||'').trim();
-  payload.password=String(payload.password||''); payload.role=String(payload.role||'guru').toLowerCase(); payload.kelas=String(payload.kelas||'').trim();
+  payload.password=String(payload.password||''); payload.role=String(payload.role||'guru').toLowerCase();
+  const selectedClasses=Array.isArray(payload.kelasTerpilih)?payload.kelasTerpilih:[];
+  const extraClasses=String(payload.kelasTambahan||'').split(/[;,]/).map(value=>value.trim()).filter(Boolean);
+  const uniqueClasses=new Map();
+  [...selectedClasses,...extraClasses].forEach(value=>{
+    const label=String(value||'').trim(), key=label.toLocaleLowerCase('id');
+    if(label&&!uniqueClasses.has(key)) uniqueClasses.set(key,label);
+  });
+  payload.kelas=[...uniqueClasses.values()].join('; ');
+  delete payload.kelasTerpilih; delete payload.kelasTambahan;
   if(!payload.username||!payload.name) return showToast('Username dan nama harus diisi.','warn');
   if(!payload.originalUsername&&payload.password.length<8) return showToast('Password akun baru minimal 8 karakter.','warn');
   if(payload.role==='guru'&&!payload.kelas) return showToast('Isi kelas tugas untuk akun guru.','warn');
