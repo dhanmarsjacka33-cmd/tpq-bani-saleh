@@ -1829,34 +1829,38 @@ function renderSessionStudentCard(student) {
   const sub=value.tipe==='Bacaan'?['Iqra Hitam','Iqra Hijau','Al-Quran']:['Hafalan Surah','Hafalan Doa'];
   const editor=value.editing
     ? `<div class="app-session-editor">
-        <div class="grid grid-cols-2 gap-2">
-          <select aria-label="Jenis materi ${esc(student.name)}" onchange="setSessionEntry(${student.id},'tipe',this.value);setSessionEntry(${student.id},'subTipe',this.value==='Bacaan'?'Iqra Hitam':'Hafalan Surah');renderMainOnly()" ${busy?'disabled':''} class="app-select">
-            <option value="Bacaan" ${value.tipe==='Bacaan'?'selected':''}>Bacaan</option>
-            <option value="Hafalan" ${value.tipe==='Hafalan'?'selected':''}>Hafalan</option>
-          </select>
-          <select aria-label="Subjenis materi ${esc(student.name)}" onchange="setSessionEntry(${student.id},'subTipe',this.value);renderMainOnly()" ${busy?'disabled':''} class="app-select">
-            ${sub.map(item=>`<option value="${item}" ${value.subTipe===item?'selected':''}>${item}</option>`).join('')}
-          </select>
-        </div>
         <label class="app-field-label">Detail setoran
-          <input value="${esc(value.detail||'')}" oninput="setSessionEntry(${student.id},'detail',this.value)" ${busy?'disabled':''} placeholder="Misalnya Jilid 2 halaman 8" class="app-input">
+          <input id="session-detail-${student.id}" value="${esc(value.detail||'')}" oninput="setSessionEntry(${student.id},'detail',this.value)" ${busy?'disabled':''} placeholder="Contoh: Jilid 2 halaman 8 / An-Nas ayat 1–6" inputmode="text" enterkeyhint="next" autocomplete="off" autocapitalize="sentences" class="app-input">
         </label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="app-field-label">Jenis materi
+            <select aria-label="Jenis materi ${esc(student.name)}" onchange="setSessionEntry(${student.id},'tipe',this.value);setSessionEntry(${student.id},'subTipe',this.value==='Bacaan'?'Iqra Hitam':'Hafalan Surah');renderMainOnly()" ${busy?'disabled':''} class="app-select">
+              <option value="Bacaan" ${value.tipe==='Bacaan'?'selected':''}>Bacaan</option>
+              <option value="Hafalan" ${value.tipe==='Hafalan'?'selected':''}>Hafalan</option>
+            </select>
+          </label>
+          <label class="app-field-label">Jenis bacaan
+            <select aria-label="Subjenis materi ${esc(student.name)}" onchange="setSessionEntry(${student.id},'subTipe',this.value);renderMainOnly()" ${busy?'disabled':''} class="app-select">
+              ${sub.map(item=>`<option value="${item}" ${value.subTipe===item?'selected':''}>${item}</option>`).join('')}
+            </select>
+          </label>
+        </div>
         <label class="app-field-label">Catatan guru (opsional)
-          <input value="${esc(value.catatan||'')}" oninput="setSessionEntry(${student.id},'catatan',this.value)" ${busy?'disabled':''} placeholder="Koreksi bacaan atau hafalan" class="app-input">
+          <input value="${esc(value.catatan||'')}" oninput="setSessionEntry(${student.id},'catatan',this.value)" ${busy?'disabled':''} placeholder="Koreksi bacaan atau hafalan" autocomplete="off" class="app-input">
         </label>
       </div>`
     : '';
-  return `<article class="app-session-student-card">
+  return `<article class="app-session-student-card" data-session-student-card="${student.id}">
     <div class="app-session-student-head">
       <label class="app-session-student-identity">
-        <input type="checkbox" ${value.include?'checked':''} ${busy?'disabled':''} onchange="setSessionEntry(${student.id},'include',this.checked);renderMainOnly()">
+        <input type="checkbox" ${value.include?'checked':''} ${busy?'disabled':''} aria-label="Pilih ${esc(student.name)} untuk catatan sesi" onchange="setSessionEntry(${student.id},'include',this.checked);renderMainOnly()">
         <span class="app-session-student-copy">
           <b>${esc(student.name)}</b>
           <small>${esc(student.kelas||'')}${isIqraStudent(student)?' · '+esc(studentIqraPlacementLabel(student)):''}</small>
-          <span class="app-session-student-detail">${esc(value.detail||'Materi belum diterapkan')} · ${esc(ratingLabel)}</span>
+          <span data-session-entry-summary="${student.id}" class="app-session-student-detail">${esc(value.detail||'Materi belum diterapkan')} · ${esc(ratingLabel)}</span>
         </span>
       </label>
-      <button type="button" aria-label="Materi dan catatan ${esc(student.name)}" onclick="toggleSessionEntryEdit(${student.id})" ${busy?'disabled':''} class="app-entry-edit">${value.editing?'Tutup':value.detail?'Ubah detail':'Isi detail'}</button>
+      <button type="button" data-session-entry-toggle="${student.id}" aria-label="Materi dan catatan ${esc(student.name)}" onclick="toggleSessionEntryEdit(${student.id})" ${busy?'disabled':''} class="app-entry-edit"><span data-session-entry-toggle-label="${student.id}">${value.editing?'Tutup':value.detail?'Ubah detail':'Isi detail'}</span></button>
     </div>
     <div class="app-entry-status-row">${statusButtons}</div>
     ${editor}
@@ -1892,14 +1896,40 @@ function setSessionEntry(id,field,value) {
   if(!S.sessionEntries[id]) S.sessionEntries[id]={include:false,tipe:S.sessionMaterial.tipe,subTipe:S.sessionMaterial.subTipe,detail:S.sessionMaterial.detail||'',status:'',catatan:'',tanggal:S.absenTanggal,editing:false};
   S.sessionEntries[id][field]=value;
   markSessionDraftDirty();
+  const card=document.querySelector('#app .app-main [data-session-student-card="'+id+'"]');
+  if(card) {
+    if(field==='detail') {
+      const summary=card.querySelector('[data-session-entry-summary]');
+      const toggle=card.querySelector('[data-session-entry-toggle-label]');
+      if(summary) summary.textContent=(String(value||'').trim()||'Materi belum diterapkan')+' · '+(S.sessionEntries[id].status||'Belum Dinilai');
+      if(toggle&&!S.sessionEntries[id].editing) toggle.textContent=String(value||'').trim()?'Ubah detail':'Isi detail';
+    }
+    if(field==='status') {
+      const summary=card.querySelector('[data-session-entry-summary]');
+      if(summary) summary.textContent=(String(S.sessionEntries[id].detail||'').trim()||'Materi belum diterapkan')+' · '+(value||'Belum Dinilai');
+    }
+    if(field==='include') {
+      const checkbox=card.querySelector('input[type="checkbox"]');
+      if(checkbox) checkbox.checked=!!value;
+    }
+  }
   refreshSessionSaveReadiness();
 }
 function toggleSessionEntryEdit(id) {
   if(S.submitting||S.sessionSaving) return;
   if(!S.sessionEntries[id]) S.sessionEntries[id]={include:true,tipe:S.sessionMaterial.tipe,subTipe:S.sessionMaterial.subTipe,detail:S.sessionMaterial.detail||'',status:'',catatan:'',tanggal:S.absenTanggal,editing:true};
   else { S.sessionEntries[id].include=true; S.sessionEntries[id].editing=!S.sessionEntries[id].editing; }
+  const shouldFocus=!!S.sessionEntries[id].editing;
   markSessionDraftDirty();
   renderMainOnly();
+  if(shouldFocus) {
+    const input=document.getElementById('session-detail-'+id);
+    if(input) {
+      try { input.focus({preventScroll:true}); } catch(e) { input.focus(); }
+      try { input.setSelectionRange(input.value.length,input.value.length); } catch(e) {}
+      input.scrollIntoView({behavior:'smooth',block:'nearest'});
+    }
+  }
 }
 function markRemainingSessionAttendancePresent() {
   if(S.submitting||S.sessionSaving||S.absenLoading||S.absenError) return;
