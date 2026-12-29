@@ -119,7 +119,6 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 
 - Aksi massal presensi hanya mengisi santri yang statusnya masih kosong; status Sakit, Izin, dan Alfa yang telah dipilih tidak akan tertimpa.
 - Reset status hanya berlaku pada daftar yang sedang tampil dan meminta konfirmasi.
-- Tombol simpan presensi berubah menjadi status tersimpan sampai ada perubahan baru, untuk mencegah penyimpanan berulang yang tidak perlu.
 - Tahap catatan pembelajaran menampilkan jumlah materi yang belum lengkap dan penilaian yang belum dipilih; tombol simpan hanya aktif ketika seluruh catatan terpilih lengkap.
 - Tombol detail santri dibuat lebih jelas dan target sentuh penilaian dibuat lebih mudah digunakan pada layar HP.
 - Cache PWA dinaikkan ke v13.
