@@ -1416,7 +1416,8 @@ function viewRekap() {
     ? 'Semua kelas yang dapat diakses'
     : (S.filterKelas||'Semua kelas yang dapat diakses');
   const renderCalendarView = () => {
-    if(!S.rekapCalendar || Object.keys(S.rekapCalendar).length === 0) return '<div class="text-center py-4 text-gray-500">Belum ada data kehadiran pada periode ini</div>';
+    if(S.reportLoading) return '<div class="app-empty-state text-center py-6">Memuat kalender kehadiran…</div>';
+    if(!S.rekapCalendar || Object.keys(S.rekapCalendar).length === 0) return '<div class="app-empty-state text-center py-6">Belum ada data kehadiran pada periode ini</div>';
     const start = parseLocalDate(S.rekapStart);
     const end = parseLocalDate(S.rekapEnd);
     let days = '';
@@ -1452,8 +1453,10 @@ function viewRekap() {
 
   if(S.rekapTab==='kehadiran') {
     let tableView = '';
-    if (!S.rekapData.length) {
-      tableView = `<div class="text-center py-10"><div class="text-4xl mb-2">📭</div><div class="text-sm text-gray-500">Belum ada data rekap untuk periode ini</div><div class="text-xs text-gray-400 mt-1">Coba ubah tanggal mulai atau akhir</div></div>`;
+    if (S.reportLoading) {
+      tableView = `<div class="app-empty-state text-center py-6">Memuat rekap kehadiran…</div>`;
+    } else if (!S.rekapData.length) {
+      tableView = `<div class="app-empty-state text-center py-6"><div class="text-2xl mb-2">Belum ada data</div><div class="text-xs mt-1">Coba ubah tanggal mulai atau akhir</div></div>`;
     } else {
       tableView = `
         <div class="md:hidden space-y-1 mt-3">
@@ -1503,7 +1506,7 @@ function viewRekap() {
     S.rekapSetoranPage=Math.min(Math.max(0,Number(S.rekapSetoranPage)||0),pages-1);
     const visible=records.slice(S.rekapSetoranPage*pageSize,(S.rekapSetoranPage+1)*pageSize);
     const pager=records.length>pageSize?'<div class="flex justify-between items-center py-2 text-xs"><button onclick="S.rekapSetoranPage=Math.max(0,S.rekapSetoranPage-1);render()" '+(S.rekapSetoranPage===0?'disabled':'')+' class="bg-gray-100 dark:bg-gray-700 rounded-lg px-3 py-2 disabled:opacity-40">← Sebelumnya</button><span>Halaman '+(S.rekapSetoranPage+1)+'/'+pages+' · '+records.length+' catatan</span><button onclick="S.rekapSetoranPage=Math.min('+(pages-1)+',S.rekapSetoranPage+1);render()" '+(S.rekapSetoranPage>=pages-1?'disabled':'')+' class="bg-gray-100 dark:bg-gray-700 rounded-lg px-3 py-2 disabled:opacity-40">Berikutnya →</button></div>':'';
-    content=records.length?'<div class="mt-3 space-y-2">'+pager+visible.map(record=>'<article class="bg-gray-50 dark:bg-gray-700 rounded-xl p-3 border border-gray-100 dark:border-gray-600"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><b class="text-sm block">'+esc(record.studentName)+'</b><span class="text-xs text-gray-500">'+esc(record.kelas||'')+' · '+esc(record.tanggal||'')+'</span></div><span class="text-xs font-bold '+(record.status==='Lancar'?'text-emerald-600':record.status==='Perlu Ulang'?'text-red-600':'text-amber-600')+'">'+esc(record.status||'Belum dinilai')+'</span></div><div class="text-sm font-semibold mt-2">'+esc(record.tipe)+' · '+esc(record.subTipe)+'</div><div class="text-sm">'+esc(record.detail)+'</div>'+(record.catatan?'<p class="text-xs text-gray-500 mt-1">Catatan: '+esc(record.catatan)+'</p>':'')+'</article>').join('')+pager+'</div>':'<div class="text-center py-10"><div class="text-4xl mb-2">📭</div><div class="text-sm text-gray-500">Tidak ada setoran pada periode ini.</div></div>';
+    content=S.reportLoading?'<div class="app-empty-state text-center py-6">Memuat catatan pembelajaran…</div>':records.length?'<div class="mt-3 space-y-2">'+pager+visible.map(record=>'<article class="bg-gray-50 dark:bg-gray-700 rounded-xl p-3 border border-gray-100 dark:border-gray-600"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><b class="text-sm block">'+esc(record.studentName)+'</b><span class="text-xs text-gray-500">'+esc(record.kelas||'')+' · '+esc(record.tanggal||'')+'</span></div><span class="text-xs font-bold '+(record.status==='Lancar'?'text-emerald-600':record.status==='Perlu Ulang'?'text-red-600':'text-amber-600')+'">'+esc(record.status||'Belum dinilai')+'</span></div><div class="text-sm font-semibold mt-2">'+esc(record.tipe)+' · '+esc(record.subTipe)+'</div><div class="text-sm">'+esc(record.detail)+'</div>'+(record.catatan?'<p class="text-xs text-gray-500 mt-1">Catatan: '+esc(record.catatan)+'</p>':'')+'</article>').join('')+pager+'</div>':'<div class="app-empty-state text-center py-6">Tidak ada catatan pembelajaran pada periode ini.</div>';
   }
   return `
     <div class="flex gap-2 mb-2 bg-white dark:bg-gray-800 p-1 rounded-xl shadow-sm">
