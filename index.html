@@ -336,7 +336,7 @@ const S = {
   progressStudent:'', progressData:null, progressStart:firstDayOfMonthLocalISO(), progressEnd:todayLocalISO(),
   santriTab:'aktif', santriArchive:[], createdSantriPin:'', santriProgramFilter:'Semua', santriBookFilter:'Semua', santriJilidFilter:'Semua', settingsTab:'points', users:[], editingUser:null, reportLoading:false,
   poinTab: 'aturan', poinMode: 'individual', poinDrafts: {}, selectedStudents: [], selectedRules: {}, customAmount: '', customNote: '',
-  setoranMode: 'individual', setoranDrafts: {},
+  setoranMode: 'massal', setoranDrafts: {},
   setoranData: { studentIds: [], tipe: 'Bacaan', subTipe: 'Iqra Hitam', jilid: '1', halaman: '', juz: '30', surah: '', ayatStart: '', ayatEnd: '', detailManual: '', status: 'Lancar', catatan: '' },
   rekapTab: 'kehadiran', rekapView: 'tabel', rekapStart: firstDayOfMonthLocalISO(), rekapEnd: todayLocalISO(), rekapData: [], rekapCalendar: {}, rekapSetoranData: [], rekapTanggal: todayLocalISO(),
   raporStudent: '', raporStart: firstDayOfMonthLocalISO(), raporEnd: todayLocalISO(), raporData: null,
@@ -618,14 +618,14 @@ async function submitAbsen() {
   if (S.absenError) return showToast('Muat ulang presensi terlebih dahulu sebelum menyimpan.', 'error');
   const recs = target.map(s => ({studentId:Number(s.id),status:S.absenData[s.id].status,keterangan:S.absenData[s.id].keterangan || ''}));
   if (!confirm(`Simpan presensi ${target.length} santri untuk ${S.absenTanggal}${S.filterKelas ? ' · kelas ' + S.filterKelas : ' · semua kelas'}?`)) return;
-  S.submitting = true; render();
+  S.submitting = true; renderMainOnly();
   try {
     await api('saveAttendance', {tanggal:S.absenTanggal, records:recs});
     dashCache.data = null; dashCache.ts = 0;
+    S.absenError = '';
     showToast(`Presensi tersimpan: ${recs.filter(r=>r.status==='Hadir').length} hadir, ${recs.length-recs.filter(r=>r.status==='Hadir').length} lainnya.`, 'success');
-    await loadAbsensi();
   } catch(e) { showToast(e.message || 'Presensi gagal disimpan.', 'error'); }
-  S.submitting = false; render();
+  S.submitting = false; renderMainOnly();
 }
 async function submitPoin() {
   if (S.submitting) return;
@@ -719,17 +719,20 @@ async function submitSetoran(e) {
   }
   if (!detail || /undefined|null/.test(detail)) return showToast('Lengkapi detail setoran.', 'warn');
   const studentIds = [...new Set(S.setoranData.studentIds.map(Number))];
-  S.submitting = true; render();
+  S.submitting = true; renderMainOnly();
   try {
     const massPayload={studentIds,tipe:S.setoranData.tipe,subTipe:S.setoranData.subTipe,detail,status:S.setoranData.status,catatan:S.setoranData.catatan || ''};
     const requestId=idempotencyKey('setoran_massal',massPayload);
     await api('saveSetoranMassal', massPayload, requestId);
     clearIdempotencyKey('setoran_massal');
     dashCache.data = null; dashCache.ts = 0;
+    const savedAt=todayLocalISO();
+    const selectedSet=new Set(studentIds.map(Number));
+    S.students.forEach(student=>{if(!selectedSet.has(Number(student.id)))return;student.lastSetoran={tipe:massPayload.tipe,subTipe:massPayload.subTipe,detail:massPayload.detail,status:massPayload.status||'Lancar',tanggal:savedAt};});
     showToast(`Setoran tersimpan untuk ${studentIds.length} santri.`, 'success');
     S.setoranData.studentIds = [];
   } catch(e) { showToast(e.message || 'Setoran gagal disimpan.', 'error'); }
-  S.submitting = false; render();
+  S.submitting = false; renderMainOnly();
 }
 
 function toggleDarkMode() {
@@ -1291,12 +1294,12 @@ function viewPoin(fS) {
     ? '<details class="app-panel app-point-negative"><summary>Pengurangan poin <span>Gunakan sesuai kebijakan TPQ</span></summary><div class="app-point-rule-grid">' + negativeRules.map(ruleButton).join('') + '</div></details>'
     : '';
   return '<div class="app-points-quick space-y-3">' +
-    '<section class="app-panel"><div class="app-section-heading"><div><h2 class="app-page-title">Apresiasi poin</h2><p>Pilih satu aktivitas, tandai penerima, lalu simpan sekaligus.</p></div></div><div class="app-point-mode"><button type="button" onclick="S.poinTab=\'aturan\';S.customAmount=\'\';S.customNote=\'\';renderMainOnly()" class="' + (S.poinTab === 'aturan' ? 'active' : '') + '">Aktivitas poin</button><button type="button" onclick="S.poinTab=\'custom\';S.selectedRules={};renderMainOnly()" class="' + (S.poinTab === 'custom' ? 'active' : '') + '">Poin khusus</button></div>' +
+    '<section class="app-panel"><div class="app-section-heading"><div><h2 class="app-page-title">Beri poin</h2><p>Langkah 1 · Pilih aktivitas poin. Langkah 2 · Pilih santri penerima.</p></div></div><div class="app-point-mode"><button type="button" onclick="S.poinTab=\'aturan\';S.customAmount=\'\';S.customNote=\'\';renderMainOnly()" class="' + (S.poinTab === 'aturan' ? 'active' : '') + '">Aktivitas poin</button><button type="button" onclick="S.poinTab=\'custom\';S.selectedRules={};renderMainOnly()" class="' + (S.poinTab === 'custom' ? 'active' : '') + '">Poin khusus</button></div>' +
       (S.poinTab === 'aturan'
         ? '<div class="app-point-rule-grid">' + (positiveRules.map(ruleButton).join('') || '<p class="app-empty-state">Belum ada aktivitas poin positif. Admin dapat menambahkannya di menu Administrasi.</p>') + '</div>' + multiplierControl + negativePanel
         : customPanel) +
     '</section>' +
-    '<section class="app-panel"><div class="app-section-heading"><div><h3>Penerima poin</h3><p>' + selectedCount + ' santri dipilih. Daftar menampilkan ' + fS.length + ' hasil; pilihan tetap tersimpan saat pencarian diubah.</p></div></div>' +
+    '<section class="app-panel"><div class="app-section-heading"><div><h3>2. Pilih penerima</h3><p>' + selectedCount + ' santri dipilih. Cari nama atau gunakan pintasan untuk mempercepat pemilihan.</p></div></div>' +
       '<div class="app-point-shortcuts"><button type="button" onclick="selectPointStudents(\'present\')">Hadir hari ini</button><button type="button" onclick="selectPointStudents(\'all\')">Pilih semua hasil</button><button type="button" onclick="selectPointStudents(\'clear\')">Kosongkan</button></div>' +
       rosterPager(fS.length, 'poinPage', pageSize) +
       '<div class="app-point-roster" data-scroll="poin-roster">' + (roster || '<div class="app-empty-state">Tidak ada santri pada filter ini.</div>') + '</div>' +
@@ -1309,53 +1312,66 @@ function viewPoin(fS) {
 function getSetoranDraft(student) {
   if(!S.setoranDrafts[student.id]){
     const last=student.lastSetoran||{};
-    S.setoranDrafts[student.id]={tipe:last.tipe||'Bacaan',subTipe:last.subTipe||'Iqra Hitam',detail:'',status:'Lancar',catatan:'',include:false,saved:false};
+    const validRatings=['Lancar','Ada Koreksi','Perlu Ulang'];
+    S.setoranDrafts[student.id]={tipe:last.tipe||'Bacaan',subTipe:last.subTipe||'Iqra Hitam',detail:'',status:validRatings.includes(last.status)?last.status:'Lancar',catatan:'',include:false,saved:false};
   }
   return S.setoranDrafts[student.id];
 }
+function getSetoranEligibleStudents() {
+  const classFilter=String(S.filterKelas||'').trim();
+  return S.students.filter(student=>!classFilter||String(student.kelas||'').trim()===classFilter);
+}
+function changeSetoranMode(mode) {
+  if(!['massal','individual'].includes(mode)) return;
+  S.setoranMode=mode;
+  S.setoranPage=0;
+  renderMainOnly();
+}
 function viewSetoranIndividual(fS) {
-  const pageSize = 15;
-  const pageCount = Math.max(1, Math.ceil(fS.length / pageSize));
-  S.setoranPage = Math.min(Math.max(0, Number(S.setoranPage) || 0), pageCount - 1);
-  const visible = fS.slice(S.setoranPage * pageSize, (S.setoranPage + 1) * pageSize);
+  const eligible=getSetoranEligibleStudents();
+  const pageSize=15;
+  const pageCount=Math.max(1,Math.ceil(fS.length/pageSize));
+  S.setoranPage=Math.min(Math.max(0,Number(S.setoranPage)||0),pageCount-1);
+  const visible=fS.slice(S.setoranPage*pageSize,(S.setoranPage+1)*pageSize);
   const cards=visible.map(s=>{
     const d=getSetoranDraft(s),last=s.lastSetoran;
     const sub=d.tipe==='Bacaan'?['Iqra Hitam','Iqra Hijau','Al-Quran']:['Hafalan Surah','Hafalan Doa'];
-    return '<div class="bg-white dark:bg-gray-800 p-3 rounded-xl border mb-2"><div class="flex items-start gap-2"><input type="checkbox" '+(d.include?'checked':'')+' '+(d.saved?'disabled':'')+' onchange="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).include=this.checked;render()"><div class="flex-1"><b class="text-sm">'+esc(s.name)+'</b><div class="text-xs text-gray-500">'+esc(s.kelas||'')+'</div>'+(last?'<div class="text-[10px] text-gray-500">Terakhir: '+esc(last.subTipe||'')+' '+esc(last.detail||'')+'</div>':'')+'</div>'+(d.saved?'<b class="text-xs text-green-600">Tersimpan</b>':'')+'</div>'+
-    '<div class="grid grid-cols-2 gap-2 mt-2"><select '+(d.saved?'disabled':'')+' onchange="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).tipe=this.value;getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).subTipe=this.value===\'Bacaan\'?\'Iqra Hitam\':\'Hafalan Surah\';render()" class="border rounded p-2 text-xs dark:bg-gray-700"><option value="Bacaan" '+(d.tipe==='Bacaan'?'selected':'')+'>Bacaan</option><option value="Hafalan" '+(d.tipe==='Hafalan'?'selected':'')+'>Hafalan</option></select><select '+(d.saved?'disabled':'')+' onchange="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).subTipe=this.value" class="border rounded p-2 text-xs dark:bg-gray-700">'+sub.map(v=>'<option '+(d.subTipe===v?'selected':'')+' value="'+v+'">'+v+'</option>').join('')+'</select></div>'+
-    '<input '+(d.saved?'disabled':'')+' value="'+esc(d.detail)+'" oninput="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).detail=this.value" placeholder="Materi/detail setoran" class="w-full border rounded p-2 mt-2 text-xs dark:bg-gray-700">'+
-    '<div class="grid grid-cols-2 gap-2 mt-2"><select '+(d.saved?'disabled':'')+' onchange="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).status=this.value" class="border rounded p-2 text-xs dark:bg-gray-700"><option value="Lancar" '+(d.status==='Lancar'?'selected':'')+'>Lancar</option><option value="Tidak Lancar" '+(d.status==='Tidak Lancar'?'selected':'')+'>Tidak Lancar</option></select><input '+(d.saved?'disabled':'')+' value="'+esc(d.catatan)+'" oninput="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).catatan=this.value" placeholder="Catatan (opsional)" class="border rounded p-2 text-xs dark:bg-gray-700"></div></div>';
+    return '<article class="bg-white dark:bg-gray-800 p-3 rounded-xl border mb-2"><div class="flex items-start gap-2"><input type="checkbox" '+(d.include?'checked':'')+' '+(d.saved?'disabled':'')+' aria-label="Pilih setoran '+esc(s.name)+'" onchange="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).include=this.checked;renderMainOnly()"><div class="flex-1"><b class="text-sm">'+esc(s.name)+'</b><div class="text-xs text-gray-500">'+esc(s.kelas||'')+'</div>'+(last?'<div class="text-[10px] text-gray-500">Terakhir: '+esc(last.subTipe||'')+' '+esc(last.detail||'')+'</div>':'')+'</div>'+(d.saved?'<b class="text-xs text-green-600">Tersimpan</b>':'')+'</div>'+
+    '<div class="grid grid-cols-2 gap-2 mt-2"><select '+(d.saved?'disabled':'')+' aria-label="Jenis setoran '+esc(s.name)+'" onchange="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).tipe=this.value;getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).subTipe=this.value===\'Bacaan\'?\'Iqra Hitam\':\'Hafalan Surah\';renderMainOnly()" class="border rounded p-2 text-xs dark:bg-gray-700"><option value="Bacaan" '+(d.tipe==='Bacaan'?'selected':'')+'>Bacaan</option><option value="Hafalan" '+(d.tipe==='Hafalan'?'selected':'')+'>Hafalan</option></select><select '+(d.saved?'disabled':'')+' aria-label="Subjenis setoran '+esc(s.name)+'" onchange="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).subTipe=this.value" class="border rounded p-2 text-xs dark:bg-gray-700">'+sub.map(v=>'<option '+(d.subTipe===v?'selected':'')+' value="'+v+'">'+v+'</option>').join('')+'</select></div>'+
+    '<input '+(d.saved?'disabled':'')+' value="'+esc(d.detail)+'" aria-label="Detail setoran '+esc(s.name)+'" oninput="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).detail=this.value" placeholder="Materi/detail setoran" class="w-full border rounded p-2 mt-2 text-sm dark:bg-gray-700">'+
+    '<div class="grid grid-cols-2 gap-2 mt-2"><select '+(d.saved?'disabled':'')+' aria-label="Hasil penilaian '+esc(s.name)+'" onchange="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).status=this.value" class="border rounded p-2 text-xs dark:bg-gray-700"><option value="Lancar" '+(d.status==='Lancar'?'selected':'')+'>Lancar</option><option value="Ada Koreksi" '+(d.status==='Ada Koreksi'?'selected':'')+'>Ada koreksi</option><option value="Perlu Ulang" '+(d.status==='Perlu Ulang'?'selected':'')+'>Perlu ulang</option></select><input '+(d.saved?'disabled':'')+' value="'+esc(d.catatan)+'" oninput="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).catatan=this.value" placeholder="Catatan (opsional)" class="border rounded p-2 text-xs dark:bg-gray-700"></div></article>';
   }).join('');
-  const selected=fS.filter(s=>{const d=getSetoranDraft(s);return d.include&&!d.saved;});
+  const selected=eligible.filter(s=>{const d=getSetoranDraft(s);return d.include&&!d.saved;});
   const invalid=selected.filter(s=>!String(getSetoranDraft(s).detail).trim()).length;
-  return '<div class="flex gap-2 mb-3"><button onclick="S.setoranMode=\'individual\';render()" class="flex-1 bg-amber-100 text-amber-700 p-2 rounded-lg text-xs font-bold">Per Santri</button><button onclick="S.setoranMode=\'massal\';render()" class="flex-1 bg-gray-100 text-gray-600 p-2 rounded-lg text-xs font-bold">Massal (Lama)</button></div>'+
-  '<div class="bg-white dark:bg-gray-800 p-3 rounded-xl mb-3"><b class="text-sm">Setoran per santri</b><p class="text-xs text-gray-500">Centang santri yang menyetor, lalu isi materi berbeda pada masing-masing santri.</p><div class="flex gap-3 mt-2"><button onclick="getFilteredStudents().forEach(s=>{const d=getSetoranDraft(s);if(!d.saved)d.include=true});render()" class="text-xs font-bold text-blue-600">Pilih semua</button><button onclick="getFilteredStudents().forEach(s=>{const d=getSetoranDraft(s);if(!d.saved)d.include=false});render()" class="text-xs font-bold text-red-600">Batal pilih</button><span class="text-xs font-bold">'+selected.length+' dipilih</span></div>'+(invalid?'<p class="text-xs text-red-600">'+invalid+' detail belum diisi</p>':'')+'</div>'+
-  rosterPager(fS.length,'setoranPage',pageSize)+cards+rosterPager(fS.length,'setoranPage',pageSize)+'<button onclick="submitSetoranIndividualBatch()" '+(!selected.length||invalid||S.submitting?'disabled':'')+' class="w-full bg-green-500 disabled:opacity-50 text-white font-bold p-4 rounded-xl">Simpan Setoran ('+selected.length+')</button>';
+  const searchActive=String(S.searchTerm||'').trim();
+  return '<div class="grid grid-cols-2 gap-2 mb-3"><button type="button" onclick="changeSetoranMode(\'massal\')" class="flex-1 bg-blue-100 text-blue-700 p-3 rounded-lg text-xs font-bold">Satu materi untuk kelompok</button><button type="button" onclick="changeSetoranMode(\'individual\')" class="flex-1 bg-amber-100 text-amber-700 p-3 rounded-lg text-xs font-bold">Detail berbeda per santri</button></div>'+
+  '<section class="bg-white dark:bg-gray-800 p-3 rounded-xl mb-3"><b class="text-sm">Input detail berbeda</b><p class="text-xs text-gray-500 mt-1">Gunakan mode ini hanya jika materi atau hasil tiap santri berbeda. Untuk materi yang sama, pilih “Satu materi untuk kelompok”.</p><div class="flex flex-wrap gap-3 mt-3"><button type="button" onclick="getFilteredStudents().forEach(s=>{const d=getSetoranDraft(s);if(!d.saved)d.include=true});renderMainOnly()" class="text-xs font-bold text-blue-600">Pilih semua hasil</button><button type="button" onclick="eligible.forEach(s=>{const d=getSetoranDraft(s);if(!d.saved)d.include=false});renderMainOnly()" class="text-xs font-bold text-red-600">Kosongkan pilihan</button><span class="text-xs font-bold">'+selected.length+' dipilih</span></div>'+(searchActive?'<p class="text-xs text-blue-700 mt-2">Pencarian aktif. Pilihan yang sudah ditandai pada pencarian sebelumnya tetap ikut tersimpan dalam kelas ini.</p>':'')+(invalid?'<p class="text-xs text-red-600 mt-2">'+invalid+' detail belum diisi</p>':'')+'</section>'+
+  rosterPager(fS.length,'setoranPage',pageSize)+cards+rosterPager(fS.length,'setoranPage',pageSize)+'<button type="button" onclick="submitSetoranIndividualBatch()" '+(!selected.length||invalid||S.submitting?'disabled':'')+' class="w-full bg-green-600 disabled:opacity-50 text-white font-bold p-4 rounded-xl">'+(S.submitting?'Menyimpan…':'Simpan '+selected.length+' setoran')+'</button>';
 }
 async function submitSetoranIndividualBatch() {
-  if (S.submitting) return;
-  const selected = getFilteredStudents().filter(s => { const d=getSetoranDraft(s); return d.include && !d.saved; });
-  if (!selected.length) return showToast('Pilih santri yang menyetor', 'warn');
-  if (selected.some(s => !String(getSetoranDraft(s).detail).trim())) return showToast('Lengkapi materi setiap santri', 'warn');
-  const entries = selected.map(s => {
-    const d = getSetoranDraft(s);
-    return { studentId:Number(s.id), tipe:d.tipe, subTipe:d.subTipe, detail:String(d.detail).trim(), status:d.status, catatan:d.catatan || '' };
-  });
-  S.submitting = true; render();
-  try {
+  if(S.submitting)return;
+  const selected=getSetoranEligibleStudents().filter(s=>{const d=getSetoranDraft(s);return d.include&&!d.saved;});
+  if(!selected.length)return showToast('Pilih santri yang menyetor','warn');
+  if(selected.some(s=>!String(getSetoranDraft(s).detail).trim()))return showToast('Lengkapi materi setiap santri','warn');
+  const entries=selected.map(s=>{const d=getSetoranDraft(s);return {studentId:Number(s.id),tipe:d.tipe,subTipe:d.subTipe,detail:String(d.detail).trim(),status:d.status,catatan:d.catatan||''};});
+  S.submitting=true;renderMainOnly();
+  try{
     const requestId=idempotencyKey('setoran_individual',entries);
-    await api('saveSetoranBatch', entries, requestId);
+    await api('saveSetoranBatch',entries,requestId);
     clearIdempotencyKey('setoran_individual');
-    selected.forEach(s => { getSetoranDraft(s).saved = true; });
-    dashCache.data = null; dashCache.ts = 0;
-    showToast(`${selected.length} setoran tersimpan dalam satu proses.`, 'success');
-    await loadData();
-  } catch(e) {
-    showToast(e.message || 'Setoran gagal disimpan. Data tetap dipertahankan agar dapat dicoba ulang.', 'error');
-  } finally {
-    S.submitting = false;
-    render();
-  }
+    const savedAt=todayLocalISO();
+    const entryById=new Map(entries.map(entry=>[Number(entry.studentId),entry]));
+    S.students.forEach(student=>{
+      const entry=entryById.get(Number(student.id));
+      if(!entry)return;
+      student.lastSetoran={tipe:entry.tipe,subTipe:entry.subTipe,detail:entry.detail,status:entry.status,tanggal:savedAt};
+      getSetoranDraft(student).saved=true;
+    });
+    dashCache.data=null;dashCache.ts=0;
+    showToast(entries.length+' setoran tersimpan.','success');
+  }catch(e){
+    showToast(e.message||'Setoran gagal disimpan. Data tetap dipertahankan agar dapat dicoba ulang.','error');
+  }finally{S.submitting=false;renderMainOnly();}
 }
 
 function viewSetoran(fS) {
@@ -1372,7 +1388,7 @@ function viewSetoran(fS) {
   let pilihanSantri = visible.map(s=>{
     const isSel = d.studentIds.includes(s.id);
     const last = s.lastSetoran;
-    return `<div onclick="if(S.setoranData.studentIds.includes(${s.id}))S.setoranData.studentIds=S.setoranData.studentIds.filter(i=>i!==${s.id});else S.setoranData.studentIds.push(${s.id});render()" class="flex flex-col p-2 rounded-lg border cursor-pointer ${isSel?'bg-green-50 dark:bg-green-900/30 border-green-300':'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700'}">
+    return `<div onclick="if(S.setoranData.studentIds.includes(${s.id}))S.setoranData.studentIds=S.setoranData.studentIds.filter(i=>i!==${s.id});else S.setoranData.studentIds.push(${s.id});renderMainOnly()" class="flex flex-col p-2 rounded-lg border cursor-pointer ${isSel?'bg-green-50 dark:bg-green-900/30 border-green-300':'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700'}">
       <div class="text-xs font-bold text-gray-700 dark:text-gray-300">${esc(s.name)}</div>
       ${last ? `<div class="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5 truncate">${esc(last.subTipe)}: ${esc(last.detail)}</div>` : `<div class="text-[10px] text-gray-400 mt-0.5 italic">Belum ada setoran</div>`}
     </div>`;
@@ -1381,21 +1397,21 @@ function viewSetoran(fS) {
   const iqraCount = fS.filter(isIqraStudent).length;
   const quranCount = fS.filter(isQuranStudent).length;
   return `
-    <div class="flex gap-2 mb-3"><button onclick="S.setoranMode='individual';render()" class="flex-1 bg-amber-100 text-amber-700 p-2 rounded-lg text-xs font-bold">Per Santri</button><button onclick="S.setoranMode='massal';render()" class="flex-1 bg-gray-100 text-gray-600 p-2 rounded-lg text-xs font-bold">Massal (Lama)</button></div>
+    <div class="grid grid-cols-2 gap-2 mb-3"><button type="button" onclick="changeSetoranMode('massal')" class="flex-1 bg-blue-100 text-blue-700 p-3 rounded-lg text-xs font-bold">Satu materi untuk kelompok</button><button type="button" onclick="changeSetoranMode('individual')" class="flex-1 bg-gray-100 text-gray-600 p-3 rounded-lg text-xs font-bold">Detail berbeda per santri</button></div><p class="text-xs text-gray-600 dark:text-gray-300 mb-3">Pakai mode kelompok saat materi dan hasil sama untuk beberapa santri. Pilih detail per santri hanya bila berbeda.</p>
     <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mb-3">
       <div class="flex justify-between items-center mb-2">
-        <h3 class="font-bold text-sm text-gray-700 dark:text-gray-300">Pilih Santri (${d.studentIds.length})</h3>
-        <button onclick="S.setoranData.studentIds=[];render()" class="text-xs text-red-600 dark:text-red-400 font-bold">Reset</button>
+        <div><h3 class="font-bold text-sm text-gray-700 dark:text-gray-300">Pilih santri (${d.studentIds.length})</h3><p class="text-xs text-gray-500">Pintasan memilih sesuai hasil pencarian dan kelas aktif.</p></div>
+        <button onclick="S.setoranData.studentIds=[];renderMainOnly()" class="text-xs text-red-600 dark:text-red-400 font-bold">Reset</button>
       </div>
       <div class="flex flex-wrap gap-1 mb-2">
-        <button onclick="S.setoranData.studentIds=getFilteredStudents().map(s=>s.id);render()" class="text-[10px] bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-1 rounded font-bold">Semua (${fS.length})</button>
-        <button onclick="S.setoranData.studentIds=getFilteredStudents().filter(isIqraStudent).map(s=>s.id);render()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Iqra (${iqraCount})</button>
-        <button onclick="S.setoranData.studentIds=getFilteredStudents().filter(isQuranStudent).map(s=>s.id);render()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Quran (${quranCount})</button>
+        <button onclick="S.setoranData.studentIds=getFilteredStudents().map(s=>s.id);renderMainOnly()" class="text-[10px] bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-1 rounded font-bold">Semua (${fS.length})</button>
+        <button onclick="S.setoranData.studentIds=getFilteredStudents().filter(isIqraStudent).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Iqra (${iqraCount})</button>
+        <button onclick="S.setoranData.studentIds=getFilteredStudents().filter(isQuranStudent).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Quran (${quranCount})</button>
       </div>
       <div class="flex flex-wrap gap-1 mb-2">
-        <button onclick="const h=getHadirIds();S.setoranData.studentIds=getFilteredStudents().filter(s=>h.includes(s.id)).map(s=>s.id);render()" class="text-[10px] bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2 py-1 rounded font-bold">Hadir Semua</button>
-        <button onclick="const h=getHadirIds();S.setoranData.studentIds=getFilteredStudents().filter(s=>h.includes(s.id)&&isIqraStudent(s)).map(s=>s.id);render()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Hadir Iqra</button>
-        <button onclick="const h=getHadirIds();S.setoranData.studentIds=getFilteredStudents().filter(s=>h.includes(s.id)&&isQuranStudent(s)).map(s=>s.id);render()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Hadir Quran</button>
+        <button onclick="const h=getHadirIds();S.setoranData.studentIds=getFilteredStudents().filter(s=>h.includes(s.id)).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2 py-1 rounded font-bold">Hadir Semua</button>
+        <button onclick="const h=getHadirIds();S.setoranData.studentIds=getFilteredStudents().filter(s=>h.includes(s.id)&&isIqraStudent(s)).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Hadir Iqra</button>
+        <button onclick="const h=getHadirIds();S.setoranData.studentIds=getFilteredStudents().filter(s=>h.includes(s.id)&&isQuranStudent(s)).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Hadir Quran</button>
       </div>
       ${rosterPager(fS.length,'setoranPage',pageSize)}
       <div class="overflow-y-auto grid grid-cols-2 gap-1" data-scroll="setoran-list">${pilihanSantri || '<div class="col-span-full text-center py-4 text-sm text-gray-500">Tidak ada santri</div>'}</div>
@@ -1404,11 +1420,11 @@ function viewSetoran(fS) {
     <div class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-3">
       <h2 class="font-bold text-lg text-gray-800 dark:text-white">📖 Input Setoran (Massal)</h2>
       <div class="grid grid-cols-2 gap-2">
-        <select onchange="S.setoranData.tipe=this.value;S.setoranData.subTipe=this.value==='Bacaan'?'Iqra Hitam':'Hafalan Surah';render()" class="border rounded p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600">
+        <select onchange="S.setoranData.tipe=this.value;S.setoranData.subTipe=this.value==='Bacaan'?'Iqra Hitam':'Hafalan Surah';renderMainOnly()" class="border rounded p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600">
           <option value="Bacaan" ${d.tipe==='Bacaan'?'selected':''}>Bacaan</option>
           <option value="Hafalan" ${d.tipe==='Hafalan'?'selected':''}>Hafalan</option>
         </select>
-        <select onchange="S.setoranData.subTipe=this.value;render()" class="border rounded p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600">
+        <select onchange="S.setoranData.subTipe=this.value;renderMainOnly()" class="border rounded p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600">
           ${d.tipe==='Bacaan'?`
             <option value="Iqra Hitam" ${d.subTipe==='Iqra Hitam'?'selected':''}>Iqra Hitam</option>
             <option value="Iqra Hijau" ${d.subTipe==='Iqra Hijau'?'selected':''}>Iqra Hijau</option>
@@ -1429,8 +1445,8 @@ function viewSetoran(fS) {
 
       ${d.tipe==='Bacaan' && d.subTipe==='Al-Quran' ? `
         <div class="space-y-2">
-          <select onchange="S.setoranData.juz=this.value;S.setoranData.surah='';render()" class="w-full border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600">${juzOpts}</select>
-          <select onchange="S.setoranData.surah=this.value;render()" class="w-full border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600">${surahOpts}</select>
+          <select onchange="S.setoranData.juz=this.value;S.setoranData.surah='';renderMainOnly()" class="w-full border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600">${juzOpts}</select>
+          <select onchange="S.setoranData.surah=this.value;renderMainOnly()" class="w-full border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600">${surahOpts}</select>
           <div class="grid grid-cols-2 gap-2">
             <select aria-label="Dari ayat" onchange="S.setoranData.ayatStart=this.value" class="border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600"><option value="">Dari Ayat</option>${ayatOptsStart}</select>
             <select aria-label="Sampai ayat" onchange="S.setoranData.ayatEnd=this.value" class="border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600"><option value="">Sampai Ayat</option>${ayatOptsEnd}</select>
@@ -1443,7 +1459,7 @@ function viewSetoran(fS) {
       ` : ''}
 
       <div class="grid grid-cols-2 gap-2">
-        <select aria-label="Status kelancaran setoran" onchange="S.setoranData.status=this.value" class="border rounded p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600"><option value="Lancar" ${d.status==='Lancar'?'selected':''}>Lancar</option><option value="Tidak Lancar" ${d.status==='Tidak Lancar'?'selected':''}>Tidak Lancar</option></select>
+        <select aria-label="Hasil penilaian setoran" onchange="S.setoranData.status=this.value" class="border rounded p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600"><option value="Lancar" ${d.status==='Lancar'?'selected':''}>Lancar</option><option value="Ada Koreksi" ${d.status==='Ada Koreksi'?'selected':''}>Ada koreksi</option><option value="Perlu Ulang" ${d.status==='Perlu Ulang'?'selected':''}>Perlu ulang</option></select>
         <input type="text" oninput="S.setoranData.catatan=this.value" value="${d.catatan}" placeholder="Catatan" class="border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600">
       </div>
     </div>
