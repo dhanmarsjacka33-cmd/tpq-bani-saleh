@@ -532,9 +532,11 @@ function getDashboardData(token) {
 
   const dateKey = formatDateKey(new Date());
   const students = getInitialData(token).students;
-  const log = getSheetOrThrow('LOG_KEHADIRAN').getDataRange().getValues();
+  const attendanceSheet=getSheetOrThrow('LOG_KEHADIRAN');
+  const attendanceLastRow=attendanceSheet.getLastRow();
+  const log=attendanceLastRow>1?attendanceSheet.getRange(2,1,attendanceLastRow-1,8).getValues():[];
   const latest = {};
-  for (let i = 1; i < log.length; i++) {
+  for (let i = 0; i < log.length; i++) {
     const key = sessionDateKey(log[i][1], log[i][0]);
     if (key !== dateKey) continue;
     const id = safeInt(log[i][2]);
@@ -764,9 +766,11 @@ function getAttendanceByDate(token, tanggal) {
 function getCalendarData(token, startDateStr, endDateStr) {
   const session = verifyStaffSession(token);
   const range = parseDateRange(startDateStr, endDateStr);
-  const data = getSheetOrThrow('LOG_KEHADIRAN').getDataRange().getValues();
+  const attendanceSheet=getSheetOrThrow('LOG_KEHADIRAN');
+  const lastRow=attendanceSheet.getLastRow();
+  const data=lastRow>1?attendanceSheet.getRange(2,1,lastRow-1,8).getValues():[];
   const latest = {};
-  for (let i = 1; i < data.length; i++) {
+  for (let i = 0; i < data.length; i++) {
     const dateKey = sessionDateKey(data[i][1], data[i][0]);
     const id = safeInt(data[i][2]);
     if (!id || dateKey < range.startKey || dateKey > range.endKey) continue;
@@ -800,9 +804,11 @@ function getRekapKehadiran(token, startDateStr, endDateStr, kelas) {
   });
   const recap = {};
   students.forEach(student => recap[student.id] = { id: student.id, name: student.name, kelas: student.kelas, hadir: 0, sakit: 0, izin: 0, alfa: 0 });
-  const data = getSheetOrThrow('LOG_KEHADIRAN').getDataRange().getValues();
+  const attendanceSheet=getSheetOrThrow('LOG_KEHADIRAN');
+  const attendanceLastRow=attendanceSheet.getLastRow();
+  const data=attendanceLastRow>1?attendanceSheet.getRange(2,1,attendanceLastRow-1,8).getValues():[];
   const latest = {};
-  for (let i = 1; i < data.length; i++) {
+  for (let i = 0; i < data.length; i++) {
     const dateKey = sessionDateKey(data[i][1], data[i][0]);
     const id = safeInt(data[i][2]);
     if (!id || dateKey < range.startKey || dateKey > range.endKey || !recap[id]) continue;
@@ -1039,9 +1045,11 @@ function getSetoranHistory(token, sid, startDateStr, endDateStr) {
   if (!student) throw new Error('Data santri tidak ditemukan.');
   if (session.role !== 'santri') assertStudentAccess(session, student);
   const range = parseDateRange(startDateStr, endDateStr);
-  const data = getSheetOrThrow('LOG_SETORAN').getDataRange().getValues();
+  const setoranSheet=getSheetOrThrow('LOG_SETORAN');
+  const setoranLastRow=setoranSheet.getLastRow();
+  const data=setoranLastRow>1?setoranSheet.getRange(2,1,setoranLastRow-1,9).getValues():[];
   const result = [];
-  for (let i = data.length - 1; i >= 1; i--) {
+  for (let i = data.length - 1; i >= 0; i--) {
     if (safeInt(data[i][1]) !== studentId) continue;
     const dateKey = sessionDateKey(data[i][8], data[i][0]);
     if (dateKey < range.startKey || dateKey > range.endKey) continue;
@@ -1063,9 +1071,11 @@ function getRekapSetoran(token, startDateStr, endDateStr, kelas) {
     if (session.role !== 'admin' && !allowed[safeStr(student.kelas).trim().toLowerCase()]) return;
     byId[student.id] = student;
   });
-  const data = getSheetOrThrow('LOG_SETORAN').getDataRange().getValues();
+  const setoranSheet=getSheetOrThrow('LOG_SETORAN');
+  const setoranLastRow=setoranSheet.getLastRow();
+  const data=setoranLastRow>1?setoranSheet.getRange(2,1,setoranLastRow-1,9).getValues():[];
   const result = [];
-  for (let i = data.length - 1; i >= 1; i--) {
+  for (let i = data.length - 1; i >= 0; i--) {
     const id = safeInt(data[i][1]);
     const student = byId[id];
     if (!student) continue;
@@ -1091,11 +1101,13 @@ function getRaporSantri(token, sid, startDateStr, endDateStr) {
   if (session.role !== 'santri') assertStudentAccess(session, student);
   const range = parseDateRange(startDateStr, endDateStr);
 
-  const pointLog = getSheetOrThrow('LOG_POIN').getDataRange().getValues();
+  const pointSheet=getSheetOrThrow('LOG_POIN');
+  const pointLastRow=pointSheet.getLastRow();
+  const pointLog=pointLastRow>1?pointSheet.getRange(2,1,pointLastRow-1,5).getValues():[];
   let totalPoints = 0;
   const pointLogs = [];
   const dailyPoints = {};
-  for (let i = 1; i < pointLog.length; i++) {
+  for (let i = 0; i < pointLog.length; i++) {
     const stamp = pointLog[i][0];
     if (!(stamp instanceof Date) || stamp < range.start || stamp > range.end || safeInt(pointLog[i][1]) !== studentId) continue;
     const points = safeInt(pointLog[i][4]);
@@ -1105,9 +1117,11 @@ function getRaporSantri(token, sid, startDateStr, endDateStr) {
     pointLogs.push({ waktu: stamp.toISOString(), activity: safeStr(pointLog[i][3]), points });
   }
 
-  const attendanceRows = getSheetOrThrow('LOG_KEHADIRAN').getDataRange().getValues();
+  const attendanceSheet=getSheetOrThrow('LOG_KEHADIRAN');
+  const attendanceLastRow=attendanceSheet.getLastRow();
+  const attendanceRows=attendanceLastRow>1?attendanceSheet.getRange(2,1,attendanceLastRow-1,8).getValues():[];
   const attendanceLatest = {};
-  for (let i = 1; i < attendanceRows.length; i++) {
+  for (let i = 0; i < attendanceRows.length; i++) {
     if (safeInt(attendanceRows[i][2]) !== studentId) continue;
     const dateKey = sessionDateKey(attendanceRows[i][1], attendanceRows[i][0]);
     if (dateKey < range.startKey || dateKey > range.endKey) continue;
@@ -1116,9 +1130,11 @@ function getRaporSantri(token, sid, startDateStr, endDateStr) {
   const attendanceCounts = { Hadir: 0, Sakit: 0, Izin: 0, Alfa: 0 };
   Object.keys(attendanceLatest).forEach(key => { if (attendanceCounts[attendanceLatest[key]] !== undefined) attendanceCounts[attendanceLatest[key]]++; });
 
-  const setoranRows = getSheetOrThrow('LOG_SETORAN').getDataRange().getValues();
+  const setoranSheet=getSheetOrThrow('LOG_SETORAN');
+  const setoranLastRow=setoranSheet.getLastRow();
+  const setoranRows=setoranLastRow>1?setoranSheet.getRange(2,1,setoranLastRow-1,9).getValues():[];
   const setoranPeriod = [];
-  for (let i = setoranRows.length - 1; i >= 1; i--) {
+  for (let i = setoranRows.length - 1; i >= 0; i--) {
     if (safeInt(setoranRows[i][1]) !== studentId) continue;
     const dateKey = sessionDateKey(setoranRows[i][8], setoranRows[i][0]);
     if (dateKey < range.startKey || dateKey > range.endKey) continue;
@@ -1158,11 +1174,13 @@ function getStudentProgress(token, sid, startDateStr, endDateStr) {
   if (!student) throw new Error('Data santri tidak ditemukan.');
   if (session.role !== 'santri') assertStudentAccess(session, student);
   const range = parseDateRange(startDateStr, endDateStr);
-  const data = getSheetOrThrow('LOG_SETORAN').getDataRange().getValues();
+  const setoranSheet=getSheetOrThrow('LOG_SETORAN');
+  const setoranLastRow=setoranSheet.getLastRow();
+  const data=setoranLastRow>1?setoranSheet.getRange(2,1,setoranLastRow-1,9).getValues():[];
   const timeline = [];
   const byType = {};
   const byStatus = { Lancar: 0, 'Ada Koreksi': 0, 'Perlu Ulang': 0, 'Tidak Lancar': 0 };
-  for (let i = data.length - 1; i >= 1; i--) {
+  for (let i = data.length - 1; i >= 0; i--) {
     if (safeInt(data[i][1]) !== studentId) continue;
     const dateKey = sessionDateKey(data[i][8], data[i][0]);
     if (dateKey < range.startKey || dateKey > range.endKey) continue;
