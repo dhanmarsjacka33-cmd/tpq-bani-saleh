@@ -86,6 +86,16 @@ if (!appScript.includes("S.sessionStep='attendance'; S.sessionAttendanceSaved=fa
     !appScript.includes("S.sessionEntries={}; S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionResultCount=0; S.sessionPage=0;")) {
   throw new Error('Nomor halaman sesi harus kembali ke awal ketika tanggal, draft, atau langkah sesi berubah.');
 }
+// The separate Absensi page must never overwrite existing attendance with bulk "Hadir".
+const bulkAttendanceHelper = appScript.slice(appScript.indexOf('function markRemainingAttendancePresent'), appScript.indexOf('function submitAbsen()'));
+if (!bulkAttendanceHelper.includes("const pending=target.filter(student=>!['Hadir','Sakit','Izin','Alfa'].includes((S.absenData[student.id]||{}).status||''))") ||
+    !bulkAttendanceHelper.includes("const pending=matches.filter(student=>!['Hadir','Sakit','Izin','Alfa'].includes((S.absenData[student.id]||{}).status||''))") ||
+    !bulkAttendanceHelper.includes('Status yang sudah dipilih tidak diubah.') ||
+    !bulkAttendanceHelper.includes('Status Sakit, Izin, dan Alfa tetap.') ||
+    !appScript.includes('onclick="markRemainingAttendancePresent()"') ||
+    !appScript.includes('function markAttendanceForProgram(program)')) {
+  throw new Error('Aksi massal pada halaman Absensi hanya boleh mengisi status kosong dan mempertahankan status yang sudah dipilih.');
+}
 // "Hadir hari ini" must never read attendance state loaded for a different date.
 const hadirHelper = appScript.slice(appScript.indexOf('function getHadirIds()'), appScript.indexOf('function renderMainView'));
 if (!hadirHelper.includes('const today=todayLocalISO();') ||
