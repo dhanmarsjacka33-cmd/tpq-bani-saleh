@@ -85,6 +85,13 @@ if (!manifest.shortcuts || manifest.shortcuts.length!==2 || !manifest.shortcuts.
 if (!css.includes('font-size:12px !important') || !css.includes('min-height:44px')) {
   throw new Error('Ukuran teks dan target sentuh sesi perlu memenuhi batas minimum.');
 }
+if (!appScript.includes("programOptions=[['','Belum diatur']") ||
+    !appScript.includes("const showIqra=programValue==='Iqra'") ||
+    !appScript.includes("const iqraForm=showIqra?") ||
+    !appScript.includes("Informasi tambahan dan wali santri") ||
+    !appScript.includes('changeEditingSantriProgram(this.value)')) {
+  throw new Error('Form santri harus memakai pilihan program, penempatan Iqra kondisional, dan detail wali progresif.');
+}
 if (!html.includes('function renderSessionStudentCard') || !html.includes('function toggleSessionEntryEdit')) {
   throw new Error('Compact session cards and on-demand detail editor are required.');
 }
