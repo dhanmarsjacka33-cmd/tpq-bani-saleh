@@ -175,13 +175,18 @@ if(onlyBlackLevelTwo.length!==1||onlyBlackLevelTwo[0].id!==11) {
   throw new Error('Materi Iqra massal harus tepat memilih jenis buku dan jilid yang sesuai.');
 }
 sessionState.sessionMaterial={tipe:'Bacaan',subTipe:'Al-Quran'};
+sessionState.sessionGroupProgram='';
+const quranCandidates=sessionMatchHelpers.getSessionMaterialCandidates([{id:21,program:'Tahsin'}]);
+if(quranCandidates.length!==1||quranCandidates[0].id!==21||sessionState.sessionGroupProgram!=='Tahsin') {
+  throw new Error('Program awal Al-Quran harus dipilih sebelum jumlah kandidat dihitung.');
+}
 sessionState.sessionGroupProgram='Tahsin';
-const quranCandidates=sessionMatchHelpers.getSessionMaterialCandidates([
+const quranCandidatesScoped=sessionMatchHelpers.getSessionMaterialCandidates([
   {id:21,program:'Tahsin'},
   {id:22,program:'Tahfidz'},
   {id:23,program:'Iqra'}
 ]);
-if(quranCandidates.length!==1||quranCandidates[0].id!==21) {
+if(quranCandidatesScoped.length!==1||quranCandidatesScoped[0].id!==21) {
   throw new Error('Materi Al-Quran massal harus dibatasi ke program yang dipilih.');
 }
 
