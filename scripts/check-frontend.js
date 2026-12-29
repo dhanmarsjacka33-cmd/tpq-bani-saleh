@@ -287,6 +287,9 @@ if (!appScript.includes('function openPointsForStudent(') || !appScript.includes
 if (!appScript.includes('const chunkSize = 500;') || !backend.includes('let endRow = pointLastRow;')) {
   throw new Error('Riwayat poin belum memakai pembacaan bertahap dari baris terbaru.');
 }
+if (!appScript.includes('function updateCustomPointPreview(')) {
+  throw new Error('Ringkasan input poin khusus harus diperbarui langsung saat mengetik.');
+}
 if (!serviceWorker.includes('tpq-bani-saleh-v9')) throw new Error('Service worker cache harus dinaikkan ke v9.');
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');

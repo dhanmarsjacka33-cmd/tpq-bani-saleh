@@ -36,6 +36,7 @@ Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google
 - Alur poin utama menggunakan satu aktivitas per transaksi agar guru tidak perlu mengisi formulir pada setiap kartu santri.
 - Pintasan penerima: santri hadir hari ini, semua santri dalam filter aktif, atau pilih manual.
 - Pengiriman memakai endpoint poin batch yang sudah tersedia dan request ID idempotent.
+- Ringkasan poin khusus diperbarui saat diketik tanpa membangun ulang kartu/input, sehingga posisi kursor tidak berpindah.
 - Setelah server mengonfirmasi, saldo poin pada daftar diperbarui lokal; tidak perlu memuat ulang seluruh roster.
 - Riwayat poin dibaca per potongan terbaru dari bawah sheet dan berhenti setelah jumlah catatan yang diminta ditemukan.
 

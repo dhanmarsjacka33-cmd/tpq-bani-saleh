@@ -1078,6 +1078,18 @@ function openPointsForStudent(id) {
   S.poinPage = 0;
   goto('poin');
 }
+function updateCustomPointPreview(value) {
+  S.customAmount = value;
+  const amount = Number(value);
+  const label = Number.isInteger(amount) && amount !== 0
+    ? (amount > 0 ? '+' : '') + amount + ' poin'
+    : 'Poin belum dipilih';
+  const summary = document.querySelector('.app-point-sticky b');
+  const button = document.querySelector('.app-point-sticky button');
+  if (summary) summary.textContent = label;
+  if (button) button.disabled = !S.selectedStudents.length || !Number.isInteger(amount) || amount === 0 || S.submitting;
+}
+
 function viewPoin(fS) {
   const pageSize = 25;
   const pageCount = Math.max(1, Math.ceil(fS.length / pageSize));
@@ -1106,7 +1118,7 @@ function viewPoin(fS) {
     ? '<label class="app-point-multiplier">Jumlah pengali <input type="number" min="1" step="1" value="' + multiplier + '" onchange="S.selectedRules[' + Number(chosenRule.id) + ']=Math.max(1,parseInt(this.value)||1);renderMainOnly()"></label>'
     : '';
   const customPanel = S.poinTab === 'custom'
-    ? '<div class="app-panel app-point-custom"><label>Jumlah poin<input type="number" step="1" value="' + esc(S.customAmount) + '" oninput="S.customAmount=this.value" placeholder="Contoh: 5 atau -2" class="app-input"></label><label>Keterangan<input type="text" value="' + esc(S.customNote) + '" oninput="S.customNote=this.value" placeholder="Alasan pemberian poin" class="app-input"></label></div>'
+    ? '<div class="app-panel app-point-custom"><label>Jumlah poin<input type="number" step="1" value="' + esc(S.customAmount) + '" oninput="updateCustomPointPreview(this.value)" placeholder="Contoh: 5 atau -2" class="app-input"></label><label>Keterangan<input type="text" value="' + esc(S.customNote) + '" oninput="S.customNote=this.value" placeholder="Alasan pemberian poin" class="app-input"></label></div>'
     : '';
   const negativePanel = negativeRules.length
     ? '<details class="app-panel app-point-negative"><summary>Pengurangan poin <span>Gunakan sesuai kebijakan TPQ</span></summary><div class="app-point-rule-grid">' + negativeRules.map(ruleButton).join('') + '</div></details>'

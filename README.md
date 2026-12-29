@@ -29,6 +29,10 @@ Hasil individual menggunakan status Lancar, Ada Koreksi, dan Perlu Ulang. Tidak 
 - Rapor menampilkan kehadiran, grafik poin, kalender, dan seluruh setoran pada periode terpilih.
 - Laporan kehadiran dan setoran memiliki filter periode; laporan setoran menampilkan catatan individual, status, kelas, dan catatan guru.
 
+### Poin apresiasi
+
+Pemberian poin menggunakan alur cepat: pilih satu aktivitas, pilih santri dengan tombol **Hadir hari ini**, **Pilih semua**, atau centang manual, lalu tekan **Berikan poin** sekali untuk menyimpan ke seluruh penerima. Poin khusus tetap tersedia untuk kasus tertentu. Riwayat saldo diperbarui pada tampilan setelah server berhasil, tanpa memuat ulang seluruh daftar santri. Dari direktori santri, guru juga dapat memberikan poin langsung pada santri tertentu.
+
 ### Administrasi
 - Profil santri menyimpan program, kelas/halaqah, jenis kelamin, tanggal lahir, nama wali, dan WhatsApp wali.
 - PIN santri baru dibuat otomatis bila tidak diisi dan ditampilkan satu kali setelah dibuat.
