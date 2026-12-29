@@ -56,8 +56,8 @@ if (html.includes(leakedPinPattern)) throw new Error('PIN tidak boleh dimasukkan
 // Production styling and rendering safeguards.
 if (html.includes('cdn.tailwindcss.com')) throw new Error('Tailwind runtime CDN must not be loaded in production.');
 if (!html.includes('href="./styles.css"')) throw new Error('Local stylesheet is not linked.');
-if (serviceWorker.includes('tpq-bani-saleh-v9') === false || !serviceWorker.includes("'./styles.css'")) {
-  throw new Error('Service worker must cache the local stylesheet with cache v8.');
+if (serviceWorker.includes('tpq-bani-saleh-v10') === false || !serviceWorker.includes("'./styles.css'")) {
+  throw new Error('Service worker must cache the local stylesheet with cache v10.');
 }
 if (!html.includes('setTimeout(() => renderMainOnly(), 120)')) throw new Error('Search must update only the main content region.');
 if (!html.includes('S.rosterVersion || 0')) throw new Error('App shell reuse key must use roster version.');
@@ -280,10 +280,13 @@ const pointUiSource = appScript.slice(pointUiStart, pointUiEnd);
 if (appScript.includes('function viewPoinIndividual(') || pointUiSource.includes('Massal (Lama)')) {
   throw new Error('Tampilan input poin lama masih aktif.');
 }
-if (!html.includes("navBtn('progres','👥 Santri')") ||
-    !html.includes("bottomNavBtn('progres','♙','Santri')") ||
-    !html.includes("bottomNavBtn('sesi','🧭','Kegiatan')")) {
-  throw new Error('Navigasi utama harus memuat Beranda, Kegiatan, Santri, dan Laporan.');
+if (!html.includes("navBtn('sesi','Sesi')") ||
+    !html.includes("navBtn('progres','Progres')") ||
+    !html.includes("navBtn('poin','Poin')") ||
+    !html.includes("navBtn('laporan','Laporan')") ||
+    !html.includes("bottomNavBtn('poin','Poin')") ||
+    !html.includes('const navIconSvg = v =>')) {
+  throw new Error('Navigasi utama harus menampilkan Sesi, Progres, Poin, dan Laporan dengan ikon konsisten.');
 }
 if (!appScript.includes('function openPointsForStudent(') || !appScript.includes('Beri poin')) {
   throw new Error('Aksi poin cepat dari profil santri tidak tersedia.');
@@ -297,7 +300,7 @@ if (!backend.includes('const chunkSize = 500;') ||
 if (!appScript.includes('function updateCustomPointPreview(')) {
   throw new Error('Ringkasan input poin khusus harus diperbarui langsung saat mengetik.');
 }
-if (!serviceWorker.includes('tpq-bani-saleh-v9')) throw new Error('Service worker cache harus dinaikkan ke v9.');
+if (!serviceWorker.includes('tpq-bani-saleh-v10')) throw new Error('Service worker cache harus dinaikkan ke v10.');
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
