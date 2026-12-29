@@ -1656,8 +1656,9 @@ async function submitSessionAttendance() {
   const records=target.map(student=>({studentId:Number(student.id),status:S.absenData[student.id].status,keterangan:S.absenData[student.id].keterangan||''}));
   S.submitting=true; render();
   try {
-    const result=await api('saveAttendance',{tanggal:S.absenTanggal,records});
+    const result=await api('saveAttendance',{tanggal:S.absenTanggal,kelas:S.filterKelas,records});
     S.sessionAttendanceSaved=true; dashCache.data=null; dashCache.ts=0;
+    markSessionDraftDirty();
     showToast('Presensi tersimpan untuk '+result.jumlah+' santri.','success');
   } catch(e) { showToast(e.message||'Presensi belum berhasil disimpan.','error'); }
   finally { S.submitting=false; render(); }
@@ -1666,33 +1667,49 @@ function applySessionMaterialToPresent() {
   const detail=buildSessionMaterialDetail();
   if(!detail) return;
   const present=getFilteredStudents().filter(student=>S.absenData[student.id]?.status==='Hadir');
-  present.forEach(student=>{S.sessionEntries[student.id]={include:true,tipe:S.sessionMaterial.tipe,subTipe:S.sessionMaterial.subTipe,detail,status:'',catatan:'',tanggal:S.absenTanggal,editing:false};});
-  showToast('Materi diterapkan ke '+present.length+' santri hadir. Periksa detail tiap santri sebelum menyimpan.','success');
+  const candidates=getSessionMaterialCandidates(present);
+  if(!candidates.length) return showToast('Tidak ada santri hadir yang cocok dengan program, buku, dan level materi ini.','warn');
+  const alreadyTouched=candidates.some(student=>{
+    const old=S.sessionEntries[student.id];
+    return old && (old.include || old.detail || old.status);
+  });
+  if(alreadyTouched && !confirm('Materi diterapkan ulang kepada '+candidates.length+' santri yang sesuai. Penilaian mereka akan dikosongkan agar dinilai kembali. Lanjutkan?')) return;
+  candidates.forEach(student=>{
+    const old=S.sessionEntries[student.id]||{};
+    S.sessionEntries[student.id]={...old,include:true,tipe:S.sessionMaterial.tipe,subTipe:S.sessionMaterial.subTipe,detail,status:'',catatan:'',tanggal:S.absenTanggal,editing:false};
+  });
+  markSessionDraftDirty();
+  showToast('Materi diterapkan hanya pada '+candidates.length+' santri yang sesuai. Hasil penilaian tetap Belum Dinilai.','success');
   render();
 }
 async function submitSessionSetoran() {
   if(S.submitting||S.sessionSaving) return;
+  if(!S.filterKelas) return showToast('Pilih satu kelas sebelum menyimpan catatan pembelajaran.','warn');
   const present=getFilteredStudents().filter(student=>S.absenData[student.id]?.status==='Hadir');
-  if(S.searchTerm.trim() && !confirm('Pencarian sedang aktif. Catatan akan dibuat hanya untuk '+present.length+' santri hadir pada hasil pencarian. Lanjutkan?')) return;
+  if(S.searchTerm.trim() && !confirm('Pencarian sedang aktif. Catatan hanya dibuat untuk '+present.length+' santri hadir pada hasil pencarian. Lanjutkan?')) return;
   const selected=present.filter(student=>S.sessionEntries[student.id]?.include);
   if(!selected.length) return showToast('Pilih santri yang memiliki setoran.','warn');
   const missing=selected.filter(student=>!String(S.sessionEntries[student.id].detail||'').trim());
   if(missing.length) return showToast(missing.length+' detail setoran belum lengkap.','warn');
+  const unrated=selected.filter(student=>!['Lancar','Ada Koreksi','Perlu Ulang'].includes(S.sessionEntries[student.id].status));
+  if(unrated.length) return showToast(unrated.length+' santri belum diberi hasil penilaian. Pilih Lancar, Ada Koreksi, atau Perlu Ulang untuk setiap santri.','warn');
+  const wrongGroup=selected.filter(student=>String(student.kelas||'').trim()!==S.filterKelas);
+  if(wrongGroup.length) return showToast('Ada santri di luar kelas sesi. Muat ulang roster sebelum menyimpan.','error');
   const entries=selected.map(student=>{
     const value=S.sessionEntries[student.id];
-    return {studentId:Number(student.id),tipe:value.tipe||S.sessionMaterial.tipe,subTipe:value.subTipe||S.sessionMaterial.subTipe,detail:String(value.detail).trim(),status:value.status||'Lancar',catatan:value.catatan||'',tanggal:S.absenTanggal};
+    return {studentId:Number(student.id),tipe:value.tipe||S.sessionMaterial.tipe,subTipe:value.subTipe||S.sessionMaterial.subTipe,detail:String(value.detail).trim(),status:value.status,catatan:value.catatan||'',tanggal:S.absenTanggal};
   });
   const requestId=idempotencyKey('session_setoran',entries);
   S.sessionSaving=true; S.submitting=true; render();
   try {
-    const result=await api('saveSetoranBatch',entries,requestId);
+    const result=await api('saveSetoranBatch',entries,requestId,S.filterKelas);
     clearIdempotencyKey('session_setoran');
-    entries.forEach(entry=>{if(S.sessionEntries[entry.studentId]) S.sessionEntries[entry.studentId].saved=true;});
+    clearSessionDraft();
     dashCache.data=null; dashCache.ts=0;
     showToast('Setoran tersimpan untuk '+result.jumlah+' santri.','success');
     S.sessionResultCount=entries.length;
     S.sessionStep='done'; await loadData();
-  } catch(e) { showToast(e.message||'Setoran belum berhasil disimpan. Data tetap ada di layar untuk dicoba lagi.','error'); }
+  } catch(e) { showToast(e.message||'Setoran belum berhasil disimpan. Draft tetap tersedia untuk dicoba lagi.','error'); }
   finally { S.sessionSaving=false; S.submitting=false; render(); }
 }
 async function loadStudentProgress() {
