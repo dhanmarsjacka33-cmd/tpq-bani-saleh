@@ -1412,6 +1412,9 @@ function viewSetoran(fS) {
 
 function viewRekap() {
   let content = '';
+  const reportScope=S.rekapTab==='kehadiran'&&S.rekapView==='kalender'
+    ? 'Semua kelas yang dapat diakses'
+    : (S.filterKelas||'Semua kelas yang dapat diakses');
   const renderCalendarView = () => {
     if(!S.rekapCalendar || Object.keys(S.rekapCalendar).length === 0) return '<div class="text-center py-4 text-gray-500">Belum ada data kehadiran pada periode ini</div>';
     const start = parseLocalDate(S.rekapStart);
@@ -1508,7 +1511,7 @@ function viewRekap() {
       <button onclick="S.rekapTab='setoran';loadReportData()" class="flex-1 py-1 text-xs font-bold rounded-lg ${S.rekapTab==='setoran'?'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300':'text-gray-500'}">Sesi Baca (Setoran)</button>
     </div>
     <section class="app-report-panel">
-      <div class="app-report-heading"><div><span class="app-eyebrow">LAPORAN KELOMPOK</span><h2 class="app-page-title">${S.rekapTab==='kehadiran'?'Rekap kehadiran':'Catatan pembelajaran'}</h2><p class="app-page-subtitle">Lingkup: <b>${esc(S.filterKelas||'Semua kelas yang dapat diakses')}</b> · Periode ${esc(S.rekapStart)} s/d ${esc(S.rekapEnd)}</p></div></div>
+      <div class="app-report-heading"><div><span class="app-eyebrow">LAPORAN KELOMPOK</span><h2 class="app-page-title">${S.rekapTab==='kehadiran'?'Rekap kehadiran':'Catatan pembelajaran'}</h2><p class="app-page-subtitle">Lingkup: <b>${esc(reportScope)}</b> · Periode ${esc(S.rekapStart)} s/d ${esc(S.rekapEnd)}</p></div></div>
       <div class="app-report-period"><span class="app-field-label">Periode cepat</span><div class="app-quick-range-row"><button type="button" class="app-quick-range" onclick="setQuickDateRange('laporan','7d')">7 hari</button><button type="button" class="app-quick-range" onclick="setQuickDateRange('laporan','30d')">30 hari</button><button type="button" class="app-quick-range" onclick="setQuickDateRange('laporan','month')">Bulan ini</button></div>
         <div class="grid grid-cols-2 gap-2"><label class="app-field-label">Dari<input type="date" value="${S.rekapStart}" onchange="changeReportDate('start',this.value)" class="app-input"></label><label class="app-field-label">Sampai<input type="date" value="${S.rekapEnd}" onchange="changeReportDate('end',this.value)" class="app-input"></label></div>
       </div>
