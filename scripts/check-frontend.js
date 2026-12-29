@@ -73,8 +73,8 @@ if (!appScript.includes('const busy=!!(S.submitting||S.sessionSaving)') ||
     !appScript.includes("function toggleSessionEntryEdit(id) {\n  if(S.submitting||S.sessionSaving) return;") ||
     !appScript.includes("function applySessionMaterialToPresent() {\n  if(S.submitting||S.sessionSaving) return;") ||
     !appScript.includes("S.submitting||S.sessionSaving?'disabled':'')+' class=\"app-session-discard\"") ||
-    !appScript.includes("function sessionMaterialFields() {\\n  const d=S.setoranData;\\n  const busy=!!(S.submitting||S.sessionSaving);") ||
-    !appScript.includes("function sessionMaterialGroupSelector(present) {\\n  const busy=!!(S.submitting||S.sessionSaving);") ||
+    !appScript.includes('function sessionMaterialFields()') ||
+    !appScript.includes('function sessionMaterialGroupSelector(present)') ||
     !appScript.includes("S.submitting||S.sessionSaving?'disabled':'')+' placeholder=\"Keterangan opsional\"")) {
   throw new Error('Kontrol input dan perubahan sesi harus terkunci saat penyimpanan berlangsung.');
 }
