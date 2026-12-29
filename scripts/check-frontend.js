@@ -78,6 +78,14 @@ if (!appScript.includes('const busy=!!(S.submitting||S.sessionSaving)') ||
     !appScript.includes("S.submitting||S.sessionSaving?'disabled':'')+' placeholder=\"Keterangan opsional\"")) {
   throw new Error('Kontrol input dan perubahan sesi harus terkunci saat penyimpanan berlangsung.');
 }
+// Session pagination always restarts at page 1 when date, draft, roster load or session step changes.
+if (!appScript.includes("S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionEntries={}; S.sessionDraftDirty=false;") ||
+    !appScript.includes("S.sessionStep='attendance';S.sessionPage=0;S.sessionAttendanceSaved=false;S.sessionEntries={};S.sessionResultCount=0;") ||
+    !appScript.includes("S.sessionStep='setoran';S.sessionPage=0;markSessionDraftDirty();render()") ||
+    !appScript.includes("S.sessionStep='attendance';S.sessionPage=0;render()") ||
+    !appScript.includes("S.sessionEntries={}; S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionResultCount=0; S.sessionPage=0;")) {
+  throw new Error('Nomor halaman sesi harus kembali ke awal ketika tanggal, draft, atau langkah sesi berubah.');
+}
 // Session attendance bulk completion only fills unmarked students and reset requires explicit confirmation.
 if (!appScript.includes('function markRemainingSessionAttendancePresent()') ||
     !appScript.includes('function clearVisibleSessionAttendance()') ||
