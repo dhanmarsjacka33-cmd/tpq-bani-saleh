@@ -139,3 +139,6 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 
 
 - Pintasan penerima poin "Hadir hari ini" hanya memakai data presensi dari tanggal hari ini; jika guru sedang membuka tanggal lain, daftar memakai ringkasan kehadiran Dashboard hari ini sehingga status tanggal lama tidak salah dipakai.
+
+
+- Pada halaman Absensi terpisah, aksi massal Semua/Iqra/Quran hanya mengisi status yang masih kosong. Status Sakit, Izin, dan Alfa yang sudah ditetapkan tidak lagi tertimpa.
