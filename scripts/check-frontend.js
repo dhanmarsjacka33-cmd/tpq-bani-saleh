@@ -273,7 +273,11 @@ if (!pointSubmitSource.includes('api(action, ...args)') ||
     !pointSubmitSource.includes("idempotencyKey('points_custom'")) {
   throw new Error('Poin harus memakai endpoint batch dan idempotensi.');
 }
-if (appScript.includes('function viewPoinIndividual(') || html.includes('Massal (Lama)')) {
+const pointUiStart = appScript.indexOf('function viewPoin(fS) {');
+const pointUiEnd = appScript.indexOf('function getSetoranDraft(student) {', pointUiStart);
+if (pointUiStart < 0 || pointUiEnd < 0) throw new Error('UI apresiasi poin tidak ditemukan.');
+const pointUiSource = appScript.slice(pointUiStart, pointUiEnd);
+if (appScript.includes('function viewPoinIndividual(') || pointUiSource.includes('Massal (Lama)')) {
   throw new Error('Tampilan input poin lama masih aktif.');
 }
 if (!html.includes("navBtn('progres','👥 Santri')") ||
