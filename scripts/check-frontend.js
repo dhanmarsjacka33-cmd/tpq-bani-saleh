@@ -29,6 +29,10 @@ for (const name of requiredFunctions) {
   }
 }
 // Point recipient selections survive search changes but remain scoped to the active class.
+if (!appScript.includes('const recipientPreview = recipientNames.length <= 8') ||
+    !appScript.includes('const confirmation =') || !appScript.includes('Penerima:')) {
+  throw new Error('Konfirmasi poin harus menampilkan nama penerima sebelum penyimpanan.');
+}
 if (!appScript.includes('function getPointEligibleStudents()') ||
     !appScript.includes('const eligibleIds = new Set(getPointEligibleStudents().map(student => String(student.id)))') ||
     !appScript.includes('pilihan tetap tersimpan saat pencarian diubah')) {
