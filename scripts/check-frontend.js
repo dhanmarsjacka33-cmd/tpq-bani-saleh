@@ -198,7 +198,7 @@ if (html.includes(leakedPinPattern)) throw new Error('PIN tidak boleh dimasukkan
 if (html.includes('cdn.tailwindcss.com')) throw new Error('Tailwind runtime CDN must not be loaded in production.');
 if (!html.includes('href="./styles.css"')) throw new Error('Local stylesheet is not linked.');
 if (serviceWorker.includes('tpq-bani-saleh-v13') === false || !serviceWorker.includes("'./styles.css'")) {
-  throw new Error('Service worker must cache the local stylesheet with cache v12.');
+  throw new Error('Service worker must cache the local stylesheet with cache v13.');
 }
 if (!html.includes('setTimeout(() => renderMainOnly(), 120)')) throw new Error('Search must update only the main content region.');
 if (!html.includes('S.rosterVersion || 0')) throw new Error('App shell reuse key must use roster version.');
@@ -247,7 +247,9 @@ if (!appScript.includes("programOptions=[['','Belum diatur']") ||
     !appScript.includes('changeEditingSantriProgram(this.value)')) {
   throw new Error('Form santri harus memakai pilihan program, penempatan Iqra kondisional, dan detail wali progresif.');
 }
-if (!html.includes('function renderSessionStudentCard') || !html.includes('function toggleSessionEntryEdit')) {
+if (!html.includes('function renderSessionStudentCard') || !html.includes('function toggleSessionEntryEdit') ||
+    !html.includes("value.editing?'Tutup':value.detail?'Ubah detail':'Isi detail'") ||
+    !html.includes('aria-label="Materi dan catatan ${esc(student.name)}"')) {
   throw new Error('Compact session cards and on-demand detail editor are required.');
 }
 if (html.includes('const ayatOptions=value=>')) throw new Error('Quran ayat form must not build large option dropdowns.');
@@ -441,7 +443,7 @@ if (!backend.includes('const chunkSize = 500;') ||
 if (!appScript.includes('function updateCustomPointPreview(')) {
   throw new Error('Ringkasan input poin khusus harus diperbarui langsung saat mengetik.');
 }
-if (!serviceWorker.includes('tpq-bani-saleh-v13')) throw new Error('Service worker cache harus dinaikkan ke v12.');
+if (!serviceWorker.includes('tpq-bani-saleh-v13')) throw new Error('Service worker cache harus dinaikkan ke v13.');
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
