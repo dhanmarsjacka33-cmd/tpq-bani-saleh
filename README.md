@@ -136,3 +136,6 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 
 
 - Kartu santri yang dipilih untuk catatan sesi kini memiliki aksen tepi yang halus agar penerima catatan mudah dipindai tanpa hanya mengandalkan kotak centang.
+
+
+- Pintasan penerima poin "Hadir hari ini" hanya memakai data presensi dari tanggal hari ini; jika guru sedang membuka tanggal lain, daftar memakai ringkasan kehadiran Dashboard hari ini sehingga status tanggal lama tidak salah dipakai.
