@@ -556,9 +556,10 @@ async function submitAbsen() {
 }
 async function submitPoin() {
   if (S.submitting) return;
-  const visibleStudents = getFilteredStudents();
-  const visibleIds = new Set(visibleStudents.map(student => String(student.id)));
-  const studentIds = [...new Set((S.selectedStudents || []).map(Number).filter(id => Number.isFinite(id) && visibleIds.has(String(id))))];
+  // Search narrows the visible list, not the already selected recipients.
+  // The active class remains the safety boundary for a bulk point award.
+  const eligibleIds = new Set(getPointEligibleStudents().map(student => String(student.id)));
+  const studentIds = [...new Set((S.selectedStudents || []).map(Number).filter(id => Number.isFinite(id) && eligibleIds.has(String(id))))];
   if (!studentIds.length) return showToast('Pilih santri yang akan diberi poin.', 'warn');
 
   let pointsPerStudent = 0;
@@ -1048,6 +1049,11 @@ function viewAbsensi(fS) {
 
 
 
+function getPointEligibleStudents() {
+  const classFilter = String(S.filterKelas || '').trim();
+  return S.students.filter(student => !classFilter || String(student.kelas || '').trim() === classFilter);
+}
+
 function togglePointStudent(id) {
   const studentId = Number(id);
   if (!Number.isFinite(studentId)) return;
@@ -1105,8 +1111,10 @@ function viewPoin(fS) {
   const pageCount = Math.max(1, Math.ceil(fS.length / pageSize));
   S.poinPage = Math.min(Math.max(0, Number(S.poinPage) || 0), pageCount - 1);
   const pageStudents = fS.slice(S.poinPage * pageSize, (S.poinPage + 1) * pageSize);
-  const visibleIds = new Set(fS.map(student => String(student.id)));
-  S.selectedStudents = (S.selectedStudents || []).filter(id => visibleIds.has(String(id)));
+  // Keep selections while the teacher searches within the same class.
+  // Changing the class filter still removes recipients outside the new scope.
+  const eligibleIds = new Set(getPointEligibleStudents().map(student => String(student.id)));
+  S.selectedStudents = (S.selectedStudents || []).filter(id => eligibleIds.has(String(id)));
   const selectedCount = S.selectedStudents.length;
   const chosenId = Object.keys(S.selectedRules || {})[0] || '';
   const chosenRule = S.rules.find(rule => String(rule.id) === String(chosenId));
@@ -1139,8 +1147,8 @@ function viewPoin(fS) {
         ? '<div class="app-point-rule-grid">' + (positiveRules.map(ruleButton).join('') || '<p class="app-empty-state">Belum ada aktivitas poin positif. Admin dapat menambahkannya di menu Administrasi.</p>') + '</div>' + multiplierControl + negativePanel
         : customPanel) +
     '</section>' +
-    '<section class="app-panel"><div class="app-section-heading"><div><h3>Penerima poin</h3><p>' + selectedCount + ' santri dipilih dari ' + fS.length + ' santri pada filter saat ini.</p></div></div>' +
-      '<div class="app-point-shortcuts"><button type="button" onclick="selectPointStudents(\'present\')">Hadir hari ini</button><button type="button" onclick="selectPointStudents(\'all\')">Pilih semua</button><button type="button" onclick="selectPointStudents(\'clear\')">Kosongkan</button></div>' +
+    '<section class="app-panel"><div class="app-section-heading"><div><h3>Penerima poin</h3><p>' + selectedCount + ' santri dipilih. Daftar menampilkan ' + fS.length + ' hasil; pilihan tetap tersimpan saat pencarian diubah.</p></div></div>' +
+      '<div class="app-point-shortcuts"><button type="button" onclick="selectPointStudents(\'present\')">Hadir hari ini</button><button type="button" onclick="selectPointStudents(\'all\')">Pilih semua hasil</button><button type="button" onclick="selectPointStudents(\'clear\')">Kosongkan</button></div>' +
       rosterPager(fS.length, 'poinPage', pageSize) +
       '<div class="app-point-roster" data-scroll="poin-roster">' + (roster || '<div class="app-empty-state">Tidak ada santri pada filter ini.</div>') + '</div>' +
       rosterPager(fS.length, 'poinPage', pageSize) +
