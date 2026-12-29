@@ -445,3 +445,20 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{
   .app-session-student-head{gap:8px}
   .app-entry-status{font-size:12px !important;min-height:44px}
 }
+
+/* Student editor: progressive disclosure keeps the core profile short. */
+.app-student-editor{overscroll-behavior:contain}
+.app-student-editor .app-field-label{
+  display:grid;gap:6px;font-size:13px;font-weight:750;color:var(--tpq-text-secondary)
+}
+.app-student-editor .app-input,
+.app-student-editor .app-select{
+  width:100%;min-height:46px;padding:11px 12px;border:1px solid var(--tpq-border);
+  border-radius:11px;background:var(--tpq-surface);color:var(--tpq-text);font-size:14px;
+}
+.app-student-extra{
+  border:1px solid var(--tpq-border);border-radius:12px;padding:12px;
+  background:var(--tpq-surface-soft);
+}
+.app-student-extra summary{cursor:pointer;font-size:13px;font-weight:800;color:var(--tpq-text)}
+.app-student-editor button{min-height:44px}
