@@ -21,15 +21,15 @@ Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google
 3. Daftar santri hadir menjadi daftar kerja pembelajaran. Materi massal hanya diterapkan pada santri yang cocok dengan program; Iqra juga harus cocok jenis buku dan jilid.
 4. Materi dan hasil penilaian dipisahkan. Status Lancar, Ada Koreksi, atau Perlu Ulang wajib dipilih guru; backend menolak nilai kosong dan santri dari kelas lain.
 5. Draft lokal dipisahkan berdasarkan akun, kelas, dan tanggal; draft dipulihkan saat kembali ke sesi dan kedaluwarsa setelah 14 hari.
-4. Input materi Iqra memakai jilid/halaman; Al-Qur'an memakai juz/surah/rentang ayat; hafalan memakai detail materi.
-5. Progres individual dan laporan setoran menampilkan riwayat berdasarkan tanggal kegiatan.
-6. Rapor menampilkan setoran di dalam periode rapor, bukan hanya daftar catatan terbaru di luar periode.
-7. Dashboard berfokus pada pekerjaan guru yang tertunda dan tindak lanjut pembelajaran, bukan kumpulan statistik atau peringkat poin.
-8. Presensi berdasarkan tanggal memakai cache pendek per lingkup akses; cache dihapus saat mutasi data.
-8. Profil santri mencakup program dan informasi wali; akun guru dibatasi ke kelas tugas melalui backend.
-9. Arsip santri mempertahankan riwayat; penghapusan permanen dinonaktifkan.
-10. Poin dan setoran batch memakai request ID agar retry dengan payload yang sama tidak menambah entri kedua.
-11. Service worker memakai cache `tpq-bani-saleh-v8`.
+6. Input materi Iqra memakai jilid/halaman; Al-Qur'an memakai juz/surah/rentang ayat; hafalan memakai detail materi.
+7. Progres individual dan laporan setoran menampilkan riwayat berdasarkan tanggal kegiatan.
+8. Rapor menampilkan setoran di dalam periode rapor, bukan hanya daftar catatan terbaru di luar periode.
+9. Dashboard berfokus pada pekerjaan guru yang tertunda dan tindak lanjut pembelajaran, bukan kumpulan statistik atau peringkat poin.
+10. Presensi per tanggal memakai cache singkat per lingkup akses. Dashboard, laporan, dan riwayat membaca hanya kolom yang diperlukan dari sheet log.
+11. Profil santri mencakup program dan informasi wali; akun guru dibatasi ke kelas tugas melalui backend.
+12. Arsip santri mempertahankan riwayat; penghapusan permanen dinonaktifkan.
+13. Poin dan setoran batch memakai request ID agar retry dengan payload yang sama tidak menambah entri kedua.
+14. Service worker memakai cache `tpq-bani-saleh-v8`.
 
 ## Keamanan dan batasan
 
