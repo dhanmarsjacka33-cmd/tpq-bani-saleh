@@ -329,7 +329,7 @@ const S = {
   filterKelas: '', searchTerm: '', darkMode: false,
   loginView: 'selection', loginUser: '', loginPass: '', loginStudent: '', loginError: '', isLoggingIn: false,
   absenTanggal: todayLocalISO(), absenData: {}, absenLoading: false,
-  absenPage: 0, setoranPage: 0, poinPage: 0, santriPage: 0, rosterVersion: 0,
+  absenPage: 0, setoranPage: 0, poinPage: 0, santriPage: 0, progressPage: 0, rosterVersion: 0,
   sessionStep:'attendance', sessionPage:0, sessionAttendanceSaved:false, sessionResultCount:0, rekapSetoranPage:0,
   sessionMaterial:{tipe:'Bacaan',subTipe:'Iqra Hitam',detail:''}, sessionEntries:{}, sessionSaving:false,
   sessionGroupProgram:'', sessionDraftDirty:false, sessionDraftRestored:false,
@@ -782,7 +782,7 @@ let searchFocusState = null;
 let searchTimer = null;
 function handleSearchInput(el) {
   S.searchTerm = el.value;
-  S.absenPage = S.setoranPage = S.poinPage = S.santriPage = S.sessionPage = 0;
+  S.absenPage = S.setoranPage = S.poinPage = S.santriPage = S.progressPage = S.sessionPage = 0;
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => renderMainOnly(), 120);
 }
@@ -975,7 +975,8 @@ async function goto(v) {
     }
   } else if (v==='progres') {
     if (isStudentSession()) S.progressStudent=String(currentStudentId()||'');
-    render(); await loadStudentProgress();
+    render();
+    if (S.progressStudent) await loadStudentProgress();
   } else if (v==='laporan' || v==='rekap') {
     render(); await loadReportData();
   } else if (v==='absensi') {
@@ -1029,7 +1030,7 @@ function viewDashboard(fS) {
   html+='<section class="app-hero app-home-focus"><div class="app-hero-copy"><div class="app-eyebrow">TPQ BANI SALEH · BERANDA GURU</div><h2>Selamat mengajar.</h2><p>Mulai dari satu kelompok, catat kehadiran, lalu simpan hasil belajar setiap santri.</p><div class="app-hero-meta"><span class="app-hero-chip">'+esc(todayLocalISO())+'</span><span class="app-hero-chip">'+esc(groupLabel)+'</span></div></div><div class="app-hero-actions"><button onclick="goto(\'sesi\')" class="app-primary-action">Mulai sesi</button><button onclick="goto(\'poin\')" class="app-secondary-action">Berikan poin</button></div></section>';
   html+='<section class="app-home-work"><div class="app-section-heading"><div><h3>Pekerjaan yang perlu diselesaikan</h3><p>'+fS.length+' santri pada kelompok yang dipilih</p></div></div><div class="app-home-task-grid"><button type="button" onclick="goto(\'sesi\')" class="app-home-task"><span class="app-home-task-label">Presensi belum lengkap</span><b>'+(ready?pending.length:'—')+'</b><span>santri menunggu status kehadiran</span></button><button type="button" onclick="goto(\'progres\')" class="app-home-task"><span class="app-home-task-label">Perlu murojaah / koreksi</span><b>'+follow.length+'</b><span>santri dengan catatan tindak lanjut</span></button></div></section>';
   html+='<section class="app-section app-panel"><div class="app-section-heading"><div><h3>Perlu ditindaklanjuti</h3><p>Catatan pembelajaran terakhir yang memerlukan perhatian</p></div><button onclick="goto(\'progres\')" class="app-section-link">Lihat progres</button></div>';
-  html+=follow.length?follow.map(student=>'<button onclick="S.progressStudent=\''+student.id+'\';goto(\'progres\')" class="app-attention-item"><span class="app-attention-copy"><span class="app-attention-name">'+esc(student.name)+'</span><span class="app-attention-detail">'+esc(student.lastSetoran.detail||'')+'</span></span><span class="app-status-pill">'+esc(student.lastSetoran.status)+'</span></button>').join(''):'<div class="app-empty-state">Belum ada catatan tindak lanjut pada kelompok ini.</div>';
+  html+=follow.length?follow.map(student=>'<button onclick="selectProgressStudent('+Number(item.id)+',true)" class="app-attention-item"><span class="app-attention-copy"><span class="app-attention-name">'+esc(student.name)+'</span><span class="app-attention-detail">'+esc(student.lastSetoran.detail||'')+'</span></span><span class="app-status-pill">'+esc(student.lastSetoran.status)+'</span></button>').join(''):'<div class="app-empty-state">Belum ada catatan tindak lanjut pada kelompok ini.</div>';
   html+='</section><p class="app-home-hint">Pilih satu kelas pada filter bagian atas sebelum mencatat sesi. Statistik dan rekap lengkap tersedia pada menu Laporan.</p></div>';
   return html;
 }
@@ -1806,14 +1807,45 @@ async function submitSessionSetoran() {
   } catch(e) { showToast(e.message||'Setoran belum berhasil disimpan. Draft tetap tersedia untuk dicoba lagi.','error'); }
   finally { S.sessionSaving=false; S.submitting=false; render(); }
 }
+async let progressLoadVersion=0;
+function selectProgressStudent(value,loadNow) {
+  progressLoadVersion++;
+  S.progressStudent=String(value||'');
+  S.progressData=null;
+  S.reportLoading=false;
+  if(loadNow&&S.progressStudent) return loadStudentProgress();
+  renderMainOnly();
+}
+function changeProgressPeriod(which,value) {
+  if(which==='start') S.progressStart=value;
+  else if(which==='end') S.progressEnd=value;
+  else return;
+  progressLoadVersion++;
+  S.progressData=null;
+  S.reportLoading=false;
+  renderMainOnly();
+}
 async function loadStudentProgress() {
-  const id=isStudentSession()?currentStudentId():S.progressStudent;
+  const requestVersion=++progressLoadVersion;
+  const id=isStudentSession()?String(currentStudentId()||''):String(S.progressStudent||'');
+  const start=String(S.progressStart||''), end=String(S.progressEnd||'');
   if(!id) return showToast('Pilih santri terlebih dahulu.','warn');
-  if(!S.progressStart||!S.progressEnd||S.progressStart>S.progressEnd) return showToast('Periode progres tidak valid.','warn');
+  if(!start||!end||start>end) return showToast('Periode progres tidak valid.','warn');
   S.reportLoading=true; render();
-  try { S.progressData=await api('getStudentProgress',id,S.progressStart,S.progressEnd); }
-  catch(e) { showToast(e.message||'Progres santri gagal dimuat.','error'); S.progressData=null; }
-  finally { S.reportLoading=false; render(); }
+  try {
+    const result=await api('getStudentProgress',id,start,end);
+    if(requestVersion!==progressLoadVersion || id!==(isStudentSession()?String(currentStudentId()||''):String(S.progressStudent||'')) || start!==String(S.progressStart||'') || end!==String(S.progressEnd||'')) return;
+    S.progressData=result;
+  } catch(e) {
+    if(requestVersion!==progressLoadVersion) return;
+    showToast(e.message||'Progres santri gagal dimuat.','error');
+    S.progressData=null;
+  } finally {
+    if(requestVersion===progressLoadVersion) {
+      S.reportLoading=false;
+      render();
+    }
+  }
 }
 async function loadSantriArchive() {
   if(!isAdminSession()) return;
@@ -2009,7 +2041,14 @@ function changeClassFilter(nextClass) {
     if(!confirm('Draft kelas '+S.filterKelas+' disimpan di perangkat ini. Pindah ke kelas lain?')) { render(); return; }
   }
   S.filterKelas=nextClass;
-  S.absenPage=S.setoranPage=S.poinPage=S.santriPage=S.sessionPage=0;
+  if(S.view==='progres') {
+    const selectedProgressStudent=S.students.find(student=>String(student.id)===String(S.progressStudent));
+    if(nextClass && selectedProgressStudent && String(selectedProgressStudent.kelas||'').trim()!==String(nextClass).trim()) S.progressStudent='';
+    progressLoadVersion++;
+    S.progressData=null;
+    S.reportLoading=false;
+  }
+  S.absenPage=S.setoranPage=S.poinPage=S.santriPage=S.progressPage=S.sessionPage=0;
   if(S.view==='sesi') {
     S.sessionDraftDirty=false; S.sessionDraftRestored=false;
     S.sessionEntries={}; S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionResultCount=0;
@@ -2109,16 +2148,17 @@ function viewProgress(fS) {
   const student=S.students.find(item=>String(item.id)===String(id));
   const rows=(fS||getFilteredStudents());
   const pageSize=24, pageCount=Math.max(1,Math.ceil(rows.length/pageSize));
-  S.santriPage=Math.min(Math.max(0,Number(S.santriPage)||0),pageCount-1);
-  const visible=rows.slice(S.santriPage*pageSize,(S.santriPage+1)*pageSize);
+  S.progressPage=Math.min(Math.max(0,Number(S.progressPage)||0),pageCount-1);
+  const visible=rows.slice(S.progressPage*pageSize,(S.progressPage+1)*pageSize);
   const directory=visible.map(item=>{
     const level=isIqraStudent(item)?studentIqraPlacementLabel(item):String(item.program||'Program belum diatur');
     return '<article class="app-directory-row"><button type="button" class="app-directory-main" onclick="S.progressStudent=\''+Number(item.id)+'\';S.progressData=null;loadStudentProgress()"><b>'+esc(item.name)+'</b><small>'+esc(item.kelas||'')+' · '+esc(level)+'</small><span>'+(Number(item.points)||0)+' poin</span></button><button type="button" class="app-directory-points" onclick="openPointsForStudent('+Number(item.id)+')">+ Poin</button></article>';
   }).join('');
   const profile=student&&!isStudentSession()?'<section class="app-panel app-student-summary"><div><small>PROFIL SANTRI</small><h3>'+esc(student.name)+'</h3><p>'+esc(student.kelas||'')+' · '+esc(student.program||'Program belum diatur')+(isIqraStudent(student)?' · '+esc(studentIqraPlacementLabel(student)):'')+'</p><b>'+(Number(student.points)||0)+' poin</b></div><button type="button" onclick="openPointsForStudent('+Number(student.id)+')">⭐ Beri poin</button></section>':'';
   const history=timeline.slice(0,60).map(item=>'<article class="app-history-card"><div class="flex justify-between gap-2"><b class="text-sm">'+esc(item.subTipe||item.tipe)+'</b><span class="text-xs text-gray-500">'+esc(item.tanggal)+'</span></div><div class="text-sm mt-1">'+esc(item.detail)+'</div><div class="flex items-center justify-between mt-2"><span class="text-xs font-bold '+(item.status==='Lancar'?'text-emerald-600':item.status==='Perlu Ulang'?'text-red-600':'text-amber-600')+'">'+esc(item.status)+'</span><span class="text-xs text-gray-500">'+esc(item.catatan||'')+'</span></div></article>').join('');
-  const options=isStudentSession()?'<option value="'+esc(id)+'">'+esc(S.user.data.name||'Rapor Saya')+'</option>':'<option value="">Pilih santri</option>'+S.students.map(item=>'<option value="'+item.id+'" '+(String(S.progressStudent)===String(item.id)?'selected':'')+'>'+esc(item.name)+' · '+esc(item.kelas)+'</option>').join('');
-  return '<div class="space-y-3"><section class="app-panel"><h2 class="app-page-title">'+(isStudentSession()?'Progres belajar saya':'Santri dan perkembangan')+'</h2><p class="app-page-subtitle">Cari santri, lihat riwayat belajarnya, atau berikan poin langsung dari daftar.</p>'+(isStudentSession()?'':'<div class="mt-2"><select aria-label="Pilih santri" onchange="S.progressStudent=this.value;S.progressData=null;renderMainOnly()">'+options+'</select><div class="grid grid-cols-2 gap-2 mt-2"><input type="date" aria-label="Tanggal mulai" value="'+esc(S.progressStart)+'" onchange="S.progressStart=this.value" class="app-input"><input type="date" aria-label="Tanggal akhir" value="'+esc(S.progressEnd)+'" onchange="S.progressEnd=this.value" class="app-input"></div><button onclick="loadStudentProgress()" '+(!id||S.reportLoading?'disabled':'')+' class="app-primary-action w-full mt-2 disabled:opacity-40">'+(S.reportLoading?'Memuat…':'Tampilkan perkembangan santri terpilih')+'</button></div>')+'</section>'+(!isStudentSession()?'<section class="app-panel"><div class="app-section-heading"><div><h3>Daftar santri</h3><p>'+rows.length+' santri pada filter saat ini</p></div></div>'+rosterPager(rows.length,'santriPage',pageSize)+'<div class="app-directory-list">'+(directory||'<div class="app-empty-state">Tidak ada santri pada filter ini.</div>')+'</div>'+rosterPager(rows.length,'santriPage',pageSize)+'</section>':'')+profile+(data?'<section class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+[['Total catatan',data.totalSetoran],['Lancar',status.Lancar||0],['Ada koreksi',status['Ada Koreksi']||0],['Perlu ulang',status['Perlu Ulang']||0],['Tidak lancar',status['Tidak Lancar']||0]].map(pair=>'<div class="app-stat-card"><div><div class="app-stat-number">'+pair[1]+'</div><div class="app-stat-label">'+pair[0]+'</div></div></div>').join('')+'</section><section class="space-y-2"><h3 class="font-bold">Riwayat pembelajaran · '+esc(data.student.name)+'</h3>'+(history||'<div class="app-empty-state">Belum ada riwayat pada periode ini.</div>')+'</section>':'')+'</div>';
+  const selectableStudents=isStudentSession()?[]:(S.filterKelas?S.students.filter(item=>String(item.kelas||'').trim()===String(S.filterKelas).trim()):S.students);
+  const options=isStudentSession()?'<option value="'+esc(id)+'">'+esc(S.user.data.name||'Rapor Saya')+'</option>':'<option value="">Pilih santri</option>'+selectableStudents.map(item=>'<option value="'+item.id+'" '+(String(S.progressStudent)===String(item.id)?'selected':'')+'>'+esc(item.name)+' · '+esc(item.kelas)+'</option>').join('');
+  return '<div class="space-y-3"><section class="app-panel"><h2 class="app-page-title">'+(isStudentSession()?'Progres belajar saya':'Santri dan perkembangan')+'</h2><p class="app-page-subtitle">Cari santri, lihat riwayat belajarnya, atau berikan poin langsung dari daftar.</p>'+(isStudentSession()?'':'<div class="mt-2"><select aria-label="Pilih santri" onchange="selectProgressStudent(this.value,false)">'+options+'</select><div class="grid grid-cols-2 gap-2 mt-2"><input type="date" aria-label="Tanggal mulai" value="'+esc(S.progressStart)+'" onchange="changeProgressPeriod('start',this.value)" class="app-input"><input type="date" aria-label="Tanggal akhir" value="'+esc(S.progressEnd)+'" onchange="changeProgressPeriod('end',this.value)" class="app-input"></div><button onclick="loadStudentProgress()" '+(!id||S.reportLoading?'disabled':'')+' class="app-primary-action w-full mt-2 disabled:opacity-40">'+(S.reportLoading?'Memuat…':'Tampilkan perkembangan santri terpilih')+'</button></div>')+'</section>'+(!isStudentSession()?'<section class="app-panel"><div class="app-section-heading"><div><h3>Daftar santri</h3><p>'+rows.length+' santri pada filter saat ini</p></div></div>'+rosterPager(rows.length,'progressPage',pageSize)+'<div class="app-directory-list">'+(directory||'<div class="app-empty-state">Tidak ada santri pada filter ini.</div>')+'</div>'+rosterPager(rows.length,'progressPage',pageSize)+'</section>':'')+profile+(data?'<section class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+[['Total catatan',data.totalSetoran],['Lancar',status.Lancar||0],['Ada koreksi',status['Ada Koreksi']||0],['Perlu ulang',status['Perlu Ulang']||0],['Tidak lancar',status['Tidak Lancar']||0]].map(pair=>'<div class="app-stat-card"><div><div class="app-stat-number">'+pair[1]+'</div><div class="app-stat-label">'+pair[0]+'</div></div></div>').join('')+'</section><section class="space-y-2"><h3 class="font-bold">Riwayat pembelajaran · '+esc(data.student.name)+'</h3>'+(history||'<div class="app-empty-state">Belum ada riwayat pada periode ini.</div>')+'</section>':'')+'</div>';
 }
 async function loadReportData() {
   if (!S.rekapStart||!S.rekapEnd||S.rekapStart>S.rekapEnd) return showToast('Rentang tanggal laporan tidak valid.','warn');
