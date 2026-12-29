@@ -715,3 +715,17 @@ button:disabled{opacity:.48}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}
 }
+
+/* Preserve action-button contrast in the dark theme. */
+.dark .app-primary-action,
+.dark .app-point-sticky button{
+  border-color:#5572c9;background:#4968bd;color:#fff;
+}
+.dark .app-secondary-action{
+  border-color:#465a7c;background:#26375e;color:#dce5ff;
+}
+.dark .app-nav-btn.active,
+.dark .app-bottom-item.active{
+  background:#26375e;color:#e0e8ff;
+}
+.dark .app-point-rule b{color:#a8e7cf}
