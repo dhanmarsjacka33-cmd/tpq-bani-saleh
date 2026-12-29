@@ -1855,7 +1855,7 @@ function renderSessionStudentCard(student) {
           <span class="app-session-student-detail">${esc(value.detail||'Materi belum diterapkan')} · ${esc(ratingLabel)}</span>
         </span>
       </label>
-      <button type="button" onclick="toggleSessionEntryEdit(${student.id})" ${busy?'disabled':''} class="app-entry-edit">${value.editing?'Tutup':'Ubah detail'}</button>
+      <button type="button" aria-label="Materi dan catatan ${esc(student.name)}" onclick="toggleSessionEntryEdit(${student.id})" ${busy?'disabled':''} class="app-entry-edit">${value.editing?'Tutup':value.detail?'Ubah detail':'Isi detail'}</button>
     </div>
     <div class="app-entry-status-row">${statusButtons}</div>
     ${editor}
