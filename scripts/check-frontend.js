@@ -72,7 +72,10 @@ if (!appScript.includes('const busy=!!(S.submitting||S.sessionSaving)') ||
     !appScript.includes("function setSessionEntry(id,field,value) {\n  if(S.submitting||S.sessionSaving) return;") ||
     !appScript.includes("function toggleSessionEntryEdit(id) {\n  if(S.submitting||S.sessionSaving) return;") ||
     !appScript.includes("function applySessionMaterialToPresent() {\n  if(S.submitting||S.sessionSaving) return;") ||
-    !appScript.includes("S.submitting||S.sessionSaving?'disabled':'')+' class=\"app-session-discard\"")) {
+    !appScript.includes("S.submitting||S.sessionSaving?'disabled':'')+' class=\"app-session-discard\"") ||
+    !appScript.includes("function sessionMaterialFields() {\\n  const d=S.setoranData;\\n  const busy=!!(S.submitting||S.sessionSaving);") ||
+    !appScript.includes("function sessionMaterialGroupSelector(present) {\\n  const busy=!!(S.submitting||S.sessionSaving);") ||
+    !appScript.includes("S.submitting||S.sessionSaving?'disabled':'')+' placeholder=\"Keterangan opsional\"")) {
   throw new Error('Kontrol input dan perubahan sesi harus terkunci saat penyimpanan berlangsung.');
 }
 const knownApi = new Set([
