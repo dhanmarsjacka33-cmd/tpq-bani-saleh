@@ -764,3 +764,52 @@ button:disabled{opacity:.48}
   .app-report-panel{padding:13px}
   .app-quick-range{font-size:11px;padding-inline:4px}
 }
+
+
+/* Admin and student entry forms: keep the primary action reachable on mobile. */
+.app-admin-editor{max-height:min(90dvh,760px);overflow-y:auto;overscroll-behavior:contain}
+.app-admin-editor .app-field-label{
+  display:grid;gap:6px;color:var(--tpq-text-secondary);font-size:13px;font-weight:750
+}
+.app-admin-editor .app-input,.app-admin-editor .app-select{
+  width:100%;min-height:46px;padding:11px 12px;border:1px solid var(--tpq-border);
+  border-radius:11px;background:var(--tpq-surface);color:var(--tpq-text);font-size:14px
+}
+.app-admin-editor-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.app-modal-close{
+  display:grid;place-items:center;flex:0 0 42px;min-height:42px;border:1px solid var(--tpq-border);
+  border-radius:11px;background:var(--tpq-surface-soft);color:var(--tpq-text-secondary);
+  font-size:24px;line-height:1
+}
+.app-form-actions{
+  position:sticky;bottom:-16px;z-index:4;display:grid;gap:8px;
+  padding:12px 0 max(4px,env(safe-area-inset-bottom));
+  border-top:1px solid var(--tpq-border);background:var(--tpq-surface)
+}
+.app-form-actions button{min-height:46px}
+.app-admin-editor-actions{grid-template-columns:1fr 1.25fr}
+.app-button-muted{
+  border:1px solid var(--tpq-border);border-radius:12px;padding:12px;
+  background:var(--tpq-surface-soft);color:var(--tpq-text-secondary);font-weight:800
+}
+.app-admin-access-note{
+  display:grid;gap:4px;padding:12px;border:1px solid var(--tpq-border);
+  border-radius:12px;background:var(--tpq-primary-soft);color:var(--tpq-primary-text);
+  font-size:12px;line-height:1.5
+}
+.app-rule-create{
+  display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:9px;margin:12px 0 16px
+}
+.app-rule-create .app-field-label{font-size:11px}
+.app-rule-create button{grid-column:1/-1;min-height:46px}
+.app-rule-create input[type=number]{text-align:center}
+.app-student-editor .app-form-actions{margin-top:5px}
+@media(min-width:480px){
+  .app-rule-create{grid-template-columns:minmax(0,1fr) 112px auto;align-items:end}
+  .app-rule-create button{grid-column:auto;min-height:46px}
+}
+@media(max-width:380px){
+  .app-admin-editor{max-height:88dvh;padding:13px}
+  .app-admin-editor-actions{grid-template-columns:1fr 1.15fr}
+  .app-rule-create{grid-template-columns:minmax(0,1fr) 82px;gap:7px}
+}
