@@ -18,7 +18,10 @@ const requiredFunctions = [
   'saveUserAccount', 'deleteUserAccount', 'openStudentEditor',
   'openUserEditor', 'loadReportData',
   'canonicalStudentProgram', 'isIqraStudent', 'isQuranStudent',
-  'getFilteredSantriManagementRows', 'renderIqraDistribution', 'markAttendanceForProgram'
+  'getFilteredSantriManagementRows', 'renderIqraDistribution', 'markAttendanceForProgram',
+  'sessionDraftKey', 'persistSessionDraft', 'restoreSessionDraft', 'changeClassFilter',
+  'changeSessionDate', 'isSessionMaterialMatch', 'getSessionMaterialCandidates',
+  'applySessionMaterialToPresent', 'discardSessionDraft'
 ];
 for (const name of requiredFunctions) {
   if (!new RegExp('function\\s+' + name + '\\s*\\(').test(appScript)) {
@@ -53,11 +56,35 @@ if (html.includes(leakedPinPattern)) throw new Error('PIN tidak boleh dimasukkan
 // Production styling and rendering safeguards.
 if (html.includes('cdn.tailwindcss.com')) throw new Error('Tailwind runtime CDN must not be loaded in production.');
 if (!html.includes('href="./styles.css"')) throw new Error('Local stylesheet is not linked.');
-if (serviceWorker.includes('tpq-bani-saleh-v7') === false || !serviceWorker.includes("'./styles.css'")) {
-  throw new Error('Service worker must cache the local stylesheet with cache v7.');
+if (serviceWorker.includes('tpq-bani-saleh-v8') === false || !serviceWorker.includes("'./styles.css'")) {
+  throw new Error('Service worker must cache the local stylesheet with cache v8.');
 }
 if (!html.includes('setTimeout(() => renderMainOnly(), 120)')) throw new Error('Search must update only the main content region.');
 if (!html.includes('S.rosterVersion || 0')) throw new Error('App shell reuse key must use roster version.');
+if (!appScript.includes('changeClassFilter(this.value)') || !appScript.includes("S.view==='sesi'?'disabled':''")) {
+  throw new Error('Sesi wajib meminta satu kelas dan tidak boleh menawarkan Semua kelas.');
+}
+if (!appScript.includes('localStorage.setItem(sessionDraftKey()') || !appScript.includes("window.addEventListener('beforeunload'") || !appScript.includes("document.addEventListener('visibilitychange'")) {
+  throw new Error('Draft sesi harus disimpan dan dipulihkan ketika aplikasi ditinggalkan atau disembunyikan.');
+}
+if (!appScript.includes("student.jenisIqra") || !appScript.includes('Number(student.jilidIqra)===Number(S.setoranData.jilid)') || !appScript.includes('S.sessionGroupProgram')) {
+  throw new Error('Materi massal belum dibatasi oleh jenis buku, jilid, dan program.');
+}
+if (!appScript.includes("const unrated=selected.filter") || !appScript.includes("status:value.status")) {
+  throw new Error('Hasil penilaian wajib dipilih dan tidak boleh default Lancar.');
+}
+if (!backend.includes('payload.kelas') || !backend.includes('safeStr(student.kelas).trim()!==expectedClass') || !backend.includes('function saveSetoranBatch(token, entries, requestId, sessionClass)')) {
+  throw new Error('Backend belum mengunci transaksi sesi pada satu kelas.');
+}
+if (!backend.includes("const rating=safeStr(entry.status).trim()") || !backend.includes("includes(rating)")) {
+  throw new Error('Backend harus menolak penilaian kosong atau tidak dikenal.');
+}
+if (!manifest.shortcuts || manifest.shortcuts.length!==2 || !manifest.shortcuts.some(item=>item.url==='./index.html#sesi') || !manifest.shortcuts.some(item=>item.url==='./index.html#laporan')) {
+  throw new Error('Pintasan PWA harus sesuai dengan halaman Sesi dan Laporan.');
+}
+if (!css.includes('font-size:12px !important') || !css.includes('min-height:44px')) {
+  throw new Error('Ukuran teks dan target sentuh sesi perlu memenuhi batas minimum.');
+}
 if (!html.includes('function renderSessionStudentCard') || !html.includes('function toggleSessionEntryEdit')) {
   throw new Error('Compact session cards and on-demand detail editor are required.');
 }
@@ -113,6 +140,39 @@ helpers.markAttendanceForProgram('Iqra');
 if (confirmCalls !== 1 || Object.keys(testState.absenData).length !== 2 ||
     testState.absenData[1].status !== 'Hadir' || testState.absenData[2].status !== 'Hadir') {
   throw new Error('Aksi massal Iqra tidak memilih santri berdasarkan Program.');
+}
+
+const sessionMatchStart=appScript.indexOf('function isSessionMaterialMatch(');
+const sessionMatchEnd=appScript.indexOf('function sessionMaterialGroupSelector(',sessionMatchStart);
+if(sessionMatchStart<0||sessionMatchEnd<0) throw new Error('Filter materi sesi tidak dapat diuji.');
+const sessionMatchSource=appScript.slice(sessionMatchStart,sessionMatchEnd);
+const sessionState={
+  sessionMaterial:{tipe:'Bacaan',subTipe:'Iqra Hitam'},
+  setoranData:{jilid:'2'},
+  sessionGroupProgram:''
+};
+const sessionMatchHelpers=new Function('S','isIqraStudent','isQuranStudent','canonicalStudentProgram',
+  sessionMatchSource+'\nreturn {isSessionMaterialMatch,getSessionMaterialCandidates};'
+)(sessionState,helpers.isIqraStudent,helpers.isQuranStudent,helpers.canonicalStudentProgram);
+const sampleSessionStudents=[
+  {id:11,program:'Iqra',jenisIqra:'Iqra Hitam',jilidIqra:'2'},
+  {id:12,program:'Iqra',jenisIqra:'Iqra Hijau',jilidIqra:'2'},
+  {id:13,program:'Iqra',jenisIqra:'Iqra Hitam',jilidIqra:'3'},
+  {id:14,program:'Tahsin'}
+];
+const onlyBlackLevelTwo=sessionMatchHelpers.getSessionMaterialCandidates(sampleSessionStudents);
+if(onlyBlackLevelTwo.length!==1||onlyBlackLevelTwo[0].id!==11) {
+  throw new Error('Materi Iqra massal harus tepat memilih jenis buku dan jilid yang sesuai.');
+}
+sessionState.sessionMaterial={tipe:'Bacaan',subTipe:'Al-Quran'};
+sessionState.sessionGroupProgram='Tahsin';
+const quranCandidates=sessionMatchHelpers.getSessionMaterialCandidates([
+  {id:21,program:'Tahsin'},
+  {id:22,program:'Tahfidz'},
+  {id:23,program:'Iqra'}
+]);
+if(quranCandidates.length!==1||quranCandidates[0].id!==21) {
+  throw new Error('Materi Al-Quran massal harus dibatasi ke program yang dipilih.');
 }
 
 const validatorStart = backend.indexOf('function validateIqraPlacement_(');
