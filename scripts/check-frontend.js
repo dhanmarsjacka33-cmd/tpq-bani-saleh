@@ -46,6 +46,13 @@ if (!appScript.includes('function getSessionStudents()') ||
     !appScript.includes('Pilihan catatan tetap tersimpan saat pencarian berubah')) {
   throw new Error('Sesi harus menyimpan seluruh kelas dan mempertahankan pilihan catatan lintas pencarian.');
 }
+// The inactive-student archive must honor the shared name and class filters.
+if (!appScript.includes('function getFilteredSantriArchiveRows()') ||
+    !appScript.includes('archiveMode?getFilteredSantriArchiveRows():getFilteredSantriManagementRows()') ||
+    !appScript.includes("const query=String(S.searchTerm||'').trim().toLocaleLowerCase('id')") ||
+    !appScript.includes('const quickGroups=!archiveMode&&iqraRows.length?')) {
+  throw new Error('Direktori santri nonaktif harus mengikuti pencarian dan filter kelas tanpa pintasan Iqra aktif.');
+}
 const knownApi = new Set([
   'loginAdmin','loginSantri','logoutUser','getInitialData','getDashboardData','getHomeData',
   'saveAttendance','getAttendanceByDate','getRekapKehadiran','getCalendarData',
