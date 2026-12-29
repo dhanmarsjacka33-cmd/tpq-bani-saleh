@@ -541,7 +541,69 @@ if (!backend.includes('const chunkSize = 500;') ||
 if (!appScript.includes('function updateCustomPointPreview(')) {
   throw new Error('Ringkasan input poin khusus harus diperbarui langsung saat mengetik.');
 }
-if (!serviceWorker.includes('tpq-bani-saleh-v15')) throw new Error('Service worker cache harus dinaikkan ke v15.');
+const attendanceSubmitStart=appScript.indexOf('async function submitAbsen() {');
+const attendanceSubmitEnd=appScript.indexOf('async function submitPoin() {',attendanceSubmitStart);
+if(attendanceSubmitStart<0||attendanceSubmitEnd<0) throw new Error('Penyimpanan absensi tidak ditemukan.');
+const attendanceSubmitSource=appScript.slice(attendanceSubmitStart,attendanceSubmitEnd);
+if(attendanceSubmitSource.includes('loadAbsensi(')||!attendanceSubmitSource.includes("api('saveAttendance'")) {
+  throw new Error('Penyimpanan absensi harus menyimpan sekali dan mempertahankan data lokal tanpa fetch ulang.');
+}
+const individualSetoranStart=appScript.indexOf('function viewSetoranIndividual(fS) {');
+const individualSetoranEnd=appScript.indexOf('function viewSetoran(fS)',individualSetoranStart);
+const individualSetoranSource=appScript.slice(individualSetoranStart,individualSetoranEnd);
+const individualSubmitStart=appScript.indexOf('async function submitSetoranIndividualBatch() {');
+const individualSubmitEnd=appScript.indexOf('function viewSetoran(fS)',individualSubmitStart);
+const individualSubmitSource=appScript.slice(individualSubmitStart,individualSubmitEnd);
+if(!appScript.includes('function getSetoranEligibleStudents()')||
+   !individualSubmitSource.includes('getSetoranEligibleStudents()')||
+   individualSubmitSource.includes('loadData(')||
+   !individualSubmitSource.includes('student.lastSetoran={')||
+   !individualSetoranSource.includes('value="Ada Koreksi"')||
+   !individualSetoranSource.includes('value="Perlu Ulang"')) {
+  throw new Error('Setoran detail harus mendukung pencarian lintas daftar, hasil penilaian backend, dan pembaruan lokal tanpa fetch roster.');
+}
+if(!appScript.includes("setoranMode: 'massal'")||
+   !appScript.includes('Satu materi untuk kelompok')||
+   !appScript.includes('Detail berbeda per santri')) {
+  throw new Error('Input setoran harus mendahulukan satu materi untuk kelompok dan tetap menyediakan detail per santri.');
+}
+const saveAttendanceStart=backend.indexOf('function saveAttendance(token, payload) {');
+const saveAttendanceEnd=backend.indexOf('\nfunction ',saveAttendanceStart+20);
+const saveAttendanceSource=backend.slice(saveAttendanceStart,saveAttendanceEnd);
+if(!saveAttendanceSource.includes("getHeaderIndexFromData_(studentRows, studentSheet, 'Status')")||
+   saveAttendanceSource.includes('santriColumns()')||
+   !saveAttendanceSource.includes('getRange(2, 2, lastRow - 1, 5)')) {
+  throw new Error('Penyimpanan absensi harus menghindari pembacaan kolom profil yang tidak diperlukan.');
+}
+const pointMultiStart=backend.indexOf('function savePointsMulti(token, studentIds, rulesList, requestId) {');
+const pointMultiEnd=backend.indexOf('\nfunction ',pointMultiStart+20);
+const pointMultiSource=backend.slice(pointMultiStart,pointMultiEnd);
+const pointCustomStart=backend.indexOf('function saveCustomPoints(token, ids, amt, note, requestId) {');
+const pointCustomEnd=backend.indexOf('\nfunction ',pointCustomStart+20);
+const pointCustomSource=backend.slice(pointCustomStart,pointCustomEnd);
+if(!backend.includes('function getPointRulesForWrite_()')||
+   pointMultiSource.includes('getInitialData(token)')||
+   !pointMultiSource.includes('getPointRulesForWrite_()')||
+   !pointMultiSource.includes('invalidateStudentDashboardCache_()')||
+   !pointCustomSource.includes('invalidateStudentDashboardCache_()')) {
+  throw new Error('Penyimpanan poin harus mengambil aturan secara langsung dan tidak menghapus cache absensi.');
+}
+const setoranBatchStart=backend.indexOf('function saveSetoranBatch(token, entries, requestId, sessionClass) {');
+const setoranBatchEnd=backend.indexOf('\nfunction ',setoranBatchStart+20);
+const setoranBatchSource=backend.slice(setoranBatchStart,setoranBatchEnd);
+const setoranMassStart=backend.indexOf('function saveSetoranMassal(token, data, requestId) {');
+const setoranMassEnd=backend.indexOf('\nfunction ',setoranMassStart+20);
+const setoranMassSource=backend.slice(setoranMassStart,setoranMassEnd);
+if(!setoranBatchSource.includes('invalidateStudentDashboardCache_()')||
+   !setoranMassSource.includes('invalidateStudentDashboardCache_()')||
+   !setoranMassSource.includes('Hasil penilaian setoran tidak valid.')) {
+  throw new Error('Penyimpanan setoran harus memakai invalidasi cache terarah dan validasi rating.');
+}
+if(!backend.includes('getRange(2,2,lastRow-1,6)')||
+   !backend.includes('latest[studentId] = { studentId, status: safeStr(data[i][4]), keterangan: safeStr(data[i][5]) }')) {
+  throw new Error('Pembacaan presensi harus dibatasi pada kolom tanggal, identitas, status, dan keterangan.');
+}
+if (!serviceWorker.includes('tpq-bani-saleh-v16')) throw new Error('Service worker cache harus dinaikkan ke v16.');
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
