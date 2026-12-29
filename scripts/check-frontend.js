@@ -88,6 +88,14 @@ if (!appScript.includes("if (S.progressStudent) await loadStudentProgress();") |
     !appScript.includes('const selectableStudents=isStudentSession()?[]:')) {
   throw new Error('Navigasi dan pemuatan progres harus aman untuk pilihan santri, periode, dan filter kelas.');
 }
+// Dashboard follow-ups should prioritize the most recent learning notes and explain active search scope.
+if (!appScript.includes("String(b.lastSetoran.tanggal||'').localeCompare(String(a.lastSetoran.tanggal||''))") ||
+    !appScript.includes("const scopeStudents=chosen?getSessionStudents():S.students;") ||
+    !appScript.includes("const scopeCaption=searchActive") ||
+    !appScript.includes("Pencarian: '+String(S.searchTerm||'').trim()") ||
+    !appScript.includes("student.lastSetoran.tanggal?' · '+esc(student.lastSetoran.tanggal):''")) {
+  throw new Error('Dashboard harus memprioritaskan tindak lanjut terbaru dan menjelaskan cakupan angka saat pencarian aktif.');
+}
 const knownApi = new Set([
   'loginAdmin','loginSantri','logoutUser','getInitialData','getDashboardData','getHomeData',
   'saveAttendance','getAttendanceByDate','getRekapKehadiran','getCalendarData',
