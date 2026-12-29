@@ -1513,9 +1513,8 @@ function viewRekap() {
         <div class="grid grid-cols-2 gap-2"><label class="app-field-label">Dari<input type="date" value="${S.rekapStart}" onchange="changeReportDate('start',this.value)" class="app-input"></label><label class="app-field-label">Sampai<input type="date" value="${S.rekapEnd}" onchange="changeReportDate('end',this.value)" class="app-input"></label></div>
       </div>
       <button type="button" onclick="S.rekapTab==='kehadiran'?(S.rekapView==='kalender'?loadCalendar():loadRekap()):loadRekapSetoran()" class="app-primary-action app-report-submit" ${S.reportLoading?'disabled':''}>${S.reportLoading?'Memuat laporan…':S.rekapTab==='kehadiran'?'Tampilkan rekap kehadiran':'Tampilkan catatan pembelajaran'}</button>
+      <div class="app-report-results">${content}</div>
     </section>
-    <div class="app-report-results">${content}</div>
-    </div>`;
   `;
 }
 
