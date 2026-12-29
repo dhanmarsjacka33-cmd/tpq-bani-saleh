@@ -96,3 +96,12 @@ PWA hanya menyimpan kerangka aplikasi. Login, data, dan penyimpanan tetap memerl
 - Status Aktif/Nonaktif tetap menggunakan mekanisme arsip dan pemulihan yang ada. Nonaktif tidak masuk roster sesi dan tidak dapat login; riwayat belajar tetap tersimpan dan ID tetap sama saat diaktifkan kembali.
 
 Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, penilaian bacaan Iqraa/TilawatiQu Guru, pelacakan progres Quran MaktabMate, serta pengelolaan status santri QuranSuite. Pola dan fitur dijadikan referensi, bukan menyalin tampilan atau merek.
+
+
+## Efisiensi formulir administrasi santri
+
+- Form tambah santri langsung memfokuskan kolom nama.
+- Kelas/halaqah menyarankan nama kelompok yang sudah dipakai, namun tetap mengizinkan nama kelompok baru.
+- Tombol Batal dan Simpan profil tetap mudah dijangkau ketika formulir digulir pada layar HP.
+- Kolom halaman Iqra dan WhatsApp wali memakai jenis input yang sesuai untuk keyboard perangkat.
+- Cache PWA dinaikkan ke v11 agar perangkat terpasang mengambil pembaruan antarmuka terbaru.
