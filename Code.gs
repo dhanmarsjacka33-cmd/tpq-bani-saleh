@@ -1214,13 +1214,23 @@ function validateIqraPlacement_(program, jenisIqra, jilidIqra, halamanIqra) {
   if (page && !level) throw new Error('Pilih jilid Iqra sebelum mengisi halaman.');
   if ((bookType || level || page) && !/iqra/i.test(programText)) throw new Error('Penempatan Iqra hanya dapat diisi bila Program santri adalah Iqra.');
 }
+function normalizeStudentProgram_(value) {
+  const program=safeStr(value).trim().toLocaleLowerCase('id');
+  if(!program) throw new Error('Pilih program belajar santri.');
+  if(program.includes('iqra')) return 'Iqra';
+  if(program.includes('tahsin')) return 'Tahsin';
+  if(program.includes('tahfidz')||program.includes('tahfiz')) return 'Tahfidz';
+  if(program.includes('quran')||program.includes("qur'an")) return 'Al-Quran';
+  return 'Lainnya';
+}
+
 function addSantri(token, p) {
   verifySession(token, 'admin');
   if (!p || !safeStr(p.name).trim() || !safeStr(p.kelas).trim()) throw new Error('Nama dan kelas santri wajib diisi.');
   return withLock(() => {
     const sheet = getSheetOrThrow('SANTRI');
     const cols = santriColumns();
-    const program = safeStr(p.program).trim();
+    const program = normalizeStudentProgram_(p.program);
     const jenisIqra = safeStr(p.jenisIqra).trim();
     const jilidIqra = safeStr(p.jilidIqra).trim();
     const halamanIqra = safeStr(p.halamanIqra).trim();
@@ -1253,7 +1263,7 @@ function updateSantri(token, id, p) {
     for (let i = 1; i < data.length; i++) {
       if (safeInt(data[i][0]) !== safeInt(id)) continue;
       const cols = santriColumns();
-      const nextProgram = p.program !== undefined ? safeStr(p.program).trim() : safeStr(data[i][cols.program - 1]);
+      const nextProgram = p.program !== undefined ? normalizeStudentProgram_(p.program) : safeStr(data[i][cols.program - 1]);
       const nextBook = p.jenisIqra !== undefined ? safeStr(p.jenisIqra).trim() : safeStr(data[i][cols.iqraType - 1]);
       const nextLevel = p.jilidIqra !== undefined ? safeStr(p.jilidIqra).trim() : safeStr(data[i][cols.iqraLevel - 1]);
       const nextPage = p.halamanIqra !== undefined ? safeStr(p.halamanIqra).trim() : safeStr(data[i][cols.iqraPage - 1]);
