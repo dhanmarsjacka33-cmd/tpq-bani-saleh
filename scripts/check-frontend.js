@@ -93,6 +93,9 @@ if (!backend.includes("const rating=safeStr(entry.status).trim()") || !backend.i
 if (!manifest.shortcuts || manifest.shortcuts.length!==2 || !manifest.shortcuts.some(item=>item.url==='./index.html#sesi') || !manifest.shortcuts.some(item=>item.url==='./index.html#laporan')) {
   throw new Error('Pintasan PWA harus sesuai dengan halaman Sesi dan Laporan.');
 }
+if (!html.includes('class="app-session-attendance-card"') || !css.includes('.app-session-attendance-card .status-btn{min-height:44px')) {
+  throw new Error('Tombol presensi sesi harus memiliki target sentuh minimal 44 px.');
+}
 if (!css.includes('font-size:12px !important') || !css.includes('min-height:44px')) {
   throw new Error('Ukuran teks dan target sentuh sesi perlu memenuhi batas minimum.');
 }
