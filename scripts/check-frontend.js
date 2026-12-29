@@ -83,7 +83,7 @@ if (!appScript.includes('function markRemainingSessionAttendancePresent()') ||
     !appScript.includes('function clearVisibleSessionAttendance()') ||
     !appScript.includes("const pending=target.filter(student=>!['Hadir','Sakit','Izin','Alfa'].includes((S.absenData[student.id]||{}).status||''))") ||
     !appScript.includes("if(!confirm('Kosongkan status '+changed.length+' santri yang tampil?") ||
-    !appScript.includes('Tandai '+unmarkedVisible+' yang belum sebagai Hadir') ||
+    !appScript.includes("Tandai '+unmarkedVisible+' yang belum sebagai Hadir") ||
     !appScript.includes('Reset status yang tampil')) {
   throw new Error('Aksi massal presensi harus menjaga status yang sudah dipilih dan mengonfirmasi reset.');
 }
