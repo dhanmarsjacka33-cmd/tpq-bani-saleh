@@ -729,3 +729,38 @@ button:disabled{opacity:.48}
   background:#26375e;color:#e0e8ff;
 }
 .dark .app-point-rule b{color:#a8e7cf}
+
+
+/* Reports and rapors: mobile-first controls designed for fast repeated use. */
+.app-report-panel{
+  display:grid;gap:14px;padding:16px;border:1px solid var(--tpq-border);
+  border-radius:18px;background:var(--tpq-surface);color:var(--tpq-text);
+  box-shadow:0 4px 16px rgba(24,39,68,.04);
+}
+.app-report-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.app-report-heading .app-page-title{margin:2px 0 4px}
+.app-report-heading .app-page-subtitle{margin:0;line-height:1.5}
+.app-report-period{display:grid;gap:9px;padding-top:12px;border-top:1px solid var(--tpq-border)}
+.app-quick-range-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.app-quick-range{
+  min-height:42px;padding:8px 7px;border:1px solid var(--tpq-border-strong);
+  border-radius:11px;background:var(--tpq-surface-soft);color:var(--tpq-text-secondary);
+  font-size:12px;font-weight:800;white-space:nowrap;
+}
+.app-quick-range:active{background:var(--tpq-primary-soft);border-color:var(--tpq-primary)}
+.app-report-submit{width:100%;min-height:48px;justify-content:center}
+.app-selected-student{
+  padding:12px;border:1px solid var(--tpq-border);border-radius:12px;
+  background:var(--tpq-surface-soft);font-size:13px;color:var(--tpq-text-secondary)
+}
+.app-inline-hint{font-size:11px;line-height:1.5;color:var(--tpq-text-muted)}
+.app-report-results{min-width:0}
+.app-report-results .badge-hadir,
+.app-report-results .badge-sakit,
+.app-report-results .badge-izin,
+.app-report-results .badge-alfa{display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:800}
+.app-report-results .md\:hidden .flex{flex-wrap:wrap}
+@media(max-width:380px){
+  .app-report-panel{padding:13px}
+  .app-quick-range{font-size:11px;padding-inline:4px}
+}
