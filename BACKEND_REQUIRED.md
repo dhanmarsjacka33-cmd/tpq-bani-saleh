@@ -36,6 +36,8 @@ Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google
 - Alur poin utama menggunakan satu aktivitas per transaksi agar guru tidak perlu mengisi formulir pada setiap kartu santri.
 - Pintasan penerima: santri hadir hari ini, semua santri dalam filter aktif, atau pilih manual.
 - Pengiriman memakai endpoint poin batch yang sudah tersedia dan request ID idempotent.
+- Penulisan poin dan setoran memakai invalidasi cache roster/dashboard tanpa menghapus cache presensi. Pengambilan aturan poin saat menulis membaca tabel ATURAN_POIN atau memakai cache aturan, bukan memuat ulang seluruh roster dan riwayat setoran.
+- Setelah penyimpanan presensi berhasil, frontend mempertahankan status yang sudah dikirim sehingga tidak meminta data presensi sekali lagi. Pembacaan backend juga dibatasi ke kolom spreadsheet yang diperlukan.
 - Ringkasan poin khusus diperbarui saat diketik tanpa membangun ulang kartu/input, sehingga posisi kursor tidak berpindah.
 - Setelah server mengonfirmasi, saldo poin pada daftar diperbarui lokal; tidak perlu memuat ulang seluruh roster.
 - Riwayat poin dibaca per potongan terbaru dari bawah sheet dan berhenti setelah jumlah catatan yang diminta ditemukan.
@@ -74,7 +76,7 @@ Pengujian ini bukan runtime Google Apps Script produksi dan bukan tes terhadap s
 9. Pastikan GitHub Actions di PR lulus, lakukan review akhir, kemudian merge ke `main`.
 10. Buka ulang PWA di Android dan uji alur nyata.
 
-**Penting:** branch ini belum live sebelum `Code.gs` terbaru disalin ke project Apps Script target dan Web App di-deploy, lalu PR frontend di-merge. Kedua bagian harus berasal dari branch rilis yang sama. Perubahan pada repository tidak otomatis memperbarui deployment `/exec`.
+**Penting:** perubahan frontend GitHub Pages dan backend Google Apps Script dirilis terpisah. Agar optimasi penyimpanan Poin, Setoran, dan Absensi di backend berlaku, salin `Code.gs` dari branch rilis yang sama ke project Apps Script target, lalu deploy versi Web App baru pada deployment yang sama. Merge frontend saja tidak memperbarui deployment `/exec`.
 
 
 ## Penempatan Iqra terstruktur

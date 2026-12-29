@@ -31,7 +31,9 @@ Hasil individual menggunakan status Lancar, Ada Koreksi, dan Perlu Ulang. Tidak 
 
 ### Poin apresiasi
 
-Pemberian poin menggunakan alur cepat: pilih satu aktivitas, pilih santri dengan tombol **Hadir hari ini**, **Pilih semua**, atau centang manual, lalu tekan **Berikan poin** sekali untuk menyimpan ke seluruh penerima. Poin khusus tetap tersedia untuk kasus tertentu. Riwayat saldo diperbarui pada tampilan setelah server berhasil, tanpa memuat ulang seluruh daftar santri. Dari direktori santri, guru juga dapat memberikan poin langsung pada santri tertentu.
+Pemberian poin menggunakan alur dua langkah: pilih satu aktivitas, lalu pilih penerima dengan tombol **Pilih yang hadir hari ini**, **Pilih semua hasil**, atau centang manual. Ringkasan selalu menunjukkan jumlah penerima dan poin per santri sebelum satu kali penyimpanan. Poin khusus tetap tersedia untuk kasus tertentu. Riwayat saldo diperbarui pada tampilan setelah server berhasil, tanpa memuat ulang seluruh daftar santri. Dari direktori santri, guru juga dapat memberikan poin langsung pada santri tertentu.
+
+Setoran dibuka dengan mode **Satu materi untuk kelompok** agar satu catatan dapat diterapkan ke banyak santri. Mode **Detail berbeda per santri** tetap tersedia untuk materi atau hasil yang memang berbeda.
 
 ### Administrasi
 - Profil santri menyimpan program, kelas/halaqah, jenis kelamin, tanggal lahir, nama wali, dan WhatsApp wali.
