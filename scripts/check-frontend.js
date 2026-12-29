@@ -53,6 +53,14 @@ if (!appScript.includes('function getFilteredSantriArchiveRows()') ||
     !appScript.includes('const quickGroups=!archiveMode&&iqraRows.length?')) {
   throw new Error('Direktori santri nonaktif harus mengikuti pencarian dan filter kelas tanpa pintasan Iqra aktif.');
 }
+// Ignore stale attendance responses so a slow previous date cannot overwrite the current session.
+if (!appScript.includes('let attendanceLoadVersion = 0') ||
+    !appScript.includes('const loadVersion=++attendanceLoadVersion') ||
+    !appScript.includes('const requestedDate=S.absenTanggal') ||
+    !appScript.includes("api('getAttendanceByDate', requestedDate)") ||
+    !appScript.includes('if(loadVersion!==attendanceLoadVersion || requestedDate!==S.absenTanggal) return false;')) {
+  throw new Error('Pemuatan presensi harus mengabaikan respons usang dari tanggal sesi sebelumnya.');
+}
 const knownApi = new Set([
   'loginAdmin','loginSantri','logoutUser','getInitialData','getDashboardData','getHomeData',
   'saveAttendance','getAttendanceByDate','getRekapKehadiran','getCalendarData',
