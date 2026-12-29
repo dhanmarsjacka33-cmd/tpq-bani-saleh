@@ -1538,7 +1538,7 @@ async function saveSantri() {
   const p={...S.editingSantri};
   ['name','kelas','program','jenisIqra','jilidIqra','halamanIqra','jenisKelamin','tanggalLahir','namaWali','whatsappWali','pin'].forEach(key=>p[key]=String(p[key]||'').trim());
   if(!p.name||!p.kelas) return showToast('Nama dan kelas/halaqah wajib diisi.','warn');
-  if(!['Iqra','Tahsin','Tahfidz','Al-Quran','Lainnya','Belum diatur'].includes(canonicalStudentProgram(p))) return showToast('Pilih program belajar dari daftar.','warn');
+  if(!['Iqra','Tahsin','Tahfidz','Al-Quran','Lainnya'].includes(canonicalStudentProgram(p))) return showToast('Pilih program belajar dari daftar.','warn');
   if(p.jilidIqra&&!/^[1-6]$/.test(p.jilidIqra)) return showToast('Jilid Iqra harus 1–6.','warn');
   if(p.halamanIqra&&!/^[1-9]\d*$/.test(p.halamanIqra)) return showToast('Halaman Iqra harus lebih dari 0.','warn');
   if((p.jenisIqra||p.jilidIqra||p.halamanIqra)&&! /iqra/i.test(p.program)) return showToast('Penempatan Iqra hanya untuk santri dengan Program Iqra.','warn');
