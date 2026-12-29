@@ -142,7 +142,10 @@ if (!appScript.includes('function prepareUserEditor(user)') ||
     !appScript.includes('Kelompok lain (opsional)') ||
     !appScript.includes('payload.kelas=[...uniqueClasses.values()].join(\'; \')') ||
     !css.includes('.app-user-class-grid{') ||
-    !css.includes('.app-user-class-chip.selected{')) {
+    !css.includes('.app-user-class-chip.selected{') ||
+    !html.includes('class="app-user-editor bg-white dark:bg-gray-800 rounded-2xl p-4 w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain space-y-3"') ||
+    !html.includes('class="app-user-editor-actions"') ||
+    !css.includes('.app-user-editor-actions{')) {
   throw new Error('Penugasan kelas guru harus dapat dipilih secara visual dan tetap dikirim sebagai daftar kelas yang kompatibel.');
 }
 const knownApi = new Set([
