@@ -865,10 +865,12 @@ function handleSearchInput(el) {
   searchTimer = setTimeout(() => renderMainOnly(), 120);
 }
 function getHadirIds() {
-  if (Object.keys(S.absenData || {}).length) return S.students.filter(s => S.absenData[s.id]?.status === 'Hadir').map(s => s.id);
-  if (S.absenTanggal === todayLocalISO() && S.dashboard && Array.isArray(S.dashboard.belumHadir)) {
-    const belumIds = S.dashboard.belumHadir.map(b => Number(b.id));
-    return S.students.filter(s => !belumIds.includes(Number(s.id))).map(s => s.id);
+  const today=todayLocalISO();
+  const hasCurrentAttendance=S.absenTanggal===today&&!S.absenLoading&&!S.absenError&&Object.keys(S.absenData||{}).length>0;
+  if(hasCurrentAttendance) return S.students.filter(s=>S.absenData[s.id]?.status==='Hadir').map(s=>s.id);
+  if(S.dashboard&&Array.isArray(S.dashboard.belumHadir)) {
+    const belumIds=new Set(S.dashboard.belumHadir.map(b=>Number(b.id)));
+    return S.students.filter(s=>!belumIds.has(Number(s.id))).map(s=>s.id);
   }
   return [];
 }

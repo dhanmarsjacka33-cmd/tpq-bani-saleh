@@ -86,6 +86,15 @@ if (!appScript.includes("S.sessionStep='attendance'; S.sessionAttendanceSaved=fa
     !appScript.includes("S.sessionEntries={}; S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionResultCount=0; S.sessionPage=0;")) {
   throw new Error('Nomor halaman sesi harus kembali ke awal ketika tanggal, draft, atau langkah sesi berubah.');
 }
+// "Hadir hari ini" must never read attendance state loaded for a different date.
+const hadirHelper = appScript.slice(appScript.indexOf('function getHadirIds()'), appScript.indexOf('function renderMainView'));
+if (!hadirHelper.includes('const today=todayLocalISO();') ||
+    !hadirHelper.includes('S.absenTanggal===today&&!S.absenLoading&&!S.absenError') ||
+    !hadirHelper.includes('if(hasCurrentAttendance)') ||
+    !hadirHelper.includes('S.dashboard&&Array.isArray(S.dashboard.belumHadir)') ||
+    hadirHelper.indexOf('if(hasCurrentAttendance)') > hadirHelper.indexOf('S.dashboard&&Array.isArray(S.dashboard.belumHadir)')) {
+  throw new Error('Penerima poin Hadir hari ini harus memakai presensi bertanggal hari ini atau fallback Dashboard, bukan data tanggal lama.');
+}
 // Main-only rerenders must preserve both document and nested roster scroll positions.
 const mainOnlyRenderer = appScript.slice(appScript.indexOf('function renderMainOnly()'), appScript.indexOf('let lastView'));
 if (!mainOnlyRenderer.includes('const pageScroll=window.scrollY;') ||
