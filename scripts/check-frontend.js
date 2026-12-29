@@ -61,6 +61,12 @@ if (!appScript.includes('let attendanceLoadVersion = 0') ||
     !appScript.includes('if(loadVersion!==attendanceLoadVersion || requestedDate!==S.absenTanggal) return false;')) {
   throw new Error('Pemuatan presensi harus mengabaikan respons usang dari tanggal sesi sebelumnya.');
 }
+// Do not allow date, class or route scope changes while a session write is in flight.
+if (!appScript.includes("if (S.view==='sesi' && (S.submitting || S.sessionSaving))") ||
+    !appScript.includes("if(S.view==='sesi'&&(S.submitting||S.sessionSaving))") ||
+    !appScript.includes("S.view==='sesi'&&(S.submitting||S.sessionSaving)?'disabled':''")) {
+  throw new Error('Tanggal, kelas, dan halaman sesi tidak boleh berganti saat penyimpanan sedang berlangsung.');
+}
 const knownApi = new Set([
   'loginAdmin','loginSantri','logoutUser','getInitialData','getDashboardData','getHomeData',
   'saveAttendance','getAttendanceByDate','getRekapKehadiran','getCalendarData',
