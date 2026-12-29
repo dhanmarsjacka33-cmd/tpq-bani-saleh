@@ -96,6 +96,22 @@ if (!appScript.includes("String(b.lastSetoran.tanggal||'').localeCompare(String(
     !appScript.includes("student.lastSetoran.tanggal?' · '+esc(student.lastSetoran.tanggal):''")) {
   throw new Error('Dashboard harus memprioritaskan tindak lanjut terbaru dan menjelaskan cakupan angka saat pencarian aktif.');
 }
+// Reports and rapors: quick periods, class scope and stale-response protection.
+if (!appScript.includes('let reportLoadVersion=0;') ||
+    !appScript.includes('let raporLoadVersion=0;') ||
+    !appScript.includes('function setQuickDateRange(target,preset)') ||
+    !appScript.includes('function changeReportDate(which,value)') ||
+    !appScript.includes('function changeRaporPeriod(which,value)') ||
+    !appScript.includes('function selectRaporStudent(value,loadNow)') ||
+    !appScript.includes("if(requestVersion!==reportLoadVersion||tab!==S.rekapTab") ||
+    !appScript.includes("if(requestVersion!==raporLoadVersion||studentId!==String(S.raporStudent||'')") ||
+    !appScript.includes('const raporStudents=isStudentSession()?[]:') ||
+    !appScript.includes("setQuickDateRange('laporan','7d')") ||
+    !appScript.includes("setQuickDateRange('rapor','7d')") ||
+    !appScript.includes('app-report-results') ||
+    !appScript.includes('Hadir ${r.hadir}')) {
+  throw new Error('Laporan dan Rapor harus memiliki periode cepat, filter yang jelas, kontrol mobile dan proteksi respons usang.');
+}
 const knownApi = new Set([
   'loginAdmin','loginSantri','logoutUser','getInitialData','getDashboardData','getHomeData',
   'saveAttendance','getAttendanceByDate','getRekapKehadiran','getCalendarData',
