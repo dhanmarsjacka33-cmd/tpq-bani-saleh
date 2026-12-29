@@ -109,7 +109,10 @@ if (!appScript.includes('let reportLoadVersion=0;') ||
     !appScript.includes("setQuickDateRange('laporan','7d')") ||
     !appScript.includes("setQuickDateRange('rapor','7d')") ||
     !appScript.includes('app-report-results') ||
-    !appScript.includes('Hadir ${r.hadir}')) {
+    !appScript.includes('Hadir ${r.hadir}') ||
+    !appScript.includes('Memuat kalender kehadiran…') ||
+    !appScript.includes('Memuat rekap kehadiran…') ||
+    !appScript.includes('Memuat catatan pembelajaran…')) {
   throw new Error('Laporan dan Rapor harus memiliki periode cepat, filter yang jelas, kontrol mobile dan proteksi respons usang.');
 }
 // Calendar data is aggregated across all accessible classes; never label it as a single selected class.
