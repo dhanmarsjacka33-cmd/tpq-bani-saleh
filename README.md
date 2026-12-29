@@ -129,3 +129,7 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 
 - Tombol "Isi detail" pada kartu santri langsung membuka editor dan memfokuskan kolom detail setoran, sehingga guru dapat langsung mengetik tanpa mengetuk kolom untuk kedua kalinya.
 - Kolom detail diletakkan sebelum pilihan jenis materi dan catatan opsional; ringkasan kartu diperbarui saat mengetik tanpa merender ulang kartu.
+
+
+- Mengubah keterangan Sakit/Izin/Alfa setelah presensi tersimpan membatalkan tanda checkpoint tersimpan dan menonaktifkan tombol lanjut sampai presensi disimpan ulang.
+- Label pilihan subjenis per santri mengikuti kategori Bacaan atau Hafalan.
