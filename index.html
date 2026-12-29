@@ -880,7 +880,7 @@ function render() {
             <span class="app-search-icon" aria-hidden="true">⌕</span>
             <input type="search" id="searchInput" value="${esc(S.searchTerm)}" placeholder="Cari nama santri" aria-label="Cari nama santri" oninput="handleSearchInput(this)" class="app-input">
           </div>
-          <select aria-label="${S.view==='sesi'?'Kelas sesi':'Filter kelas'}" onchange="changeClassFilter(this.value)" '+(S.view==='sesi'&&(S.submitting||S.sessionSaving)?'disabled':'')+' class="app-select" style="flex:0 1 145px">
+          <select aria-label="${S.view==='sesi'?'Kelas sesi':'Filter kelas'}" onchange="changeClassFilter(this.value)" ${S.view==='sesi'&&(S.submitting||S.sessionSaving)?'disabled':''} class="app-select" style="flex:0 1 145px">
             <option value="" ${!S.filterKelas?'selected':''} ${S.view==='sesi'?'disabled':''}>${S.view==='sesi'?'Pilih kelas':'Semua kelas'}</option>
             ${kList.map(k=>`<option value="${esc(k)}" ${S.filterKelas===k?'selected':''}>${esc(k)}</option>`).join('')}
           </select>
