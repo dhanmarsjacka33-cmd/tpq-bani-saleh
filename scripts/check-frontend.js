@@ -76,6 +76,11 @@ if (!appScript.includes("const unrated=selected.filter") || !appScript.includes(
 if (/getSheetOrThrow\('LOG_(?:KEHADIRAN|SETORAN|POIN)'\)\.getDataRange\(\)\.getValues\(\)/.test(backend)) {
   throw new Error('Pembacaan log harus membatasi kolom yang diperlukan, bukan seluruh rentang sheet.');
 }
+if (!backend.includes('function normalizeStudentProgram_(value)') ||
+    !backend.includes('normalizeStudentProgram_(p.program)') ||
+    !backend.includes('if(!program) throw new Error(\'Pilih program belajar santri.\')')) {
+  throw new Error('Backend harus memvalidasi program santri yang terstruktur.');
+}
 if (!backend.includes('payload.kelas') || !backend.includes('safeStr(student.kelas).trim()!==expectedClass') || !backend.includes('function saveSetoranBatch(token, entries, requestId, sessionClass)')) {
   throw new Error('Backend belum mengunci transaksi sesi pada satu kelas.');
 }
