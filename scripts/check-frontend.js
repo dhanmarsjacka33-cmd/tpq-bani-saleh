@@ -92,7 +92,7 @@ if (!mainOnlyRenderer.includes('const pageScroll=window.scrollY;') ||
     !mainOnlyRenderer.includes("main.querySelectorAll('[data-scroll]')") ||
     !mainOnlyRenderer.includes('listScroll[el.dataset.scroll]=el.scrollTop;') ||
     !mainOnlyRenderer.includes('el.scrollTop=listScroll[el.dataset.scroll];') ||
-    !mainOnlyRenderer.includes('window.scrollTo(0,pageScroll);')) {
+    !mainOnlyRenderer.includes("if(!active||!main.contains(active)) window.scrollTo(0,pageScroll);")) {
   throw new Error('Render ulang bagian utama harus mempertahankan posisi gulir daftar dan halaman.');
 }
 // Selected students should be visually distinguishable, and the state must update without rerendering.
