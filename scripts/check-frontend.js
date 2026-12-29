@@ -96,6 +96,30 @@ if (!appScript.includes("String(b.lastSetoran.tanggal||'').localeCompare(String(
     !appScript.includes("student.lastSetoran.tanggal?' · '+esc(student.lastSetoran.tanggal):''")) {
   throw new Error('Dashboard harus memprioritaskan tindak lanjut terbaru dan menjelaskan cakupan angka saat pencarian aktif.');
 }
+// Reports and rapors: quick periods, class scope and stale-response protection.
+if (!appScript.includes('let reportLoadVersion=0;') ||
+    !appScript.includes('let raporLoadVersion=0;') ||
+    !appScript.includes('function setQuickDateRange(target,preset)') ||
+    !appScript.includes('function changeReportDate(which,value)') ||
+    !appScript.includes('function changeRaporPeriod(which,value)') ||
+    !appScript.includes('function selectRaporStudent(value,loadNow)') ||
+    !appScript.includes("if(requestVersion!==reportLoadVersion||tab!==S.rekapTab") ||
+    !appScript.includes("if(requestVersion!==raporLoadVersion||studentId!==String(S.raporStudent||'')") ||
+    !appScript.includes('const raporStudents=isStudentSession()?[]:') ||
+    !appScript.includes("setQuickDateRange('laporan','7d')") ||
+    !appScript.includes("setQuickDateRange('rapor','7d')") ||
+    !appScript.includes('app-report-results') ||
+    !appScript.includes('Hadir ${r.hadir}') ||
+    !appScript.includes('Memuat kalender kehadiran…') ||
+    !appScript.includes('Memuat rekap kehadiran…') ||
+    !appScript.includes('Memuat catatan pembelajaran…')) {
+  throw new Error('Laporan dan Rapor harus memiliki periode cepat, filter yang jelas, kontrol mobile dan proteksi respons usang.');
+}
+// Calendar data is aggregated across all accessible classes; never label it as a single selected class.
+if (!appScript.includes("const reportScope=S.rekapTab==='kehadiran'&&S.rekapView==='kalender'") ||
+    !appScript.includes('Lingkup: <b>${esc(reportScope)}</b>')) {
+  throw new Error('Lingkup kalender kehadiran harus menjelaskan bahwa datanya merupakan gabungan semua kelas yang dapat diakses.');
+}
 const knownApi = new Set([
   'loginAdmin','loginSantri','logoutUser','getInitialData','getDashboardData','getHomeData',
   'saveAttendance','getAttendanceByDate','getRekapKehadiran','getCalendarData',
