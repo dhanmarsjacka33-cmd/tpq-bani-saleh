@@ -404,7 +404,7 @@ if (!backend.includes('const chunkSize = 500;') ||
 if (!appScript.includes('function updateCustomPointPreview(')) {
   throw new Error('Ringkasan input poin khusus harus diperbarui langsung saat mengetik.');
 }
-if (!serviceWorker.includes('tpq-bani-saleh-v10')) throw new Error('Service worker cache harus dinaikkan ke v10.');
+if (!serviceWorker.includes('tpq-bani-saleh-v11')) throw new Error('Service worker cache harus dinaikkan ke v11.');
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
