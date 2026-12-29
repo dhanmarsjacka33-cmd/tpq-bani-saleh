@@ -924,3 +924,13 @@ button:disabled{opacity:.48}
 @media(max-width:380px){
   .app-entry-edit{min-width:76px;padding:8px;font-size:10px}
 }
+
+
+/* Make selected recipients easy to scan without relying on the checkbox alone. */
+.app-session-student-card.is-selected{
+  border-color:var(--tpq-primary);
+  box-shadow:inset 3px 0 var(--tpq-primary),0 2px 8px rgba(24,39,68,.045)
+}
+.app-session-student-card.is-selected .app-session-student-copy b{
+  color:var(--tpq-primary-text)
+}

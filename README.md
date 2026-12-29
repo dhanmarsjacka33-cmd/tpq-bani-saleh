@@ -133,3 +133,6 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 
 - Mengubah keterangan Sakit/Izin/Alfa setelah presensi tersimpan membatalkan tanda checkpoint tersimpan dan menonaktifkan tombol lanjut sampai presensi disimpan ulang.
 - Label pilihan subjenis per santri mengikuti kategori Bacaan atau Hafalan.
+
+
+- Kartu santri yang dipilih untuk catatan sesi kini memiliki aksen tepi yang halus agar penerima catatan mudah dipindai tanpa hanya mengandalkan kotak centang.

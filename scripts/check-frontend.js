@@ -86,6 +86,13 @@ if (!appScript.includes("S.sessionStep='attendance'; S.sessionAttendanceSaved=fa
     !appScript.includes("S.sessionEntries={}; S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionResultCount=0; S.sessionPage=0;")) {
   throw new Error('Nomor halaman sesi harus kembali ke awal ketika tanggal, draft, atau langkah sesi berubah.');
 }
+// Selected students should be visually distinguishable, and the state must update without rerendering.
+if (!appScript.includes("class=\"app-session-student-card ${value.include?'is-selected':''}\"") ||
+    !appScript.includes("card.classList.toggle('is-selected',!!value)") ||
+    !css.includes('.app-session-student-card.is-selected{') ||
+    !css.includes('inset 3px 0 var(--tpq-primary)')) {
+  throw new Error('Kartu santri terpilih harus memiliki penanda visual dan berubah saat pilihan diperbarui.');
+}
 // Editing a non-present attendance remark invalidates the saved-presence checkpoint and blocks continuing.
 if (!appScript.includes('function refreshSessionAttendanceActions()') ||
     !appScript.includes('S.sessionAttendanceSaved=false;markSessionDraftDirty();refreshSessionAttendanceActions()') ||
