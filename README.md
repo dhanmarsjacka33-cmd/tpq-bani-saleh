@@ -105,3 +105,11 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 - Tombol Batal dan Simpan profil tetap mudah dijangkau ketika formulir digulir pada layar HP.
 - Kolom halaman Iqra dan WhatsApp wali memakai jenis input yang sesuai untuk keyboard perangkat.
 - Cache PWA dinaikkan ke v11 agar perangkat terpasang mengambil pembaruan antarmuka terbaru.
+
+
+## Penugasan kelas akun guru
+
+- Admin dapat memilih kelas yang sudah ada melalui daftar centang, bukan mengetik daftar kelas satu per satu.
+- Kelompok yang belum muncul di daftar tetap bisa ditambahkan melalui kolom kelompok lain, dipisahkan titik koma.
+- Daftar terpilih disimpan ke format kelas yang sama dengan backend saat ini; tidak ada perubahan skema atau API.
+- Cache PWA dinaikkan ke v12 untuk antarmuka penugasan kelas.
