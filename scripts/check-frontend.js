@@ -42,7 +42,7 @@ if (!appScript.includes('function getPointEligibleStudents()') ||
 if (!appScript.includes('function getSessionStudents()') ||
     !appScript.includes('const target=getSessionStudents()') ||
     !appScript.includes("const present=getSessionStudents().filter(student=>S.absenData[student.id]?.status==='Hadir')") ||
-    !appScript.includes('const allPresent=classStudents.filter(student=>S.absenData[student.id]&&S.absenData[student.id].status===\\'Hadir\\')') ||
+    !appScript.includes("const allPresent=classStudents.filter(student=>S.absenData[student.id]&&S.absenData[student.id].status==='Hadir')") ||
     !appScript.includes('Pilihan catatan tetap tersimpan saat pencarian berubah')) {
   throw new Error('Sesi harus menyimpan seluruh kelas dan mempertahankan pilihan catatan lintas pencarian.');
 }
