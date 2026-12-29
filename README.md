@@ -142,3 +142,6 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 
 
 - Pada halaman Absensi terpisah, aksi massal Semua/Iqra/Quran hanya mengisi status yang masih kosong. Status Sakit, Izin, dan Alfa yang sudah ditetapkan tidak lagi tertimpa.
+
+
+- Kontrol status, tanggal, dan aksi massal pada halaman Absensi terkunci saat data sedang dimuat atau disimpan agar isi layar tidak berubah di tengah penyimpanan.
