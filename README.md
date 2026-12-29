@@ -122,3 +122,6 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 - Tahap catatan pembelajaran menampilkan jumlah materi yang belum lengkap dan penilaian yang belum dipilih; tombol simpan hanya aktif ketika seluruh catatan terpilih lengkap.
 - Tombol detail santri dibuat lebih jelas dan target sentuh penilaian dibuat lebih mudah digunakan pada layar HP.
 - Cache PWA dinaikkan ke v13.
+
+
+- Indikator kelengkapan dan tombol Simpan pada catatan pembelajaran diperbarui langsung ketika guru mengetik detail, tanpa menggambar ulang kartu atau menghilangkan fokus keyboard.
