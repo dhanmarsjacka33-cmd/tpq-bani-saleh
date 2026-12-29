@@ -112,6 +112,11 @@ if (!appScript.includes('let reportLoadVersion=0;') ||
     !appScript.includes('Hadir ${r.hadir}')) {
   throw new Error('Laporan dan Rapor harus memiliki periode cepat, filter yang jelas, kontrol mobile dan proteksi respons usang.');
 }
+// Calendar data is aggregated across all accessible classes; never label it as a single selected class.
+if (!appScript.includes("const reportScope=S.rekapTab==='kehadiran'&&S.rekapView==='kalender'") ||
+    !appScript.includes('Lingkup: <b>${esc(reportScope)}</b>')) {
+  throw new Error('Lingkup kalender kehadiran harus menjelaskan bahwa datanya merupakan gabungan semua kelas yang dapat diakses.');
+}
 const knownApi = new Set([
   'loginAdmin','loginSantri','logoutUser','getInitialData','getDashboardData','getHomeData',
   'saveAttendance','getAttendanceByDate','getRekapKehadiran','getCalendarData',
