@@ -78,6 +78,16 @@ if (!appScript.includes('const busy=!!(S.submitting||S.sessionSaving)') ||
     !appScript.includes("S.submitting||S.sessionSaving?'disabled':'')+' placeholder=\"Keterangan opsional\"")) {
   throw new Error('Kontrol input dan perubahan sesi harus terkunci saat penyimpanan berlangsung.');
 }
+// Progres page should not auto-fetch an empty selection and must ignore stale student/period responses.
+if (!appScript.includes("if (S.progressStudent) await loadStudentProgress();") ||
+    !appScript.includes('let progressLoadVersion=0;') ||
+    !appScript.includes('if(requestVersion!==progressLoadVersion || id!==') ||
+    !appScript.includes('function selectProgressStudent(value,loadNow)') ||
+    !appScript.includes('function changeProgressPeriod(which,value)') ||
+    !appScript.includes('S.progressPage=Math.min(Math.max(0,Number(S.progressPage)||0),pageCount-1)') ||
+    !appScript.includes('const selectableStudents=isStudentSession()?[]:')) {
+  throw new Error('Navigasi dan pemuatan progres harus aman untuk pilihan santri, periode, dan filter kelas.');
+}
 const knownApi = new Set([
   'loginAdmin','loginSantri','logoutUser','getInitialData','getDashboardData','getHomeData',
   'saveAttendance','getAttendanceByDate','getRekapKehadiran','getCalendarData',
