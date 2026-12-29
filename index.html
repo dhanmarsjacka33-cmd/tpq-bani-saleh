@@ -1851,7 +1851,7 @@ function renderSessionStudentCard(student) {
         </label>
       </div>`
     : '';
-  return `<article class="app-session-student-card" data-session-student-card="${student.id}">
+  return `<article class="app-session-student-card ${value.include?'is-selected':''}" data-session-student-card="${student.id}">
     <div class="app-session-student-head">
       <label class="app-session-student-identity">
         <input type="checkbox" ${value.include?'checked':''} ${busy?'disabled':''} aria-label="Pilih ${esc(student.name)} untuk catatan sesi" onchange="setSessionEntry(${student.id},'include',this.checked);renderMainOnly()">
@@ -1917,6 +1917,7 @@ function setSessionEntry(id,field,value) {
     if(field==='include') {
       const checkbox=card.querySelector('input[type="checkbox"]');
       if(checkbox) checkbox.checked=!!value;
+      card.classList.toggle('is-selected',!!value);
     }
   }
   refreshSessionSaveReadiness();
