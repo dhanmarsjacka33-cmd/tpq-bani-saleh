@@ -1590,8 +1590,9 @@ function clearIdempotencyKey(action) { try { localStorage.removeItem('tpq_pendin
 function renderSessionStudentCard(student) {
   const value=S.sessionEntries[student.id]||{
     include:false,tipe:S.sessionMaterial.tipe,subTipe:S.sessionMaterial.subTipe,
-    detail:'',status:'Lancar',catatan:'',editing:false
+    detail:'',status:'',catatan:'',editing:false
   };
+  const ratingLabel=value.status||'Belum Dinilai';
   const statuses=['Lancar','Ada Koreksi','Perlu Ulang'];
   const statusButtons=statuses.map(status =>
     `<button type="button" onclick="setSessionEntry(${student.id},'status','${status}');setSessionEntry(${student.id},'include',true);renderMainOnly()" class="app-entry-status ${value.include&&value.status===status?'active':''}">${status}</button>`
@@ -1623,7 +1624,7 @@ function renderSessionStudentCard(student) {
         <span class="app-session-student-copy">
           <b>${esc(student.name)}</b>
           <small>${esc(student.kelas||'')}${isIqraStudent(student)?' · '+esc(studentIqraPlacementLabel(student)):''}</small>
-          <span class="app-session-student-detail">${esc(value.detail||'Materi umum belum diterapkan')}</span>
+          <span class="app-session-student-detail">${esc(value.detail||'Materi belum diterapkan')} · ${esc(ratingLabel)}</span>
         </span>
       </label>
       <button type="button" onclick="toggleSessionEntryEdit(${student.id})" class="app-entry-edit">${value.editing?'Tutup':'Ubah detail'}</button>
@@ -1634,12 +1635,14 @@ function renderSessionStudentCard(student) {
 }
 
 function setSessionEntry(id,field,value) {
-  if(!S.sessionEntries[id]) S.sessionEntries[id]={include:false,tipe:S.sessionMaterial.tipe,subTipe:S.sessionMaterial.subTipe,detail:S.sessionMaterial.detail||'',status:'Lancar',catatan:'',tanggal:S.absenTanggal,editing:false};
+  if(!S.sessionEntries[id]) S.sessionEntries[id]={include:false,tipe:S.sessionMaterial.tipe,subTipe:S.sessionMaterial.subTipe,detail:S.sessionMaterial.detail||'',status:'',catatan:'',tanggal:S.absenTanggal,editing:false};
   S.sessionEntries[id][field]=value;
+  markSessionDraftDirty();
 }
 function toggleSessionEntryEdit(id) {
   if(!S.sessionEntries[id]) S.sessionEntries[id]={include:true,tipe:S.sessionMaterial.tipe,subTipe:S.sessionMaterial.subTipe,detail:S.sessionMaterial.detail||'',status:'Lancar',catatan:'',tanggal:S.absenTanggal,editing:true};
   else { S.sessionEntries[id].include=true; S.sessionEntries[id].editing=!S.sessionEntries[id].editing; }
+  markSessionDraftDirty();
   renderMainOnly();
 }
 async function submitSessionAttendance() {
@@ -1663,7 +1666,7 @@ function applySessionMaterialToPresent() {
   const detail=buildSessionMaterialDetail();
   if(!detail) return;
   const present=getFilteredStudents().filter(student=>S.absenData[student.id]?.status==='Hadir');
-  present.forEach(student=>{S.sessionEntries[student.id]={include:true,tipe:S.sessionMaterial.tipe,subTipe:S.sessionMaterial.subTipe,detail,status:'Lancar',catatan:'',tanggal:S.absenTanggal,editing:false};});
+  present.forEach(student=>{S.sessionEntries[student.id]={include:true,tipe:S.sessionMaterial.tipe,subTipe:S.sessionMaterial.subTipe,detail,status:'',catatan:'',tanggal:S.absenTanggal,editing:false};});
   showToast('Materi diterapkan ke '+present.length+' santri hadir. Periksa detail tiap santri sebelum menyimpan.','success');
   render();
 }
@@ -1793,6 +1796,130 @@ function buildSessionMaterialDetail() {
   if(!detail) showToast('Isi detail materi terlebih dahulu.','warn');
   return detail;
 }
+
+function sessionDraftKey() {
+  const data=S.user&&S.user.data||{};
+  const identity=String(data.username||data.id||data.name||'staff');
+  return 'tpq_session_draft_v1:'+encodeURIComponent(identity)+':'+encodeURIComponent(String(S.filterKelas||''))+':'+String(S.absenTanggal||'');
+}
+function persistSessionDraft() {
+  if(!S.user||!S.filterKelas||!S.absenTanggal) return false;
+  try {
+    localStorage.setItem(sessionDraftKey(),JSON.stringify({
+      version:1,kelas:S.filterKelas,tanggal:S.absenTanggal,
+      attendance:S.absenData||{},entries:S.sessionEntries||{},
+      step:S.sessionStep||'attendance',attendanceSaved:!!S.sessionAttendanceSaved,
+      updatedAt:Date.now()
+    }));
+    return true;
+  } catch(error) { return false; }
+}
+function restoreSessionDraft() {
+  if(!S.user||!S.filterKelas||!S.absenTanggal) return false;
+  let draft=null;
+  try { draft=JSON.parse(localStorage.getItem(sessionDraftKey())||'null'); } catch(error) {}
+  if(!draft||draft.version!==1||draft.kelas!==S.filterKelas||draft.tanggal!==S.absenTanggal) return false;
+  const allowed={};
+  S.students.forEach(student=>{if(String(student.kelas||'').trim()===S.filterKelas) allowed[String(student.id)]=true;});
+  Object.keys(draft.attendance||{}).forEach(id=>{
+    if(allowed[id]&&S.absenData[id]) S.absenData[id]={status:draft.attendance[id].status||'',keterangan:draft.attendance[id].keterangan||''};
+  });
+  const entries={};
+  Object.keys(draft.entries||{}).forEach(id=>{if(allowed[id]) entries[id]=draft.entries[id];});
+  S.sessionEntries=entries;
+  S.sessionStep=draft.step==='setoran'?'setoran':'attendance';
+  S.sessionAttendanceSaved=!!draft.attendanceSaved;
+  S.sessionDraftDirty=true;
+  showToast('Draft sesi '+S.filterKelas+' tanggal '+S.absenTanggal+' dipulihkan.','success');
+  return true;
+}
+function clearSessionDraft() {
+  try { if(S.filterKelas&&S.absenTanggal) localStorage.removeItem(sessionDraftKey()); } catch(error) {}
+  S.sessionDraftDirty=false;
+  S.sessionDraftRestored=false;
+}
+function markSessionDraftDirty() {
+  S.sessionDraftDirty=true;
+  persistSessionDraft();
+}
+function discardSessionDraft() {
+  if(!confirm('Buang draft lokal untuk kelas dan tanggal ini? Presensi yang sudah tersimpan di server tidak akan dihapus.')) return;
+  clearSessionDraft();
+  S.sessionEntries={}; S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionResultCount=0;
+  loadAbsensi().then(render);
+  render();
+}
+function changeSessionDate(nextDate) {
+  if(!nextDate||nextDate===S.absenTanggal) return;
+  if(S.sessionDraftDirty) {
+    persistSessionDraft();
+    if(!confirm('Draft tanggal '+S.absenTanggal+' disimpan di perangkat ini. Ganti tanggal sesi?')) { renderMainOnly(); return; }
+  }
+  S.absenTanggal=nextDate;
+  S.sessionDraftDirty=false; S.sessionDraftRestored=false;
+  S.sessionEntries={}; S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionResultCount=0;
+  loadAbsensi().then(render);
+  render();
+}
+function changeClassFilter(nextClass) {
+  if(nextClass===S.filterKelas) return;
+  if(S.view==='sesi'&&S.sessionDraftDirty) {
+    persistSessionDraft();
+    if(!confirm('Draft kelas '+S.filterKelas+' disimpan di perangkat ini. Pindah ke kelas lain?')) { render(); return; }
+  }
+  S.filterKelas=nextClass;
+  S.absenPage=S.setoranPage=S.poinPage=S.santriPage=S.sessionPage=0;
+  if(S.view==='sesi') {
+    S.sessionDraftDirty=false; S.sessionDraftRestored=false;
+    S.sessionEntries={}; S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionResultCount=0;
+    if(S.filterKelas) loadAbsensi().then(render); else render();
+    render();
+  } else if(S.view==='rekap'||S.view==='laporan') loadReportData();
+  else render();
+}
+window.addEventListener('beforeunload',function(event){
+  if(S.view==='sesi'&&S.sessionDraftDirty) {
+    persistSessionDraft();
+    event.preventDefault();
+    event.returnValue='';
+  }
+});
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden&&S.view==='sesi'&&S.sessionDraftDirty) persistSessionDraft();
+});
+function getSessionProgramOptions(students) {
+  return [...new Set((students||[]).map(canonicalStudentProgram).filter(program=>!['Belum diatur','Lainnya'].includes(program)))]
+    .sort((a,b)=>a.localeCompare(b,'id'));
+}
+function isSessionMaterialMatch(student) {
+  if (S.sessionMaterial.tipe==='Bacaan' && /Iqra/i.test(S.sessionMaterial.subTipe)) {
+    return isIqraStudent(student)
+      && String(student.jenisIqra||'').trim().toLocaleLowerCase('id')===String(S.sessionMaterial.subTipe||'').trim().toLocaleLowerCase('id')
+      && Number(student.jilidIqra)===Number(S.setoranData.jilid);
+  }
+  if (S.sessionMaterial.tipe==='Bacaan' && S.sessionMaterial.subTipe==='Al-Quran') {
+    return isQuranStudent(student) && canonicalStudentProgram(student)===S.sessionGroupProgram;
+  }
+  return canonicalStudentProgram(student)===S.sessionGroupProgram;
+}
+function getSessionMaterialCandidates(present) {
+  return (present||[]).filter(isSessionMaterialMatch);
+}
+function sessionMaterialGroupSelector(present) {
+  if (S.sessionMaterial.tipe==='Bacaan' && /Iqra/i.test(S.sessionMaterial.subTipe)) {
+    return '<p class="app-iqra-note">Target otomatis dibatasi ke '+esc(S.sessionMaterial.subTipe)+' Jilid '+esc(S.setoranData.jilid)+'. Buku atau jilid berbeda tidak akan ikut.</p>';
+  }
+  const options=getSessionProgramOptions(present);
+  if (!options.includes(S.sessionGroupProgram)) S.sessionGroupProgram=options[0]||'';
+  if (!options.length) return '<p class="app-iqra-note">Belum ada program belajar yang dapat dikelompokkan pada daftar hadir.</p>';
+  return '<label class="app-field-label">Program belajar<select class="app-select" onchange="setSessionGroupProgram(this.value)">'+options.map(program=>'<option value="'+esc(program)+'" '+(S.sessionGroupProgram===program?'selected':'')+'>'+esc(program)+'</option>').join('')+'</select></label><p class="app-iqra-note">Materi massal hanya diterapkan pada program yang dipilih.</p>';
+}
+function setSessionGroupProgram(value) {
+  S.sessionGroupProgram=value;
+  markSessionDraftDirty();
+  render();
+}
+
 function viewSession(fS) {
   const counts={Hadir:0,Sakit:0,Izin:0,Alfa:0,Belum:0};
   fS.forEach(student=>{const status=(S.absenData[student.id]||{}).status||''; if(counts[status]!==undefined&&status) counts[status]++; else counts.Belum++;});
