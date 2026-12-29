@@ -86,6 +86,14 @@ if (!appScript.includes("S.sessionStep='attendance'; S.sessionAttendanceSaved=fa
     !appScript.includes("S.sessionEntries={}; S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionResultCount=0; S.sessionPage=0;")) {
   throw new Error('Nomor halaman sesi harus kembali ke awal ketika tanggal, draft, atau langkah sesi berubah.');
 }
+// Search must explicitly communicate that the standalone Absensi page saves only matching students.
+const absensiSearchView = appScript.slice(appScript.indexOf('function viewAbsensi(fS)'), appScript.indexOf('function getPointEligibleStudents'));
+if (!absensiSearchView.includes('const searchActive=String(S.searchTerm||\'\').trim();') ||
+    !absensiSearchView.includes('Pencarian aktif: “') ||
+    !absensiSearchView.includes('simpan presensi hanya mencakup ') ||
+    !absensiSearchView.includes('Hapus pencarian untuk kembali ke seluruh daftar sesuai filter kelas.')) {
+  throw new Error('Saat pencarian aktif, Absensi harus menjelaskan cakupan aksi dan simpan yang terbatas pada hasil cocok.');
+}
 // The separate Absensi page locks attendance/date controls while loading or saving.
 const absensiView = appScript.slice(appScript.indexOf('function viewAbsensi(fS)'), appScript.indexOf('function getPointEligibleStudents'));
 if (!absensiView.includes("S.absenLoading||S.submitting ? 'disabled' : ''") ||
@@ -287,8 +295,8 @@ if (html.includes(leakedPinPattern)) throw new Error('PIN tidak boleh dimasukkan
 // Production styling and rendering safeguards.
 if (html.includes('cdn.tailwindcss.com')) throw new Error('Tailwind runtime CDN must not be loaded in production.');
 if (!html.includes('href="./styles.css"')) throw new Error('Local stylesheet is not linked.');
-if (serviceWorker.includes('tpq-bani-saleh-v14') === false || !serviceWorker.includes("'./styles.css'")) {
-  throw new Error('Service worker must cache the local stylesheet with cache v14.');
+if (serviceWorker.includes('tpq-bani-saleh-v15') === false || !serviceWorker.includes("'./styles.css'")) {
+  throw new Error('Service worker must cache the local stylesheet with cache v15.');
 }
 if (!html.includes('setTimeout(() => renderMainOnly(), 120)')) throw new Error('Search must update only the main content region.');
 if (!html.includes('S.rosterVersion || 0')) throw new Error('App shell reuse key must use roster version.');
@@ -533,7 +541,7 @@ if (!backend.includes('const chunkSize = 500;') ||
 if (!appScript.includes('function updateCustomPointPreview(')) {
   throw new Error('Ringkasan input poin khusus harus diperbarui langsung saat mengetik.');
 }
-if (!serviceWorker.includes('tpq-bani-saleh-v14')) throw new Error('Service worker cache harus dinaikkan ke v14.');
+if (!serviceWorker.includes('tpq-bani-saleh-v15')) throw new Error('Service worker cache harus dinaikkan ke v15.');
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
