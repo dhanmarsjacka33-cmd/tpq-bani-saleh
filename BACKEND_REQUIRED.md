@@ -29,7 +29,15 @@ Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google
 11. Profil santri mencakup program dan informasi wali; akun guru dibatasi ke kelas tugas melalui backend.
 12. Arsip santri mempertahankan riwayat; penghapusan permanen dinonaktifkan.
 13. Poin dan setoran batch memakai request ID agar retry dengan payload yang sama tidak menambah entri kedua.
-14. Service worker memakai cache `tpq-bani-saleh-v8`.
+14. Service worker memakai cache `tpq-bani-saleh-v9`.
+
+## Poin apresiasi dan optimasi interaksi
+
+- Alur poin utama menggunakan satu aktivitas per transaksi agar guru tidak perlu mengisi formulir pada setiap kartu santri.
+- Pintasan penerima: santri hadir hari ini, semua santri dalam filter aktif, atau pilih manual.
+- Pengiriman memakai endpoint poin batch yang sudah tersedia dan request ID idempotent.
+- Setelah server mengonfirmasi, saldo poin pada daftar diperbarui lokal; tidak perlu memuat ulang seluruh roster.
+- Riwayat poin dibaca per potongan terbaru dari bawah sheet dan berhenti setelah jumlah catatan yang diminta ditemukan.
 
 ## Keamanan dan batasan
 

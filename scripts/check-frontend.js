@@ -259,5 +259,35 @@ for (const [label, foreground, background] of contrastPairs) {
 for (const selector of ['.bg-blue-500{background-color:#304da9}', '.bg-green-500,.bg-emerald-600{background-color:#12634b}', '.bg-amber-400,.bg-amber-500{background-color:#805000}']) {
   if (!css.includes(selector)) throw new Error('Warna tombol aksi belum memakai warna kontras tinggi.');
 }
+
+const pointSubmitStart=appScript.indexOf('async function submitPoin() {');
+const pointSubmitEnd=appScript.indexOf('async function submitSetoran(e) {',pointSubmitStart);
+if(pointSubmitStart<0||pointSubmitEnd<0) throw new Error('Alur penyimpanan poin cepat tidak ditemukan.');
+const pointSubmitSource=appScript.slice(pointSubmitStart,pointSubmitEnd);
+if(pointSubmitSource.includes('loadData(')) throw new Error('Penyimpanan poin tidak boleh memuat ulang seluruh roster.');
+for (const label of ['togglePointStudent','selectPointStudents','selectPointRule','openPointsForStudent','Hadir hari ini','Berikan poin']) {
+  if (!appScript.includes(label)) throw new Error('Kontrol poin cepat tidak tersedia: '+label);
+}
+if (!pointSubmitSource.includes('api(action, ...args)') ||
+    !pointSubmitSource.includes("idempotencyKey('points_multi'") ||
+    !pointSubmitSource.includes("idempotencyKey('points_custom'")) {
+  throw new Error('Poin harus memakai endpoint batch dan idempotensi.');
+}
+if (appScript.includes('function viewPoinIndividual(') || html.includes('Massal (Lama)')) {
+  throw new Error('Tampilan input poin lama masih aktif.');
+}
+if (!html.includes("navBtn('progres','👥 Santri')") ||
+    !html.includes("bottomNavBtn('progres','♙','Santri')") ||
+    !html.includes("bottomNavBtn('sesi','🧭','Kegiatan')")) {
+  throw new Error('Navigasi utama harus memuat Beranda, Kegiatan, Santri, dan Laporan.');
+}
+if (!appScript.includes('function openPointsForStudent(') || !appScript.includes('Beri poin')) {
+  throw new Error('Aksi poin cepat dari profil santri tidak tersedia.');
+}
+if (!appScript.includes('const chunkSize = 500;') || !backend.includes('let endRow = pointLastRow;')) {
+  throw new Error('Riwayat poin belum memakai pembacaan bertahap dari baris terbaru.');
+}
+if (!serviceWorker.includes('tpq-bani-saleh-v9')) throw new Error('Service worker cache harus dinaikkan ke v9.');
+
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 

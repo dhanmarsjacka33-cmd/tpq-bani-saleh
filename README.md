@@ -42,7 +42,7 @@ Antarmuka memakai pola aplikasi kelas yang mudah dipindai: identitas kelas jelas
 ## Kecepatan dan keamanan
 
 - Tailwind Play CDN runtime dihapus; utilitas CSS dipaketkan lokal di `styles.css`.
-- Service worker mem-cache `styles.css` bersama app shell (cache v8), jadi aset antarmuka dapat dipakai ulang setelah kunjungan pertama.
+- Service worker mem-cache `styles.css` bersama app shell (cache v9), jadi aset antarmuka dapat dipakai ulang setelah kunjungan pertama.
 - Pencarian hanya memperbarui konten utama; header, filter kelas, dan navigasi tidak dibangun ulang saat mengetik.
 - Render dalam halaman memakai shell yang dipertahankan selama rute/akses/kelompok tidak berubah.
 - Roster diurutkan sekali saat data berubah, lalu hasil pencarian memanfaatkan cache filter.

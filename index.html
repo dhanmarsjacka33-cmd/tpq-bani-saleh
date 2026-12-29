@@ -221,7 +221,7 @@
     border-top:1px solid #e9edf4; background:rgba(255,255,255,.96);
     box-shadow:0 -8px 24px rgba(32,48,82,.065); backdrop-filter:blur(14px);
   }
-  .app-bottom-nav-inner { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); max-width:520px; margin:0 auto; gap:2px; }
+  .app-bottom-nav-inner { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); max-width:520px; margin:0 auto; gap:2px; }
   .app-bottom-item {
     position:relative; min-height:53px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
     border:0; border-radius:14px; background:transparent; color:#929bad;
@@ -556,25 +556,73 @@ async function submitAbsen() {
 }
 async function submitPoin() {
   if (S.submitting) return;
-  if(!S.selectedStudents.length) return showToast('Pilih santri','warn');
-  S.submitting=true; render();
-  try {
-    if(S.poinTab==='aturan') {
-      if(!Object.keys(S.selectedRules).length) throw new Error('Pilih aktivitas');
-      const rl = Object.keys(S.selectedRules).map(id=>({ruleId:parseInt(id), multiplier:S.selectedRules[id]||1}));
-      const requestId=idempotencyKey('points_multi',{studentIds:S.selectedStudents,rulesList:rl});
-      await api('savePointsMulti', S.selectedStudents, rl, requestId);
-      clearIdempotencyKey('points_multi');
-    } else {
-      if(isNaN(parseInt(S.customAmount))) throw new Error('Poin tidak valid');
-      const customPayload={studentIds:S.selectedStudents,amount:parseInt(S.customAmount),note:S.customNote};
-      const requestId=idempotencyKey('points_custom',customPayload);
-      await api('saveCustomPoints', S.selectedStudents, parseInt(S.customAmount), S.customNote, requestId);
-      clearIdempotencyKey('points_custom');
+  const visibleStudents = getFilteredStudents();
+  const visibleIds = new Set(visibleStudents.map(student => String(student.id)));
+  const studentIds = [...new Set((S.selectedStudents || []).map(Number).filter(id => Number.isFinite(id) && visibleIds.has(String(id))))];
+  if (!studentIds.length) return showToast('Pilih santri yang akan diberi poin.', 'warn');
+
+  let pointsPerStudent = 0;
+  let activityLabel = '';
+  let action = '';
+  let args = [];
+  let actionKey = '';
+
+  if (S.poinTab === 'aturan') {
+    const selected = Object.keys(S.selectedRules || {});
+    if (selected.length !== 1) return showToast('Pilih satu aktivitas poin terlebih dahulu.', 'warn');
+    const ruleId = Number(selected[0]);
+    const rule = S.rules.find(item => Number(item.id) === ruleId);
+    if (!rule) return showToast('Aktivitas poin tidak ditemukan. Muat ulang data.', 'warn');
+    const multiplier = rule.isMultiplier ? Math.max(1, Number(S.selectedRules[ruleId]) || 1) : 1;
+    pointsPerStudent = Number(rule.points) * multiplier;
+    activityLabel = rule.name + (multiplier > 1 ? ' (x' + multiplier + ')' : '');
+    const rulesList = [{ ruleId, multiplier }];
+    const requestId = idempotencyKey('points_multi', { studentIds, rulesList });
+    action = 'savePointsMulti';
+    actionKey = 'points_multi';
+    args = [studentIds, rulesList, requestId];
+  } else {
+    pointsPerStudent = Number(S.customAmount);
+    if (!Number.isInteger(pointsPerStudent) || pointsPerStudent === 0) {
+      return showToast('Masukkan jumlah poin berupa bilangan bulat selain nol.', 'warn');
     }
-    dashCache.data=null; dashCache.ts=0; showToast('✅ Poin tersimpan','success'); S.selectedStudents=[]; S.selectedRules={}; S.customAmount=''; await loadData();
-  } catch(e){ showToast(e.message,'error'); } S.submitting=false; render();
+    activityLabel = String(S.customNote || '').trim() || 'Poin khusus';
+    const payload = { studentIds, amount: pointsPerStudent, note: activityLabel };
+    const requestId = idempotencyKey('points_custom', payload);
+    action = 'saveCustomPoints';
+    actionKey = 'points_custom';
+    args = [studentIds, pointsPerStudent, activityLabel, requestId];
+  }
+
+  const pointLabel = (pointsPerStudent > 0 ? '+' : '') + pointsPerStudent;
+  if (!confirm('Berikan ' + pointLabel + ' poin untuk "' + activityLabel + '" kepada ' + studentIds.length + ' santri?')) return;
+
+  S.submitting = true;
+  renderMainOnly();
+  try {
+    await api(action, ...args);
+    clearIdempotencyKey(actionKey);
+    const selectedSet = new Set(studentIds.map(String));
+    S.students.forEach(student => {
+      if (selectedSet.has(String(student.id))) student.points = (Number(student.points) || 0) + pointsPerStudent;
+    });
+    dashCache.data = null;
+    dashCache.ts = 0;
+    S.selectedStudents = [];
+    S.selectedRules = {};
+    S.customAmount = '';
+    S.customNote = '';
+    S.poinTab = 'aturan';
+    S.poinPage = 0;
+    showToast('Poin berhasil diberikan kepada ' + studentIds.length + ' santri.', 'success');
+  } catch (e) {
+    showToast(e.message || 'Poin gagal disimpan. Pilihan santri tetap dipertahankan agar dapat dicoba kembali.', 'error');
+  } finally {
+    S.submitting = false;
+    renderMainOnly();
+  }
 }
+
 async function submitSetoran(e) {
   e.preventDefault();
   if (S.submitting) return;
@@ -725,7 +773,7 @@ function renderMainView(fStudents) {
         ${S.error ? `<div class="app-alert app-alert-error">Data belum berhasil dimuat: ${esc(S.error)}. Periksa koneksi lalu muat ulang aplikasi.</div>` : ''}
         ${S.view==='dashboard' ? viewDashboard(fStudents) : ''}
         ${S.view==='sesi' ? viewSession(fStudents) : ''}
-        ${S.view==='progres' ? viewProgress() : ''}
+        ${S.view==='progres' ? viewProgress(fStudents) : ''}
         ${S.view==='laporan' ? viewRekap() : ''}
         ${S.view==='santri' && isAdminSession() ? viewSantri() : ''}
         ${S.view==='pengaturan' && isAdminSession() ? viewPengaturan() : ''}
@@ -793,6 +841,7 @@ function render() {
           </div>
           <div class="app-brand-side">
             <span class="app-role-pill app-user-role">${isStudentSession()?'SANTRI':isAdminSession()?'ADMIN':'GURU'}</span>
+            ${isStudentSession() ? '' : '<button onclick="openMoreSheet()" class="app-icon-button" aria-label="Menu lainnya" title="Menu lainnya">☰</button>'}
             <button onclick="toggleDarkMode()" class="app-icon-button" aria-label="Ganti tema" title="Ganti tema">${S.darkMode?'☀️':'🌙'}</button>
             <button onclick="doLogout()" class="app-logout-button">Keluar</button>
           </div>
@@ -811,14 +860,14 @@ function render() {
       </header>
 
       <nav class="app-desktop-nav" aria-label="Navigasi utama">
-        ${isStudentSession() ? `${navBtn('dashboard','🏠 Beranda')} ${navBtn('rapor','📝 Rapor')} ${navBtn('progres','📈 Progres')}` : `${navBtn('dashboard','🏠 Beranda')} ${navBtn('sesi','🧭 Sesi')} ${navBtn('progres','📈 Progres')} ${navBtn('laporan','📊 Laporan')} ${navBtn('rapor','📝 Rapor')} ${navBtn('poin','⭐ Apresiasi')} ${navBtn('klasemen','🏅 Klasemen')} ${isAdminSession()?navBtn('santri','👥 Santri'):''} ${isAdminSession()?navBtn('pengaturan','⚙️ Admin'):''}`}
+        ${isStudentSession() ? `${navBtn('dashboard','🏠 Beranda')} ${navBtn('rapor','📝 Rapor')} ${navBtn('progres','📈 Progres')}` : `${navBtn('dashboard','🏠 Beranda')} ${navBtn('sesi','🧭 Kegiatan')} ${navBtn('progres','👥 Santri')} ${navBtn('laporan','📊 Laporan')}`}
       </nav>
 
       <main class="app-main fade-in">${renderMainView(fStudents)}</main>
     </div>
     <nav class="app-bottom-nav md:hidden fixed bottom-0 left-0 right-0 z-40" aria-label="Navigasi bawah">
       <div class="app-bottom-nav-inner" style="${isStudentSession()?'grid-template-columns:repeat(3,minmax(0,1fr))':''}">
-        ${isStudentSession() ? `${bottomNavBtn('dashboard','🏠','Beranda')} ${bottomNavBtn('rapor','📝','Rapor')} ${bottomNavBtn('progres','📈','Progres')}` : `${bottomNavBtn('dashboard','⌂','Beranda')} ${bottomNavBtn('sesi','🧭','Sesi')} ${bottomNavBtn('progres','◷','Progres')} ${bottomNavBtn('laporan','▥','Laporan')} <button onclick="openMoreSheet()" class="app-bottom-item ${['santri','poin','setoran','rapor','rekap','klasemen','pengaturan'].includes(S.view)?'active':''}"><span class="app-nav-icon">☰</span>Lainnya</button>`}
+        ${isStudentSession() ? `${bottomNavBtn('dashboard','🏠','Beranda')} ${bottomNavBtn('rapor','📝','Rapor')} ${bottomNavBtn('progres','📈','Progres')}` : `${bottomNavBtn('dashboard','⌂','Beranda')} ${bottomNavBtn('sesi','🧭','Kegiatan')} ${bottomNavBtn('progres','♙','Santri')} ${bottomNavBtn('laporan','▥','Laporan')}`}
       </div>
     </nav>
     ${S.moreSheetOpen ? moreSheet() : ''}
@@ -838,24 +887,23 @@ function moreSheet() {
   const items = isStudentSession()
     ? [{v:'rapor',i:'📝',t:'Rapor'},{v:'progres',i:'📈',t:'Progres'}]
     : [
+      {v:'poin',i:'⭐',t:'Apresiasi poin'},
       {v:'rapor',i:'📝',t:'Rapor'},
-      {v:'poin',i:'⭐',t:'Apresiasi'},
-      {v:'klasemen',i:'🏅',t:'Klasemen'},
       {v:'absensi',i:'📋',t:'Presensi'},
       {v:'setoran',i:'📖',t:'Setoran'},
-      ...(isAdminSession() ? [{v:'santri',i:'👥',t:'Data Santri'},{v:'pengaturan',i:'⚙️',t:'Administrasi'}] : [])
+      {v:'klasemen',i:'🏅',t:'Klasemen'},
+      ...(isAdminSession() ? [{v:'santri',i:'👥',t:'Data santri'},{v:'pengaturan',i:'⚙️',t:'Administrasi'}] : [])
     ];
-  return `<div class="md:hidden fixed inset-0 z-50">
-    <div onclick="closeMoreSheet()" class="absolute inset-0 bg-black/50"></div>
-    <div class="absolute bottom-0 left-0 right-0 bg-white dark:bg-gray-800 rounded-t-2xl shadow-2xl p-4 toast-in">
-      <div class="w-12 h-1 bg-gray-300 dark:bg-gray-600 rounded-full mx-auto mb-3"></div>
-      <h3 class="font-bold text-sm mb-3 text-gray-700 dark:text-gray-300">Menu lainnya</h3>
-      <div class="grid grid-cols-3 gap-2">
-        ${items.map(it=>`<button onclick="S.moreSheetOpen=false;goto('${it.v}')" class="flex flex-col items-center justify-center p-3 rounded-xl bg-gray-50 dark:bg-gray-700 active:scale-95 transition"><span class="text-2xl mb-1">${it.i}</span><span class="text-xs font-bold text-gray-700 dark:text-gray-300">${it.t}</span></button>`).join('')}
-      </div>
-      <button onclick="closeMoreSheet()" class="w-full mt-3 text-gray-500 font-bold py-2 text-sm">Tutup</button>
-    </div>
-  </div>`;
+  return '<div class="app-more-modal fixed inset-0 z-50 flex items-end md:items-center justify-center">' +
+    '<button type="button" onclick="closeMoreSheet()" class="absolute inset-0 bg-black/50" aria-label="Tutup menu"></button>' +
+    '<section class="app-more-panel relative w-full max-w-xl rounded-t-2xl md:rounded-2xl bg-white dark:bg-gray-800 shadow-2xl p-4">' +
+      '<div class="w-12 h-1 bg-gray-300 dark:bg-gray-600 rounded-full mx-auto mb-3"></div>' +
+      '<h3 class="font-bold text-base mb-3 text-gray-800 dark:text-gray-100">Menu lainnya</h3>' +
+      '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">' +
+        items.map(item => '<button type="button" onclick="S.moreSheetOpen=false;goto(\'' + item.v + '\')" class="app-more-item"><span>' + item.i + '</span><b>' + item.t + '</b></button>').join('') +
+      '</div>' +
+      '<button type="button" onclick="closeMoreSheet()" class="w-full mt-3 text-gray-500 font-bold py-3 text-sm">Tutup</button>' +
+    '</section></div>';
 }
 async function goto(v) {
   if (isStudentSession() && !['dashboard','rapor','progres'].includes(v)) {
@@ -990,122 +1038,94 @@ function viewAbsensi(fS) {
 
 
 
-function getPoinDraft(id) {
-  if(!S.poinDrafts[id]) S.poinDrafts[id]={ruleId:'',customAmount:'',customNote:'',saved:false};
-  return S.poinDrafts[id];
-}
-function viewPoinIndividual(fS) {
-  const pageSize = 15;
-  const pageCount = Math.max(1, Math.ceil(fS.length / pageSize));
-  S.poinPage = Math.min(Math.max(0, Number(S.poinPage) || 0), pageCount - 1);
-  const visible = fS.slice(S.poinPage * pageSize, (S.poinPage + 1) * pageSize);
-  const cards=visible.map(s=>{
-    const d=getPoinDraft(s.id);
-    return '<div class="bg-white dark:bg-gray-800 p-3 rounded-xl border mb-2"><div class="flex justify-between"><b class="text-sm">'+esc(s.name)+'</b>'+(d.saved?'<b class="text-xs text-green-600">Tersimpan</b>':'')+'</div>'+
-    '<select '+(d.saved?'disabled':'')+' class="w-full border rounded p-2 mt-2 text-xs dark:bg-gray-700" onchange="getPoinDraft('+s.id+').ruleId=this.value"><option value="">Pilih aktivitas poin</option>'+S.rules.map(r=>'<option value="'+r.id+'" '+(d.ruleId==r.id?'selected':'')+'>'+esc(r.name)+' ('+(r.points>0?'+':'')+r.points+')</option>').join('')+'</select>'+
-    '<div class="grid grid-cols-2 gap-2 mt-2"><input type="number" '+(d.saved?'disabled':'')+' value="'+esc(d.customAmount)+'" oninput="getPoinDraft('+s.id+').customAmount=this.value" placeholder="Poin custom (+/-)" class="border rounded p-2 text-xs min-w-0 dark:bg-gray-700"><input type="text" '+(d.saved?'disabled':'')+' value="'+esc(d.customNote)+'" oninput="getPoinDraft('+s.id+').customNote=this.value" placeholder="Alasan (opsional)" class="border rounded p-2 text-xs min-w-0 dark:bg-gray-700"></div></div>';
-  }).join('');
-  const count=fS.filter(s=>{const d=getPoinDraft(s.id);return !d.saved&&(d.ruleId||String(d.customAmount).trim()!=='');}).length;
-  return '<div class="flex gap-2 mb-3"><button onclick="S.poinMode=\'individual\';render()" class="flex-1 bg-amber-100 text-amber-700 p-2 rounded-lg text-xs font-bold">Per Santri</button><button onclick="S.poinMode=\'massal\';render()" class="flex-1 bg-gray-100 text-gray-600 p-2 rounded-lg text-xs font-bold">Massal (Lama)</button></div><p class="text-xs text-gray-500 mb-2">Pilih aktivitas atau masukkan poin custom untuk masing-masing santri.</p>'+rosterPager(fS.length,'poinPage',pageSize)+cards+rosterPager(fS.length,'poinPage',pageSize)+'<button onclick="submitPoinIndividualBatch()" '+(!count||S.submitting?'disabled':'')+' class="w-full bg-blue-500 disabled:opacity-50 text-white font-bold p-3 rounded-xl">Simpan Poin ('+count+' santri)</button>';
-}
-async function submitPoinIndividualBatch() {
-  if (S.submitting) return;
-  const rows = getFilteredStudents().filter(s => {
-    const d = getPoinDraft(s.id);
-    return !d.saved && (d.ruleId || String(d.customAmount).trim() !== '');
-  });
-  if (!rows.length) return showToast('Isi poin minimal satu santri', 'warn');
-  const entries = [];
-  for (const s of rows) {
-    const d = getPoinDraft(s.id);
-    if (d.ruleId) {
-      const rule = S.rules.find(r => String(r.id) === String(d.ruleId));
-      if (!rule) return showToast(`Aktivitas poin untuk ${s.name} tidak ditemukan. Muat ulang data.`, 'warn');
-      entries.push({ studentId:Number(s.id), activity:rule.name, points:Number(rule.points) });
-    }
-    if (String(d.customAmount).trim() !== '') {
-      const amount = Number(d.customAmount);
-      if (!Number.isInteger(amount)) return showToast(`Poin custom untuk ${s.name} harus berupa bilangan bulat.`, 'warn');
-      entries.push({ studentId:Number(s.id), activity:String(d.customNote || '').trim() || 'Custom', points:amount });
-    }
+function togglePointStudent(id) {
+  const studentId = Number(id);
+  if (!Number.isFinite(studentId)) return;
+  if (S.selectedStudents.includes(studentId)) {
+    S.selectedStudents = S.selectedStudents.filter(value => Number(value) !== studentId);
+  } else {
+    S.selectedStudents = [...S.selectedStudents, studentId];
   }
-  S.submitting = true; render();
-  try {
-    const requestId=idempotencyKey('points_individual',entries);
-    await api('savePointsBatch', entries, requestId);
-    clearIdempotencyKey('points_individual');
-    rows.forEach(s => { getPoinDraft(s.id).saved = true; });
-    dashCache.data = null; dashCache.ts = 0;
-    showToast(`Poin untuk ${rows.length} santri tersimpan dalam satu proses.`, 'success');
-    await loadData();
-  } catch(e) {
-    showToast(e.message || 'Poin gagal disimpan. Data tetap dipertahankan agar dapat dicoba ulang.', 'error');
-  } finally {
-    S.submitting = false;
-    render();
-  }
+  renderMainOnly();
 }
-
+function selectPointStudents(mode) {
+  const students = getFilteredStudents();
+  if (mode === 'present') {
+    const present = new Set(getHadirIds().map(Number));
+    const ids = students.filter(student => present.has(Number(student.id))).map(student => Number(student.id));
+    if (!ids.length) return showToast('Belum ada data santri hadir hari ini pada kelas/filter ini.', 'warn');
+    S.selectedStudents = [...new Set(ids)];
+  } else if (mode === 'all') {
+    S.selectedStudents = students.map(student => Number(student.id));
+  } else {
+    S.selectedStudents = [];
+  }
+  renderMainOnly();
+}
+function selectPointRule(id) {
+  const key = String(id);
+  const current = Object.keys(S.selectedRules || {});
+  S.selectedRules = current.length === 1 && current[0] === key ? {} : { [key]: 1 };
+  S.poinTab = 'aturan';
+  renderMainOnly();
+}
+function openPointsForStudent(id) {
+  S.selectedStudents = [Number(id)];
+  S.selectedRules = {};
+  S.poinTab = 'aturan';
+  S.customAmount = '';
+  S.customNote = '';
+  S.poinPage = 0;
+  goto('poin');
+}
 function viewPoin(fS) {
-  if(S.poinMode==='individual') return viewPoinIndividual(fS);
-  const renderRule = (r) => {
-    const isSel = S.selectedRules[r.id] !== undefined;
-    return `<div onclick="if(S.selectedRules[${r.id}] !== undefined) delete S.selectedRules[${r.id}]; else S.selectedRules[${r.id}]=1; render();" class="flex items-center justify-between p-2 rounded-lg border-2 cursor-pointer ${isSel?'bg-blue-50 dark:bg-blue-900/30 border-blue-400':'bg-gray-50 dark:bg-gray-700 border-transparent'}">
-      <div class="text-xs font-bold text-gray-700 dark:text-gray-300">${esc(r.name)}</div>
-      <div class="flex items-center gap-1">
-        ${isSel && r.isMultiplier ? `<input type="number" min="1" value="${S.selectedRules[r.id]||1}" onclick="event.stopPropagation()" oninput="S.selectedRules[${r.id}]=parseInt(this.value)||1" class="w-12 text-xs border rounded px-1 text-center dark:bg-gray-600 dark:border-gray-500">` : ''}
-        <div class="text-xs font-black ${r.points>0?'text-green-600 dark:text-green-400':'text-red-600 dark:text-red-400'}">${r.points>0?'+':''}${r.points}${r.isMultiplier?' ×':''}</div>
-      </div>
-    </div>`;
-  };
-  const posRules = S.rules.filter(r => r.points > 0).sort((a,b) => b.points - a.points).map(renderRule).join('');
-  const negRules = S.rules.filter(r => r.points < 0).sort((a,b) => a.points - b.points).map(renderRule).join('');
-  let rules = `
-    <div class="mb-2">
-      <div class="text-[10px] font-bold text-green-600 mb-1 uppercase tracking-wide">Penambahan (+)</div>
-      <div class="space-y-1">${posRules}</div>
-    </div>
-    <div>
-      <div class="text-[10px] font-bold text-red-600 mb-1 uppercase tracking-wide">Pengurangan (-)</div>
-      <div class="space-y-1">${negRules}</div>
-    </div>
-  `;
-  const pageSize = 30;
+  const pageSize = 25;
   const pageCount = Math.max(1, Math.ceil(fS.length / pageSize));
   S.poinPage = Math.min(Math.max(0, Number(S.poinPage) || 0), pageCount - 1);
-  const visible = fS.slice(S.poinPage * pageSize, (S.poinPage + 1) * pageSize);
-  let stus = visible.map(s=>{
-    const isSel = S.selectedStudents.includes(s.id);
-    return `<div onclick="if(S.selectedStudents.includes(${s.id})) S.selectedStudents=S.selectedStudents.filter(i=>i!==${s.id}); else S.selectedStudents.push(${s.id}); render();" class="flex justify-between p-2 rounded-lg border cursor-pointer ${isSel?'bg-blue-50 dark:bg-blue-900/30 border-blue-300':'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700'}">
-      <div class="text-xs font-bold text-gray-700 dark:text-gray-300">${esc(s.name)}</div><div class="text-xs font-bold">${s.points}</div>
-    </div>`;
+  const pageStudents = fS.slice(S.poinPage * pageSize, (S.poinPage + 1) * pageSize);
+  const visibleIds = new Set(fS.map(student => String(student.id)));
+  S.selectedStudents = (S.selectedStudents || []).filter(id => visibleIds.has(String(id)));
+  const selectedCount = S.selectedStudents.length;
+  const chosenId = Object.keys(S.selectedRules || {})[0] || '';
+  const chosenRule = S.rules.find(rule => String(rule.id) === String(chosenId));
+  const multiplier = chosenRule && chosenRule.isMultiplier ? Math.max(1, Number(S.selectedRules[chosenId]) || 1) : 1;
+  const amount = S.poinTab === 'custom' ? Number(S.customAmount) : chosenRule ? Number(chosenRule.points) * multiplier : 0;
+  const amountLabel = Number.isFinite(amount) && amount !== 0 ? (amount > 0 ? '+' : '') + amount + ' poin' : 'Poin belum dipilih';
+  const positiveRules = S.rules.filter(rule => Number(rule.points) > 0).sort((a,b) => Number(b.points)-Number(a.points));
+  const negativeRules = S.rules.filter(rule => Number(rule.points) < 0).sort((a,b) => Number(a.points)-Number(b.points));
+  const ruleButton = rule => {
+    const active = String(rule.id) === String(chosenId) && S.poinTab === 'aturan';
+    const amountText = (Number(rule.points) > 0 ? '+' : '') + Number(rule.points) + (rule.isMultiplier ? ' ×' : '');
+    return '<button type="button" onclick="selectPointRule(' + Number(rule.id) + ')" class="app-point-rule ' + (active ? 'active' : '') + '" aria-pressed="' + active + '"><span>' + esc(rule.name) + '</span><b>' + amountText + '</b></button>';
+  };
+  const roster = pageStudents.map(student => {
+    const id = Number(student.id), checked = S.selectedStudents.includes(id);
+    return '<label class="app-point-row ' + (checked ? 'selected' : '') + '"><input type="checkbox" ' + (checked ? 'checked' : '') + ' onchange="togglePointStudent(' + id + ')"><span class="app-point-person"><b>' + esc(student.name) + '</b><small>' + esc(student.kelas || '') + '</small></span><span class="app-point-balance">' + (Number(student.points) || 0) + ' poin</span></label>';
   }).join('');
-  return `
-    <div class="flex gap-2 mb-3"><button onclick="S.poinMode='individual';render()" class="flex-1 bg-amber-100 text-amber-700 p-2 rounded-lg text-xs font-bold">Per Santri</button><button onclick="S.poinMode='massal';render()" class="flex-1 bg-gray-100 text-gray-600 p-2 rounded-lg text-xs font-bold">Massal (Lama)</button></div>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-      <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 h-fit space-y-2">
-        <div class="flex gap-1 mb-2"><button onclick="S.poinTab='aturan';render()" class="flex-1 text-xs font-bold py-1 rounded ${S.poinTab==='aturan'?'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300':'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'}">Pilih Aktivitas</button><button onclick="S.poinTab='custom';render()" class="flex-1 text-xs font-bold py-1 rounded ${S.poinTab==='custom'?'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300':'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'}">Custom</button></div>
-        ${S.poinTab==='aturan'?`<div class="max-h-[40vh] overflow-y-auto space-y-1">${rules}</div><button onclick="submitPoin()" ${S.submitting || !S.selectedStudents.length ? 'disabled' : ''} class="w-full bg-blue-500 disabled:opacity-50 text-white font-bold py-2 rounded-lg text-sm mt-2">${S.submitting ? 'Menyimpan...' : `Terapkan (${S.selectedStudents.length})`}</button>`:`
-          <input type="number" oninput="S.customAmount=this.value" placeholder="Poin (+/-)" class="w-full border rounded p-2 text-sm mb-1 dark:bg-gray-700 dark:border-gray-600">
-          <input type="text" oninput="S.customNote=this.value" placeholder="Keterangan" class="w-full border rounded p-2 text-sm mb-2 dark:bg-gray-700 dark:border-gray-600">
-          <button onclick="submitPoin()" ${S.submitting || !S.selectedStudents.length ? 'disabled' : ''} class="w-full bg-blue-500 disabled:opacity-50 text-white font-bold py-2 rounded-lg text-sm">${S.submitting ? 'Menyimpan...' : `Terapkan (${S.selectedStudents.length})`}</button>
-        `}
-      </div>
-      <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700">
-        <h3 class="font-bold text-sm text-gray-700 dark:text-gray-300 mb-2">Pilih Santri (${S.selectedStudents.length})</h3>
-        <div class="flex flex-wrap gap-1 mb-2">
-          <button onclick="const h=getHadirIds();S.selectedStudents=getFilteredStudents().filter(s=>h.includes(s.id)).map(s=>s.id);render()" class="text-[10px] bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2 py-1 rounded font-bold">Hadir Semua</button>
-          <button onclick="const h=getHadirIds();S.selectedStudents=getFilteredStudents().filter(s=>h.includes(s.id)&&isIqraStudent(s)).map(s=>s.id);render()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Hadir Iqra</button>
-          <button onclick="const h=getHadirIds();S.selectedStudents=getFilteredStudents().filter(s=>h.includes(s.id)&&isQuranStudent(s)).map(s=>s.id);render()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Hadir Quran</button>
-        </div>
-        ${rosterPager(fS.length,'poinPage',pageSize)}
-        <div class="overflow-y-auto space-y-1" data-scroll="poin-list">${stus || '<div class="text-center py-8"><div class="text-4xl mb-2">📭</div><div class="text-sm text-gray-500">Tidak ada santri</div></div>'}</div>
-        ${rosterPager(fS.length,'poinPage',pageSize)}
-      </div>
-    </div>
-  `;
+  const multiplierControl = chosenRule && chosenRule.isMultiplier && S.poinTab === 'aturan'
+    ? '<label class="app-point-multiplier">Jumlah pengali <input type="number" min="1" step="1" value="' + multiplier + '" onchange="S.selectedRules[' + Number(chosenRule.id) + ']=Math.max(1,parseInt(this.value)||1);renderMainOnly()"></label>'
+    : '';
+  const customPanel = S.poinTab === 'custom'
+    ? '<div class="app-panel app-point-custom"><label>Jumlah poin<input type="number" step="1" value="' + esc(S.customAmount) + '" oninput="S.customAmount=this.value" placeholder="Contoh: 5 atau -2" class="app-input"></label><label>Keterangan<input type="text" value="' + esc(S.customNote) + '" oninput="S.customNote=this.value" placeholder="Alasan pemberian poin" class="app-input"></label></div>'
+    : '';
+  const negativePanel = negativeRules.length
+    ? '<details class="app-panel app-point-negative"><summary>Pengurangan poin <span>Gunakan sesuai kebijakan TPQ</span></summary><div class="app-point-rule-grid">' + negativeRules.map(ruleButton).join('') + '</div></details>'
+    : '';
+  return '<div class="app-points-quick space-y-3">' +
+    '<section class="app-panel"><div class="app-section-heading"><div><h2 class="app-page-title">Apresiasi poin</h2><p>Pilih satu aktivitas, tandai penerima, lalu simpan sekaligus.</p></div></div><div class="app-point-mode"><button type="button" onclick="S.poinTab=\'aturan\';S.customAmount=\'\';S.customNote=\'\';renderMainOnly()" class="' + (S.poinTab === 'aturan' ? 'active' : '') + '">Aktivitas poin</button><button type="button" onclick="S.poinTab=\'custom\';S.selectedRules={};renderMainOnly()" class="' + (S.poinTab === 'custom' ? 'active' : '') + '">Poin khusus</button></div>' +
+      (S.poinTab === 'aturan'
+        ? '<div class="app-point-rule-grid">' + (positiveRules.map(ruleButton).join('') || '<p class="app-empty-state">Belum ada aktivitas poin positif. Admin dapat menambahkannya di menu Administrasi.</p>') + '</div>' + multiplierControl + negativePanel
+        : customPanel) +
+    '</section>' +
+    '<section class="app-panel"><div class="app-section-heading"><div><h3>Penerima poin</h3><p>' + selectedCount + ' santri dipilih dari ' + fS.length + ' santri pada filter saat ini.</p></div></div>' +
+      '<div class="app-point-shortcuts"><button type="button" onclick="selectPointStudents(\'present\')">Hadir hari ini</button><button type="button" onclick="selectPointStudents(\'all\')">Pilih semua</button><button type="button" onclick="selectPointStudents(\'clear\')">Kosongkan</button></div>' +
+      rosterPager(fS.length, 'poinPage', pageSize) +
+      '<div class="app-point-roster" data-scroll="poin-roster">' + (roster || '<div class="app-empty-state">Tidak ada santri pada filter ini.</div>') + '</div>' +
+      rosterPager(fS.length, 'poinPage', pageSize) +
+    '</section>' +
+    '<div class="app-point-sticky"><div><small>Per santri</small><b>' + amountLabel + '</b><small>' + selectedCount + ' penerima</small></div><button type="button" onclick="submitPoin()" ' + (!selectedCount || amount === 0 || !Number.isInteger(amount) || S.submitting ? 'disabled' : '') + '>' + (S.submitting ? 'Menyimpan…' : 'Berikan poin') + '</button></div>' +
+  '</div>';
 }
-
 
 function getSetoranDraft(student) {
   if(!S.setoranDrafts[student.id]){
@@ -2002,12 +2022,22 @@ function viewSession(fS) {
   const pager=pages>1?'<div class="flex justify-between items-center text-xs py-2"><button onclick="S.sessionPage=Math.max(0,S.sessionPage-1);render()" '+(S.sessionPage===0?'disabled':'')+' class="rounded-lg px-3 py-2 bg-gray-100 dark:bg-gray-700 disabled:opacity-40">← Sebelumnya</button><span>Halaman '+(S.sessionPage+1)+'/'+pages+' · '+fS.length+' santri</span><button onclick="S.sessionPage=Math.min('+(pages-1)+',S.sessionPage+1);render()" '+(S.sessionPage>=pages-1?'disabled':'')+' class="rounded-lg px-3 py-2 bg-gray-100 dark:bg-gray-700 disabled:opacity-40">Berikutnya →</button></div>':'';
   return '<div class="space-y-3"><section class="app-session-head bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700"><div class="text-xs font-bold text-amber-700 mb-1">SESI · '+esc(S.filterKelas)+' · LANGKAH 1</div><h2 class="app-page-title">Mulai dengan presensi</h2><p class="app-page-subtitle">Pilih status kehadiran kelompok ini. Santri yang Hadir akan menjadi daftar kerja pada langkah berikutnya.</p><div class="app-stepper"><span class="app-step active">1 · Presensi</span><span class="app-step">2 · Catat belajar</span></div>'+(S.absenError?'<div class="rounded-lg bg-red-50 text-red-700 p-2 text-xs">Presensi belum termuat. <button onclick="loadAbsensi().then(render)" class="underline font-bold">Coba lagi</button></div>':'')+'<label class="block text-xs font-bold mt-3">Tanggal sesi<input type="date" value="'+esc(S.absenTanggal)+'" onchange="changeSessionDate(this.value)" class="mt-1 w-full border rounded-lg p-2 text-base dark:bg-gray-700"></label><div class="grid grid-cols-5 gap-1 mt-3 text-center">'+Object.keys(counts).map(key=>'<div class="rounded-lg bg-gray-50 dark:bg-gray-700 p-2"><div class="font-black">'+counts[key]+'</div><div class="text-[10px] text-gray-500">'+key+'</div></div>').join('')+'</div><div class="grid grid-cols-2 gap-2 mt-3"><button onclick="if(confirm(\'Tandai semua '+fS.length+' santri pada filter ini sebagai Hadir?\')){getFilteredStudents().forEach(student=>S.absenData[student.id]={...(S.absenData[student.id]||{}),status:\'Hadir\'});S.sessionAttendanceSaved=false;markSessionDraftDirty();render()}" class="bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-200 p-3 rounded-lg text-sm font-bold">Semua hadir</button><button onclick="getFilteredStudents().forEach(student=>S.absenData[student.id]={status:\'\',keterangan:\'\'});S.sessionAttendanceSaved=false;markSessionDraftDirty();render()" class="bg-gray-100 dark:bg-gray-700 p-3 rounded-lg text-sm font-bold">Kosongkan status</button></div>'+draftActions+'</section>'+pager+'<div class="grid gap-2">'+(cards||'<div class="bg-white dark:bg-gray-800 rounded-xl p-5 text-center text-sm text-gray-500">Tidak ada santri pada kelompok ini.</div>')+'</div>'+pager+'<div class="app-session-sticky-actions"><button onclick="submitSessionAttendance()" '+(!fS.length||S.submitting||S.absenLoading||S.absenError?'disabled':'')+' class="w-full bg-blue-600 text-white p-4 rounded-xl font-black disabled:opacity-40">'+(S.submitting?'Menyimpan presensi…':'Simpan presensi sesi')+'</button><button onclick="S.sessionStep=\'setoran\';markSessionDraftDirty();render()" '+(!S.sessionAttendanceSaved?'disabled':'')+' class="w-full bg-emerald-600 text-white p-4 rounded-xl font-black disabled:opacity-40">Lanjut catatan pembelajaran →</button></div></div>';
 }
-function viewProgress() {
+function viewProgress(fS) {
   const id=isStudentSession()?currentStudentId():S.progressStudent;
   const data=S.progressData, timeline=data&&data.timeline||[], status=data&&data.byStatus||{};
-  const options=isStudentSession()?'<option value="'+esc(id)+'">'+esc(S.user.data.name||'Rapor Saya')+'</option>':'<option value="">Pilih santri</option>'+S.students.map(student=>'<option value="'+student.id+'" '+(String(S.progressStudent)===String(student.id)?'selected':'')+'>'+esc(student.name)+' · '+esc(student.kelas)+'</option>').join('');
-  const history=timeline.slice(0,60).map(item=>'<article class="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl p-3"><div class="flex justify-between gap-2"><b class="text-sm">'+esc(item.subTipe||item.tipe)+'</b><span class="text-xs text-gray-500">'+esc(item.tanggal)+'</span></div><div class="text-sm mt-1">'+esc(item.detail)+'</div><div class="flex items-center justify-between mt-2"><span class="text-xs font-bold '+(item.status==='Lancar'?'text-emerald-600':item.status==='Perlu Ulang'?'text-red-600':'text-amber-600')+'">'+esc(item.status)+'</span><span class="text-xs text-gray-500">'+esc(item.catatan||'')+'</span></div></article>').join('');
-  return '<div class="space-y-3"><section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border"><h2 class="text-lg font-black">Progres pembelajaran</h2><p class="text-sm text-gray-500 mt-1">Riwayat materi dan hasil setoran berdasarkan tanggal kegiatan.</p><div class="space-y-2 mt-3">'+(isStudentSession()?'':'<select aria-label="Pilih santri" onchange="S.progressStudent=this.value;S.progressData=null;render()" class="w-full border rounded-lg p-2 dark:bg-gray-700">'+options+'</select>')+'<div class="grid grid-cols-2 gap-2"><input type="date" value="'+esc(S.progressStart)+'" onchange="S.progressStart=this.value" class="border rounded-lg p-2 text-sm dark:bg-gray-700"><input type="date" value="'+esc(S.progressEnd)+'" onchange="S.progressEnd=this.value" class="border rounded-lg p-2 text-sm dark:bg-gray-700"></div><button onclick="loadStudentProgress()" '+(!id||S.reportLoading?'disabled':'')+' class="w-full bg-blue-600 text-white rounded-lg p-3 font-bold disabled:opacity-40">'+(S.reportLoading?'Memuat…':'Tampilkan progres')+'</button></div></section>'+(data?'<section class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+[['Total catatan',data.totalSetoran],['Lancar',status.Lancar||0],['Ada koreksi',status['Ada Koreksi']||0],['Perlu ulang',status['Perlu Ulang']||0],['Tidak lancar',status['Tidak Lancar']||0]].map(pair=>'<div class="bg-white dark:bg-gray-800 rounded-xl p-3"><div class="text-xl font-black">'+pair[1]+'</div><div class="text-xs text-gray-500">'+pair[0]+'</div></div>').join('')+'</section><section class="space-y-2"><h3 class="font-bold">Riwayat pembelajaran · '+esc(data.student.name)+'</h3>'+(history||'<div class="p-5 text-center bg-white dark:bg-gray-800 rounded-xl text-sm text-gray-500">Belum ada riwayat pada periode ini.</div>')+'</section>':'')+'</div>';
+  const student=S.students.find(item=>String(item.id)===String(id));
+  const rows=(fS||getFilteredStudents());
+  const pageSize=24, pageCount=Math.max(1,Math.ceil(rows.length/pageSize));
+  S.santriPage=Math.min(Math.max(0,Number(S.santriPage)||0),pageCount-1);
+  const visible=rows.slice(S.santriPage*pageSize,(S.santriPage+1)*pageSize);
+  const directory=visible.map(item=>{
+    const level=isIqraStudent(item)?studentIqraPlacementLabel(item):String(item.program||'Program belum diatur');
+    return '<article class="app-directory-row"><button type="button" class="app-directory-main" onclick="S.progressStudent=\''+Number(item.id)+'\';S.progressData=null;loadStudentProgress()"><b>'+esc(item.name)+'</b><small>'+esc(item.kelas||'')+' · '+esc(level)+'</small><span>'+(Number(item.points)||0)+' poin</span></button><button type="button" class="app-directory-points" onclick="openPointsForStudent('+Number(item.id)+')">+ Poin</button></article>';
+  }).join('');
+  const profile=student&&!isStudentSession()?'<section class="app-panel app-student-summary"><div><small>PROFIL SANTRI</small><h3>'+esc(student.name)+'</h3><p>'+esc(student.kelas||'')+' · '+esc(student.program||'Program belum diatur')+(isIqraStudent(student)?' · '+esc(studentIqraPlacementLabel(student)):'')+'</p><b>'+(Number(student.points)||0)+' poin</b></div><button type="button" onclick="openPointsForStudent('+Number(student.id)+')">⭐ Beri poin</button></section>':'';
+  const history=timeline.slice(0,60).map(item=>'<article class="app-history-card"><div class="flex justify-between gap-2"><b class="text-sm">'+esc(item.subTipe||item.tipe)+'</b><span class="text-xs text-gray-500">'+esc(item.tanggal)+'</span></div><div class="text-sm mt-1">'+esc(item.detail)+'</div><div class="flex items-center justify-between mt-2"><span class="text-xs font-bold '+(item.status==='Lancar'?'text-emerald-600':item.status==='Perlu Ulang'?'text-red-600':'text-amber-600')+'">'+esc(item.status)+'</span><span class="text-xs text-gray-500">'+esc(item.catatan||'')+'</span></div></article>').join('');
+  const options=isStudentSession()?'<option value="'+esc(id)+'">'+esc(S.user.data.name||'Rapor Saya')+'</option>':'<option value="">Pilih santri</option>'+S.students.map(item=>'<option value="'+item.id+'" '+(String(S.progressStudent)===String(item.id)?'selected':'')+'>'+esc(item.name)+' · '+esc(item.kelas)+'</option>').join('');
+  return '<div class="space-y-3"><section class="app-panel"><h2 class="app-page-title">'+(isStudentSession()?'Progres belajar saya':'Santri dan perkembangan')+'</h2><p class="app-page-subtitle">Cari santri, lihat riwayat belajarnya, atau berikan poin langsung dari daftar.</p>'+(isStudentSession()?'':'<div class="mt-2"><select aria-label="Pilih santri" onchange="S.progressStudent=this.value;S.progressData=null;renderMainOnly()">'+options+'</select><div class="grid grid-cols-2 gap-2 mt-2"><input type="date" aria-label="Tanggal mulai" value="'+esc(S.progressStart)+'" onchange="S.progressStart=this.value" class="app-input"><input type="date" aria-label="Tanggal akhir" value="'+esc(S.progressEnd)+'" onchange="S.progressEnd=this.value" class="app-input"></div><button onclick="loadStudentProgress()" '+(!id||S.reportLoading?'disabled':'')+' class="app-primary-action w-full mt-2 disabled:opacity-40">'+(S.reportLoading?'Memuat…':'Tampilkan perkembangan santri terpilih')+'</button></div>')+'</section>'+(!isStudentSession()?'<section class="app-panel"><div class="app-section-heading"><div><h3>Daftar santri</h3><p>'+rows.length+' santri pada filter saat ini</p></div></div>'+rosterPager(rows.length,'santriPage',pageSize)+'<div class="app-directory-list">'+(directory||'<div class="app-empty-state">Tidak ada santri pada filter ini.</div>')+'</div>'+rosterPager(rows.length,'santriPage',pageSize)+'</section>':'')+profile+(data?'<section class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+[['Total catatan',data.totalSetoran],['Lancar',status.Lancar||0],['Ada koreksi',status['Ada Koreksi']||0],['Perlu ulang',status['Perlu Ulang']||0],['Tidak lancar',status['Tidak Lancar']||0]].map(pair=>'<div class="app-stat-card"><div><div class="app-stat-number">'+pair[1]+'</div><div class="app-stat-label">'+pair[0]+'</div></div></div>').join('')+'</section><section class="space-y-2"><h3 class="font-bold">Riwayat pembelajaran · '+esc(data.student.name)+'</h3>'+(history||'<div class="app-empty-state">Belum ada riwayat pada periode ini.</div>')+'</section>':'')+'</div>';
 }
 async function loadReportData() {
   if (!S.rekapStart||!S.rekapEnd||S.rekapStart>S.rekapEnd) return showToast('Rentang tanggal laporan tidak valid.','warn');

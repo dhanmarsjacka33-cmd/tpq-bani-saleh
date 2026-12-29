@@ -1460,17 +1460,25 @@ function getLogPoin(token, limit) {
   const session = verifySession(token);
   const targetId = session.role === 'santri' ? safeInt(session.data.id) : 0;
   const allowedStudents = session.role === 'admin' || session.role === 'santri' ? null : getInitialData(token).students.reduce((map, student) => { map[student.id] = true; return map; }, {});
-  const pointSheet=getSheetOrThrow('LOG_POIN');
-  const pointLastRow=pointSheet.getLastRow();
-  const data=pointLastRow>1?pointSheet.getRange(2,1,pointLastRow-1,5).getValues():[];
+  const pointSheet = getSheetOrThrow('LOG_POIN');
+  const pointLastRow = pointSheet.getLastRow();
   const result = [];
   const max = Math.min(Math.max(safeInt(limit, 50), 1), 500);
-  for (let i = data.length - 1; i >= 0; i--) {
-    const id = safeInt(data[i][1]);
-    if (!data[i][0] || (targetId && id !== targetId) || (allowedStudents && !allowedStudents[id])) continue;
-    const stamp = data[i][0];
-    result.push({ waktu: stamp instanceof Date ? stamp.toISOString() : safeStr(stamp), studentId: id, studentName: safeStr(data[i][2]), activity: safeStr(data[i][3]), points: safeInt(data[i][4]) });
-    if (result.length >= max) break;
+  const chunkSize = 500;
+  let endRow = pointLastRow;
+
+  // Read newest entries first; stop once enough records in the user's scope are found.
+  while (endRow >= 2 && result.length < max) {
+    const startRow = Math.max(2, endRow - chunkSize + 1);
+    const data = pointSheet.getRange(startRow, 1, endRow - startRow + 1, 5).getValues();
+    for (let i = data.length - 1; i >= 0; i--) {
+      const id = safeInt(data[i][1]);
+      if (!data[i][0] || (targetId && id !== targetId) || (allowedStudents && !allowedStudents[id])) continue;
+      const stamp = data[i][0];
+      result.push({ waktu: stamp instanceof Date ? stamp.toISOString() : safeStr(stamp), studentId: id, studentName: safeStr(data[i][2]), activity: safeStr(data[i][3]), points: safeInt(data[i][4]) });
+      if (result.length >= max) break;
+    }
+    endRow = startRow - 1;
   }
   return result;
 }
