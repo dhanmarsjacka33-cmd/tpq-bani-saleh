@@ -894,7 +894,19 @@ function renderMainView(fStudents) {
 function renderMainOnly() {
   const main=document.querySelector('#app .app-main');
   if(!main||!S.user) return render();
+  const pageScroll=window.scrollY;
+  const listScroll={};
+  main.querySelectorAll('[data-scroll]').forEach(el=>{
+    listScroll[el.dataset.scroll]=el.scrollTop;
+  });
   main.innerHTML=renderMainView(getFilteredStudents());
+  requestAnimationFrame(()=>{
+    main.querySelectorAll('[data-scroll]').forEach(el=>{
+      if(listScroll[el.dataset.scroll]!==undefined) el.scrollTop=listScroll[el.dataset.scroll];
+    });
+    const active=document.activeElement;
+    if(!active||!main.contains(active)) window.scrollTo(0,pageScroll);
+  });
 }
 
 let lastView = '';

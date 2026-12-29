@@ -86,6 +86,15 @@ if (!appScript.includes("S.sessionStep='attendance'; S.sessionAttendanceSaved=fa
     !appScript.includes("S.sessionEntries={}; S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionResultCount=0; S.sessionPage=0;")) {
   throw new Error('Nomor halaman sesi harus kembali ke awal ketika tanggal, draft, atau langkah sesi berubah.');
 }
+// Main-only rerenders must preserve both document and nested roster scroll positions.
+const mainOnlyRenderer = appScript.slice(appScript.indexOf('function renderMainOnly()'), appScript.indexOf('let lastView'));
+if (!mainOnlyRenderer.includes('const pageScroll=window.scrollY;') ||
+    !mainOnlyRenderer.includes("main.querySelectorAll('[data-scroll]')") ||
+    !mainOnlyRenderer.includes('listScroll[el.dataset.scroll]=el.scrollTop;') ||
+    !mainOnlyRenderer.includes('el.scrollTop=listScroll[el.dataset.scroll];') ||
+    !mainOnlyRenderer.includes("if(!active||!main.contains(active)) window.scrollTo(0,pageScroll);")) {
+  throw new Error('Render ulang bagian utama harus mempertahankan posisi gulir daftar dan halaman.');
+}
 // Selected students should be visually distinguishable, and the state must update without rerendering.
 if (!appScript.includes("class=\"app-session-student-card ${value.include?'is-selected':''}\"") ||
     !appScript.includes("card.classList.toggle('is-selected',!!value)") ||
