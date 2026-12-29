@@ -86,6 +86,22 @@ if (!appScript.includes("S.sessionStep='attendance'; S.sessionAttendanceSaved=fa
     !appScript.includes("S.sessionEntries={}; S.sessionStep='attendance'; S.sessionAttendanceSaved=false; S.sessionResultCount=0; S.sessionPage=0;")) {
   throw new Error('Nomor halaman sesi harus kembali ke awal ketika tanggal, draft, atau langkah sesi berubah.');
 }
+// Opening an individual note editor should place focus directly in the detail input.
+const cardRenderer = appScript.slice(appScript.indexOf('function renderSessionStudentCard'), appScript.indexOf('function refreshSessionSaveReadiness'));
+const cardEditor = cardRenderer.slice(cardRenderer.indexOf('const editor=value.editing'), cardRenderer.indexOf('    : \'\';', cardRenderer.indexOf('const editor=value.editing')));
+if (!cardRenderer.includes('data-session-student-card=') ||
+    !cardRenderer.includes('data-session-entry-summary=') ||
+    !cardRenderer.includes('data-session-entry-toggle-label=') ||
+    !cardEditor.includes('id="session-detail-${student.id}"') ||
+    cardEditor.indexOf('Detail setoran') > cardEditor.indexOf('Jenis materi')) {
+  throw new Error('Kartu santri harus menyediakan ringkasan yang diperbarui dan menempatkan detail setoran di bagian pertama editor.');
+}
+const toggleHandler = appScript.slice(appScript.indexOf('function toggleSessionEntryEdit'), appScript.indexOf('function markRemainingSessionAttendancePresent'));
+if (!toggleHandler.includes("const shouldFocus=!!S.sessionEntries[id].editing;") ||
+    !toggleHandler.includes("input.focus({preventScroll:true})") ||
+    !toggleHandler.includes("input.setSelectionRange(input.value.length,input.value.length)")) {
+  throw new Error('Membuka detail santri harus langsung memfokuskan kolom input dan menempatkan kursor di akhir teks.');
+}
 // Live readiness updates after typing without re-rendering the active input (preserves keyboard focus).
 if (!appScript.includes('function refreshSessionSaveReadiness()') ||
     !appScript.includes('refreshSessionSaveReadiness();') ||
