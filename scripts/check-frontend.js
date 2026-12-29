@@ -38,6 +38,14 @@ if (!appScript.includes('function getPointEligibleStudents()') ||
     !appScript.includes('pilihan tetap tersimpan saat pencarian diubah')) {
   throw new Error('Pemilihan penerima poin harus bertahan saat pencarian berubah dan tetap dibatasi kelas.');
 }
+// Session persistence is class-scoped; search only affects which students are currently visible.
+if (!appScript.includes('function getSessionStudents()') ||
+    !appScript.includes('const target=getSessionStudents()') ||
+    !appScript.includes("const present=getSessionStudents().filter(student=>S.absenData[student.id]?.status==='Hadir')") ||
+    !appScript.includes('const allPresent=classStudents.filter(student=>S.absenData[student.id]&&S.absenData[student.id].status===\\'Hadir\\')') ||
+    !appScript.includes('Pilihan catatan tetap tersimpan saat pencarian berubah')) {
+  throw new Error('Sesi harus menyimpan seluruh kelas dan mempertahankan pilihan catatan lintas pencarian.');
+}
 const knownApi = new Set([
   'loginAdmin','loginSantri','logoutUser','getInitialData','getDashboardData','getHomeData',
   'saveAttendance','getAttendanceByDate','getRekapKehadiran','getCalendarData',
