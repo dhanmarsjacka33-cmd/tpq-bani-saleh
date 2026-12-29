@@ -105,6 +105,26 @@ function ensureColumn(sheet, header) {
   sheet.getRange(1, col).setValue(header);
   return col;
 }
+function getHeaderIndexFromData_(data, sheet, header) {
+  const headers=data&&data.length&&Array.isArray(data[0])?data[0].map(safeStr):[];
+  const found=headers.indexOf(header);
+  return found>=0?found:ensureColumn(sheet,header)-1;
+}
+function invalidateStudentDashboardCache_() {
+  const cache=CacheService.getScriptCache();
+  cache.remove(INITIAL_DATA_CACHE_KEY);
+  cache.remove(DASHBOARD_CACHE_KEY);
+  cache.remove('dashboard_data_v2_admin');
+  const props=PropertiesService.getScriptProperties();
+  const rawKeys=props.getProperty(DASHBOARD_SCOPE_INDEX_KEY);
+  if(rawKeys) {
+    try {
+      const keys=JSON.parse(rawKeys);
+      if(Array.isArray(keys)) keys.forEach(key=>cache.remove(safeStr(key)));
+    } catch(e) {}
+    props.deleteProperty(DASHBOARD_SCOPE_INDEX_KEY);
+  }
+}
 function ensureAppSchema() {
   const ss = SpreadsheetApp.openById(getSpreadsheetId_());
   const santri = ss.getSheetByName('SANTRI');
@@ -604,16 +624,16 @@ function saveAttendance(token, payload) {
     const pointLogSheet = getSheetOrThrow('LOG_POIN');
     const studentSheet = getSheetOrThrow('SANTRI');
     const studentRows = studentSheet.getDataRange().getValues();
-    const cols = santriColumns();
+    const statusCol = getHeaderIndexFromData_(studentRows, studentSheet, 'Status');
     const studentMap = {};
     for (let i = 1; i < studentRows.length; i++) {
       const id = safeInt(studentRows[i][0]);
-      const status = safeStr(studentRows[i][cols.status - 1]).trim().toLowerCase();
+      const status = safeStr(studentRows[i][statusCol]).trim().toLowerCase();
       if (id && (!status || status === 'aktif')) studentMap[id] = { row: i + 1, name: safeStr(studentRows[i][1]), kelas: safeStr(studentRows[i][5]), points: safeInt(studentRows[i][2]) };
     }
 
     const lastRow = attendanceSheet.getLastRow();
-    const existing = lastRow > 1 ? attendanceSheet.getRange(2, 2, lastRow - 1, 7).getValues() : [];
+    const existing = lastRow > 1 ? attendanceSheet.getRange(2, 2, lastRow - 1, 5).getValues() : [];
     const rowByKey = {};
     for (let i = 0; i < existing.length; i++) {
       const dateValue = existing[i][0];
@@ -745,15 +765,15 @@ function getAttendanceByDate(token, tanggal) {
   const allowedStudents = getInitialData(token).students.reduce((map, student) => { map[student.id] = true; return map; }, {});
   const sheet=getSheetOrThrow('LOG_KEHADIRAN');
   const lastRow=sheet.getLastRow();
-  const data=lastRow>1?sheet.getRange(2,1,lastRow-1,8).getValues():[];
+  const data=lastRow>1?sheet.getRange(2,2,lastRow-1,6).getValues():[];
   const latest = {};
   for (let i = 0; i < data.length; i++) {
-    const rawDate = data[i][1];
+    const rawDate = data[i][0];
     const dateKey = rawDate instanceof Date ? formatDateKey(rawDate) : String(rawDate).slice(0, 10);
     if (dateKey !== tanggal) continue;
-    const studentId = safeInt(data[i][2]);
+    const studentId = safeInt(data[i][1]);
     if (!studentId || !allowedStudents[studentId]) continue;
-    latest[studentId] = { studentId, status: safeStr(data[i][5]), keterangan: safeStr(data[i][6]) };
+    latest[studentId] = { studentId, status: safeStr(data[i][4]), keterangan: safeStr(data[i][5]) };
   }
   const result=Object.values(latest);
   try {
@@ -824,6 +844,23 @@ function getRekapKehadiran(token, startDateStr, endDateStr, kelas) {
   return Object.values(recap).sort((a,b) => b.hadir - a.hadir || a.name.localeCompare(b.name, 'id'));
 }
 
+function getPointRulesForWrite_() {
+  const cache=CacheService.getScriptCache();
+  const cached=cache.get(INITIAL_DATA_CACHE_KEY);
+  if(cached) {
+    try {
+      const parsed=JSON.parse(cached);
+      if(parsed&&Array.isArray(parsed.pointRules)) return parsed.pointRules;
+    } catch(e) { cache.remove(INITIAL_DATA_CACHE_KEY); }
+  }
+  const data=getSheetOrThrow('ATURAN_POIN').getDataRange().getValues();
+  const rules=[];
+  for(let i=1;i<data.length;i++) {
+    if(!data[i][0]) continue;
+    rules.push({id:safeInt(data[i][0]),name:safeStr(data[i][1]),points:safeInt(data[i][2]),type:safeStr(data[i][3])||'positive',isMultiplier:data[i][4]===true||data[i][4]==='TRUE'});
+  }
+  return rules;
+}
 function savePointsMulti(token, studentIds, rulesList, requestId) {
   const session = verifyStaffSession(token);
   if (!Array.isArray(studentIds) || !studentIds.length || !Array.isArray(rulesList) || !rulesList.length) throw new Error('Pilih santri dan aktivitas terlebih dahulu.');
@@ -832,7 +869,7 @@ function savePointsMulti(token, studentIds, rulesList, requestId) {
     if (transaction.cacheHit) return transaction.result;
     const studentSheet = getSheetOrThrow('SANTRI');
     const logSheet = getSheetOrThrow('LOG_POIN');
-    const rules = getInitialData(token).pointRules;
+    const rules = getPointRulesForWrite_();
     let total = 0;
     const applied = [];
     rulesList.forEach(item => {
@@ -845,7 +882,7 @@ function savePointsMulti(token, studentIds, rulesList, requestId) {
     });
 
     const data = studentSheet.getDataRange().getValues();
-    const statusCol = ensureColumn(studentSheet, 'Status') - 1;
+    const statusCol = getHeaderIndexFromData_(data, studentSheet, 'Status');
     const ids = {};
     studentIds.forEach(id => { const value = safeInt(id); if (value) ids[value] = true; });
     const studentMap = {};
@@ -872,7 +909,7 @@ function savePointsMulti(token, studentIds, rulesList, requestId) {
     if (!updated) throw new Error('Santri yang dipilih tidak ditemukan.');
     studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues);
     if (logs.length) logSheet.getRange(logSheet.getLastRow() + 1, 1, logs.length, 5).setValues(logs);
-    invalidateCache();
+    invalidateStudentDashboardCache_();
     const result = { success: true, updated, totalPoints: total };
     completeIdempotentAction(transaction, result);
     return result;
@@ -889,7 +926,7 @@ function saveCustomPoints(token, ids, amt, note, requestId) {
     const studentSheet = getSheetOrThrow('SANTRI');
     const logSheet = getSheetOrThrow('LOG_POIN');
     const data = studentSheet.getDataRange().getValues();
-    const statusCol = ensureColumn(studentSheet, 'Status') - 1;
+    const statusCol = getHeaderIndexFromData_(data, studentSheet, 'Status');
     const selected = {};
     ids.forEach(id => { const value = safeInt(id); if (value) selected[value] = true; });
     const studentMap = {};
@@ -913,7 +950,7 @@ function saveCustomPoints(token, ids, amt, note, requestId) {
     if (!updated) throw new Error('Santri yang dipilih tidak ditemukan.');
     studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues);
     logSheet.getRange(logSheet.getLastRow() + 1, 1, logs.length, 5).setValues(logs);
-    invalidateCache();
+    invalidateStudentDashboardCache_();
     const result = { success: true, updated };
     completeIdempotentAction(transaction, result);
     return result;
@@ -970,7 +1007,7 @@ function saveSetoranMassal(token, data, requestId) {
     if (transaction.cacheHit) return transaction.result;
     const sheet = getSheetOrThrow('LOG_SETORAN');
     const studentData = getSheetOrThrow('SANTRI').getDataRange().getValues();
-    const statusCol = ensureColumn(getSheetOrThrow('SANTRI'), 'Status') - 1;
+    const statusCol = getHeaderIndexFromData_(studentData, getSheetOrThrow('SANTRI'), 'Status');
     const names = {}, studentMap = {};
     for (let i = 1; i < studentData.length; i++) {
       const id = safeInt(studentData[i][0]);
@@ -979,10 +1016,12 @@ function saveSetoranMassal(token, data, requestId) {
     }
     const ids = [...new Set(data.studentIds.map(safeInt).filter(Boolean))];
     assertStudentIdsAccess(session, studentMap, ids);
-    const rows = ids.map(id => [new Date(), id, names[id], safeStr(data.tipe), safeStr(data.subTipe), safeStr(data.detail), safeStr(data.status) || 'Lancar', safeStr(data.catatan), tanggal]);
+    const rating=safeStr(data.status).trim()||'Lancar';
+    if(!['Lancar','Ada Koreksi','Perlu Ulang','Tidak Lancar'].includes(rating)) throw new Error('Hasil penilaian setoran tidak valid.');
+    const rows = ids.map(id => [new Date(), id, names[id], safeStr(data.tipe), safeStr(data.subTipe), safeStr(data.detail), rating, safeStr(data.catatan), tanggal]);
     if (!rows.length) throw new Error('Santri yang dipilih tidak ditemukan.');
     sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 9).setValues(rows);
-    invalidateCache();
+    invalidateStudentDashboardCache_();
     const result = { success: true, jumlah: rows.length, tanggal };
     completeIdempotentAction(transaction, result);
     return result;
@@ -1000,7 +1039,7 @@ function saveSetoranBatch(token, entries, requestId, sessionClass) {
     if (transaction.cacheHit) return transaction.result;
     const sheet = getSheetOrThrow('LOG_SETORAN');
     const studentData = getSheetOrThrow('SANTRI').getDataRange().getValues();
-    const statusCol = ensureColumn(getSheetOrThrow('SANTRI'), 'Status') - 1;
+    const statusCol = getHeaderIndexFromData_(studentData, getSheetOrThrow('SANTRI'), 'Status');
     const studentMap = {};
     for (let i = 1; i < studentData.length; i++) {
       const id = safeInt(studentData[i][0]);
@@ -1027,7 +1066,7 @@ function saveSetoranBatch(token, entries, requestId, sessionClass) {
       return [new Date(), id, student.name, tipe, subTipe, detail, rating, safeStr(entry.catatan), tanggal];
     });
     sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 9).setValues(rows);
-    invalidateCache();
+    invalidateStudentDashboardCache_();
     const result = { success: true, jumlah: rows.length };
     completeIdempotentAction(transaction, result);
     return result;
