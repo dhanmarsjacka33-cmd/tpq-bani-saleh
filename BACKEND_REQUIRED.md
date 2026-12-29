@@ -17,16 +17,19 @@ Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google
 ## Perubahan UX pada branch rilis
 
 1. Navigasi mobile disederhanakan menjadi Beranda, Sesi, Progres, Laporan, dan Lainnya.
-2. Guru menjalankan presensi dan pencatatan pembelajaran dalam satu alur Sesi. Daftar santri hadir otomatis menjadi daftar kerja setoran.
-3. Materi bersama dapat diterapkan sekaligus, lalu detail dan status setiap santri dapat disunting sendiri.
+2. Guru menjalankan presensi dan pencatatan pembelajaran dalam satu alur Sesi. Satu sesi wajib memilih satu kelas/halaqah; pilihan Semua kelas tidak tersedia di halaman Sesi.
+3. Daftar santri hadir menjadi daftar kerja pembelajaran. Materi massal hanya diterapkan pada santri yang cocok dengan program; Iqra juga harus cocok jenis buku dan jilid.
+4. Materi dan hasil penilaian dipisahkan. Status Lancar, Ada Koreksi, atau Perlu Ulang wajib dipilih guru; backend menolak nilai kosong dan santri dari kelas lain.
+5. Draft lokal dipisahkan berdasarkan akun, kelas, dan tanggal; draft dipulihkan saat kembali ke sesi dan kedaluwarsa setelah 14 hari.
 4. Input materi Iqra memakai jilid/halaman; Al-Qur'an memakai juz/surah/rentang ayat; hafalan memakai detail materi.
 5. Progres individual dan laporan setoran menampilkan riwayat berdasarkan tanggal kegiatan.
 6. Rapor menampilkan setoran di dalam periode rapor, bukan hanya daftar catatan terbaru di luar periode.
-7. Dashboard berfokus pada status kehadiran dan tindak lanjut pembelajaran, bukan peringkat poin.
+7. Dashboard berfokus pada pekerjaan guru yang tertunda dan tindak lanjut pembelajaran, bukan kumpulan statistik atau peringkat poin.
+8. Presensi berdasarkan tanggal memakai cache pendek per lingkup akses; cache dihapus saat mutasi data.
 8. Profil santri mencakup program dan informasi wali; akun guru dibatasi ke kelas tugas melalui backend.
 9. Arsip santri mempertahankan riwayat; penghapusan permanen dinonaktifkan.
 10. Poin dan setoran batch memakai request ID agar retry dengan payload yang sama tidak menambah entri kedua.
-11. Service worker memakai cache `tpq-bani-saleh-v7`.
+11. Service worker memakai cache `tpq-bani-saleh-v8`.
 
 ## Keamanan dan batasan
 
@@ -41,7 +44,9 @@ Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google
 
 ## Tes yang sudah tersedia
 
-Frontend: `node scripts/check-frontend.js` dan workflow GitHub Actions pada PR.
+Frontend: `node scripts/check-frontend.js` dan workflow GitHub Actions pada PR. Pemeriksaan baru juga mencakup pembatasan kelas sesi, pemulihan draft, pengelompokan materi Iqra/program, status penilaian wajib, serta kontrak validasi backend.
+
+Perubahan backend sesi pada branch ini telah diperiksa sintaks dan kontrak source. Belum ada akses runtime ke project Google Apps Script atau spreadsheet produksi dari proses GitHub ini; karena itu validasi transaksi dan cache baru tetap harus dilakukan pada salinan spreadsheet sebelum deployment Web App.
 
 Backend rilis: diuji dengan Node VM harness pada data spreadsheet simulasi. Tes mencakup sintaks, migrasi hash credential dan throttling, peran dan kelas, PIN otomatis, upsert presensi dan koreksi poin, dashboard/rekap dengan tanggal kegiatan, user role, seluruh endpoint idempotent, batch setoran, laporan periode, serta arsip/pemulihan.
 
@@ -60,7 +65,7 @@ Pengujian ini bukan runtime Google Apps Script produksi dan bukan tes terhadap s
 9. Pastikan GitHub Actions di PR lulus, lakukan review akhir, kemudian merge ke `main`.
 10. Buka ulang PWA di Android dan uji alur nyata.
 
-**Penting:** branch ini belum live sebelum backend di-deploy dan PR di-merge.
+**Penting:** branch ini belum live sebelum `Code.gs` terbaru disalin ke project Apps Script target dan Web App di-deploy, lalu PR frontend di-merge. Kedua bagian harus berasal dari branch rilis yang sama. Perubahan pada repository tidak otomatis memperbarui deployment `/exec`.
 
 
 ## Penempatan Iqra terstruktur
