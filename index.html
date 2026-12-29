@@ -1299,7 +1299,7 @@ function viewPoin(fS) {
         ? '<div class="app-point-rule-grid">' + (positiveRules.map(ruleButton).join('') || '<p class="app-empty-state">Belum ada aktivitas poin positif. Admin dapat menambahkannya di menu Administrasi.</p>') + '</div>' + multiplierControl + negativePanel
         : customPanel) +
     '</section>' +
-    '<section class="app-panel"><div class="app-section-heading"><div><h3>2. Pilih penerima</h3><p>' + selectedCount + ' santri dipilih. Cari nama atau gunakan pintasan untuk mempercepat pemilihan.</p></div></div>' +
+    '<section class="app-panel"><div class="app-section-heading"><div><h3>2. Pilih penerima</h3><p>' + selectedCount + ' santri dipilih. Pilihan tetap tersimpan saat pencarian diubah dan tetap dibatasi kelas aktif.</p></div></div>' +
       '<div class="app-point-shortcuts"><button type="button" onclick="selectPointStudents(\'present\')">Hadir hari ini</button><button type="button" onclick="selectPointStudents(\'all\')">Pilih semua hasil</button><button type="button" onclick="selectPointStudents(\'clear\')">Kosongkan</button></div>' +
       rosterPager(fS.length, 'poinPage', pageSize) +
       '<div class="app-point-roster" data-scroll="poin-roster">' + (roster || '<div class="app-empty-state">Tidak ada santri pada filter ini.</div>') + '</div>' +
