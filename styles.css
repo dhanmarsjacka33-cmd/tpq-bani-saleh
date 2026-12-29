@@ -854,3 +854,57 @@ button:disabled{opacity:.48}
   backdrop-filter:blur(12px);
 }
 .app-user-editor-actions button{min-height:48px;font-size:14px}
+
+
+/* Session data entry: safer bulk actions, clear readiness and mobile-friendly cards. */
+.app-session-bulk-actions{
+  display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px;margin-top:12px
+}
+.app-session-bulk-actions button{
+  min-height:46px;padding:10px 11px;border:1px solid var(--tpq-border);
+  border-radius:12px;font-size:12px;font-weight:850;line-height:1.35
+}
+.app-session-bulk-primary{
+  background:var(--tpq-green-soft);color:var(--tpq-green-text);
+  border-color:var(--tpq-green-text) !important
+}
+.app-session-bulk-secondary{
+  background:var(--tpq-surface-soft);color:var(--tpq-text-secondary)
+}
+.app-session-bulk-actions button:disabled{opacity:.45}
+.app-session-bulk-hint{
+  margin:0;font-size:11px;line-height:1.5;color:var(--tpq-text-muted)
+}
+.app-session-notes-heading{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:4px 0
+}
+.app-session-notes-heading b{display:block;font-size:14px;color:var(--tpq-text-strong)}
+.app-session-notes-heading p{margin-top:3px;font-size:11px;color:var(--tpq-text-muted)}
+.app-session-notes-count{
+  flex:none;padding:7px 10px;border:1px solid var(--tpq-border);
+  border-radius:11px;background:var(--tpq-surface-soft);font-size:12px;font-weight:900;
+  color:var(--tpq-text-secondary);font-variant-numeric:tabular-nums
+}
+.app-session-save-hint{
+  padding:9px 11px;border:1px solid var(--tpq-border);border-radius:11px;
+  background:var(--tpq-surface-soft);font-size:11px;font-weight:750;line-height:1.45;
+  color:var(--tpq-text-secondary)
+}
+.app-session-save-hint.ready{
+  border-color:var(--tpq-green-text);background:var(--tpq-green-soft);color:var(--tpq-green-text)
+}
+.app-session-save-hint.needs-work{
+  border-color:var(--tpq-amber-text);background:var(--tpq-amber-soft);color:var(--tpq-amber-text)
+}
+.app-session-sticky-actions button:disabled{opacity:.48;cursor:not-allowed}
+.app-session-student-copy b{font-size:14px;line-height:1.3}
+.app-entry-edit{min-height:42px;padding:9px 10px;font-size:11px}
+.app-entry-status{min-height:44px;padding:9px 5px;font-size:11px}
+@media(max-width:380px){
+  .app-session-bulk-actions{grid-template-columns:1fr}
+  .app-session-bulk-actions button{min-height:44px}
+  .app-session-student-card{padding:11px}
+  .app-entry-status{min-height:44px;font-size:11px}
+  .app-session-student-copy b{font-size:13px}
+}
