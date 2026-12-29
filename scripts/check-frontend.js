@@ -28,6 +28,12 @@ for (const name of requiredFunctions) {
     throw new Error('Fungsi penting belum tersedia: ' + name);
   }
 }
+// Point recipient selections survive search changes but remain scoped to the active class.
+if (!appScript.includes('function getPointEligibleStudents()') ||
+    !appScript.includes('const eligibleIds = new Set(getPointEligibleStudents().map(student => String(student.id)))') ||
+    !appScript.includes('pilihan tetap tersimpan saat pencarian diubah')) {
+  throw new Error('Pemilihan penerima poin harus bertahan saat pencarian berubah dan tetap dibatasi kelas.');
+}
 const knownApi = new Set([
   'loginAdmin','loginSantri','logoutUser','getInitialData','getDashboardData','getHomeData',
   'saveAttendance','getAttendanceByDate','getRekapKehadiran','getCalendarData',
