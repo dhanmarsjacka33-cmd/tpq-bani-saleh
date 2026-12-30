@@ -684,15 +684,14 @@ function saveAttendance(token, payload) {
       if (id && (!status || status === 'aktif')) studentMap[id] = { row: i + 1, name: safeStr(studentRows[i][1]), kelas: safeStr(studentRows[i][5]), points: safeInt(studentRows[i][2]) };
     }
 
-    const lastRow = attendanceSheet.getLastRow();
-    const existing = lastRow > 1 ? attendanceSheet.getRange(2, 2, lastRow - 1, 5).getValues() : [];
+    // Read the narrow date index first, then load student/status values only
+    // from rows belonging to this session date rather than the full history.
+    const existing = readAttendanceEntriesForDate_(attendanceSheet,payload.tanggal,3,4);
     const rowByKey = {};
-    for (let i = 0; i < existing.length; i++) {
-      const dateValue = existing[i][0];
-      const dateKey = dateValue instanceof Date ? formatDateKey(dateValue) : String(dateValue).slice(0, 10);
-      const studentId = safeInt(existing[i][1]);
-      if (dateKey === payload.tanggal && studentId) rowByKey[payload.tanggal + '|' + studentId] = { row: i + 2, status: safeStr(existing[i][4]) };
-    }
+    existing.forEach(entry => {
+      const studentId=safeInt(entry.values[0]);
+      if(studentId) rowByKey[payload.tanggal+'|'+studentId]={row:entry.row,status:safeStr(entry.values[3])};
+    });
 
     const now = new Date();
     const toUpdate = {};
@@ -744,12 +743,14 @@ function saveAttendance(token, payload) {
 
     const pointIds = Object.keys(pointDelta);
     if (pointIds.length) {
-      const pointValues = studentSheet.getRange(2, 3, Math.max(0, studentRows.length - 1), 1).getValues();
+      // SANTRI was already read above. Update only balances that changed,
+      // grouped into contiguous row ranges; do not re-read/rewrite all balances.
+      const pointUpdates = {};
       pointIds.forEach(id => {
-        const rowIndex = studentMap[id].row - 2;
-        pointValues[rowIndex][0] = studentMap[id].points + pointDelta[id];
+        const student=studentMap[id];
+        pointUpdates[student.row]=student.points+pointDelta[id];
       });
-      studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues);
+      writeSparseColumnUpdates_(studentSheet,3,pointUpdates);
       pointLogSheet.getRange(pointLogSheet.getLastRow() + 1, 1, pointLogs.length, 5).setValues(pointLogs);
     }
 
@@ -805,17 +806,21 @@ function getAttendanceGuru(token) {
   }
 }
 
-function readAttendanceRowsForDate_(sheet, dateKey, dataStartColumn, dataWidth) {
+function getAttendanceRowNumbersForDate_(sheet, dateKey) {
   const lastRow=sheet.getLastRow();
   if(lastRow<=1) return [];
-  // Read only timestamp + date columns so legacy rows with an empty/invalid date
-  // can still be matched using the original Waktu timestamp.
+  // Scan only timestamp + date, so older rows with an empty/invalid date
+  // remain discoverable through their original Waktu timestamp.
   const dateValues=sheet.getRange(2,1,lastRow-1,2).getValues();
   const matchingRows=[];
   for(let i=0;i<dateValues.length;i++) {
-    const key=sessionDateKey(dateValues[i][1],dateValues[i][0]);
-    if(key===dateKey) matchingRows.push(i+2);
+    if(sessionDateKey(dateValues[i][1],dateValues[i][0])===dateKey) matchingRows.push(i+2);
   }
+  return matchingRows;
+}
+
+function readAttendanceEntriesForDate_(sheet, dateKey, dataStartColumn, dataWidth) {
+  const matchingRows=getAttendanceRowNumbersForDate_(sheet,dateKey);
   const result=[];
   let index=0;
   while(index<matchingRows.length) {
@@ -823,10 +828,31 @@ function readAttendanceRowsForDate_(sheet, dateKey, dataStartColumn, dataWidth) 
     let next=index+1;
     while(next<matchingRows.length&&matchingRows[next]===matchingRows[next-1]+1) next++;
     const block=sheet.getRange(startRow,dataStartColumn,next-index,dataWidth).getValues();
-    block.forEach(row=>result.push(row));
+    block.forEach((values,offset)=>result.push({row:startRow+offset,values}));
     index=next;
   }
   return result;
+}
+
+function readAttendanceRowsForDate_(sheet, dateKey, dataStartColumn, dataWidth) {
+  return readAttendanceEntriesForDate_(sheet,dateKey,dataStartColumn,dataWidth).map(entry=>entry.values);
+}
+
+function writeSparseColumnUpdates_(sheet, column, updates) {
+  const rowNumbers=Object.keys(updates).map(Number).filter(row=>Number.isInteger(row)&&row>=2).sort((a,b)=>a-b);
+  let index=0;
+  while(index<rowNumbers.length) {
+    const start=rowNumbers[index];
+    const values=[[updates[start]]];
+    let next=index+1;
+    while(next<rowNumbers.length&&rowNumbers[next]===rowNumbers[next-1]+1) {
+      values.push([updates[rowNumbers[next]]]);
+      next++;
+    }
+    sheet.getRange(start,column,values.length,1).setValues(values);
+    index=next;
+  }
+  return rowNumbers.length;
 }
 
 function getAttendanceByDate(token, tanggal) {
