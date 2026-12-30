@@ -1337,7 +1337,6 @@ function viewPoin(fS) {
 function getSetoranDraft(student) {
   if(!S.setoranDrafts[student.id]){
     const last=student.lastSetoran||{};
-    const validRatings=['Lancar','Ada Koreksi','Perlu Ulang'];
     S.setoranDrafts[student.id]={tipe:last.tipe||'Bacaan',subTipe:last.subTipe||'Iqra Hitam',detail:'',status:'',catatan:'',include:false,saved:false};
   }
   return S.setoranDrafts[student.id];
