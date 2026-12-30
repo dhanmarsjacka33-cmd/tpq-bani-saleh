@@ -516,7 +516,7 @@ function changeRaporPeriod(which,value) {
   else return;
   raporLoadVersion++;
   S.raporData=null;
-  S.reportLoading=false;
+  S.raporLoading=false;
   renderMainOnly();
 }
 function setQuickDateRange(target,preset) {
@@ -1346,9 +1346,13 @@ function getSetoranDraft(student) {
     const last=student.lastSetoran||{};
     const iqra=isIqraStudent(student);
     const assignedBook=String(student.jenisIqra||'').trim();
+    const lastSubType=String(last.subTipe||'').trim();
+    const hasValidLastSubType=!!lastSubType&&!/^Iqra\\s+(Hitam|Hijau)$/i.test(lastSubType);
+    const defaultType=iqra?'Bacaan':(hasValidLastSubType?(last.tipe||'Bacaan'):(isQuranStudent(student)?'Bacaan':'Hafalan'));
+    const defaultSubType=iqra?assignedBook:(hasValidLastSubType?lastSubType:(defaultType==='Bacaan'?'Al-Quran':'Hafalan Surah'));
     S.setoranDrafts[student.id]={
-      tipe:iqra?'Bacaan':last.tipe||'Bacaan',
-      subTipe:iqra?assignedBook:last.subTipe||'Iqra Hitam',
+      tipe:defaultType,
+      subTipe:defaultSubType,
       detail:'',status:'',catatan:'',include:false,saved:false
     };
   }
@@ -1359,9 +1363,9 @@ function changeIndividualSetoranType(studentId,value) {
   if(!student) return;
   const draft=getSetoranDraft(student);
   draft.tipe=value;
-  draft.subTipe=value==='Bacaan'&&isIqraStudent(student)
-    ? String(student.jenisIqra||'')
-    : value==='Bacaan'?'Iqra Hitam':'Hafalan Surah';
+  draft.subTipe=value==='Bacaan'
+    ? (isIqraStudent(student)?String(student.jenisIqra||''):'Al-Quran')
+    : 'Hafalan Surah';
   draft.detail='';
   draft.status='';
   renderMainOnly();
@@ -1392,12 +1396,30 @@ function changeIndividualSetoranSubType(studentId,value) {
   draft.status='';
   renderMainOnly();
 }
+function syncIndividualSetoranSubmitState() {
+  const button=document.querySelector('[data-setoran-individual-submit]');
+  if(!button) return;
+  const selected=getSetoranEligibleStudents().filter(student=>{
+    const draft=getSetoranDraft(student);
+    return draft.include&&!draft.saved;
+  });
+  const invalid=selected.some(student=>!String(getSetoranDraft(student).detail||'').trim());
+  const unrated=selected.some(student=>!['Lancar','Ada Koreksi','Perlu Ulang'].includes(getSetoranDraft(student).status));
+  const placementIncomplete=selected.some(student=>isIqraStudent(student)&&getSetoranDraft(student).tipe==='Bacaan'&&!hasCompleteIqraPlacement(student));
+  button.disabled=!selected.length||invalid||unrated||placementIncomplete||!!S.submitting;
+}
 function changeIndividualSetoranDetail(studentId,value) {
   const student=S.students.find(item=>String(item.id)===String(studentId));
   if(!student) return;
   const draft=getSetoranDraft(student);
-  if(draft.detail!==value) draft.status='';
+  if(draft.detail!==value) {
+    draft.status='';
+    const card=document.querySelector('[data-setoran-student-card="'+String(studentId)+'"]');
+    const rating=card&&card.querySelector('[data-setoran-rating]');
+    if(rating) rating.value='';
+  }
   draft.detail=value;
+  syncIndividualSetoranSubmitState();
 }
 function changeIndividualSetoranRating(studentId,value) {
   if(S.submitting) return;
@@ -1452,7 +1474,7 @@ function viewSetoranIndividual(fS) {
       ? '<div class="app-setoran-placement '+(needsPlacement?'is-incomplete':'')+'"><b>'+esc(assignedBook||'Jenis Iqra belum diatur')+'</b><span>'+(hasPlacement?'Jilid '+assignedLevel+' · mengikuti profil santri':'Lengkapi jenis buku dan jilid pada profil santri.')+'</span></div>'
       : '<select '+(draft.saved||S.submitting?'disabled':'')+' aria-label="Subjenis setoran '+esc(student.name)+'" onchange="changeIndividualSetoranSubType('+student.id+',this.value)" class="border rounded p-2 text-xs dark:bg-gray-700">'+sub.map(value=>'<option '+(draft.subTipe===value?'selected':'')+' value="'+value+'">'+value+'</option>').join('')+'</select>';
     const detailPlaceholder=lockedIqra&&hasPlacement?'Jilid '+assignedLevel+', Hal 10':'Materi/detail setoran';
-    return '<article class="app-setoran-individual-card bg-white dark:bg-gray-800 p-3 rounded-xl border mb-2">'+
+    return '<article data-setoran-student-card="'+student.id+'" class="app-setoran-individual-card bg-white dark:bg-gray-800 p-3 rounded-xl border mb-2">'+
       '<div class="flex items-start gap-2">'+
         '<input type="checkbox" '+(draft.include?'checked':'')+' '+(busy?'disabled':'')+' aria-label="Pilih setoran '+esc(student.name)+'" onchange="toggleIndividualSetoranSelection('+student.id+',this.checked)">'+
         '<div class="flex-1 min-w-0"><b class="text-sm">'+esc(student.name)+'</b><div class="text-xs text-gray-500">'+esc(student.kelas||'')+(iqraStudent?' · '+esc(assignedBook||'Penempatan Iqra belum lengkap')+(hasPlacement?' · Jilid '+assignedLevel:''):'')+'</div>'+
@@ -1466,7 +1488,7 @@ function viewSetoranIndividual(fS) {
       '</div>'+
       '<input '+(busy?'disabled':'')+' value="'+esc(draft.detail)+'" aria-label="Detail setoran '+esc(student.name)+'" oninput="changeIndividualSetoranDetail('+student.id+',this.value)" placeholder="'+esc(detailPlaceholder)+'" class="w-full border rounded p-2 mt-2 text-sm dark:bg-gray-700">'+
       '<div class="grid grid-cols-2 gap-2 mt-2">'+
-        '<select '+(busy?'disabled':'')+' aria-label="Hasil penilaian '+esc(student.name)+'" onchange="changeIndividualSetoranRating('+student.id+',this.value)" class="border rounded p-2 text-xs dark:bg-gray-700"><option value="" '+(!draft.status?'selected':'')+' disabled>Belum dinilai</option><option value="Lancar" '+(draft.status==='Lancar'?'selected':'')+'>Lancar</option><option value="Ada Koreksi" '+(draft.status==='Ada Koreksi'?'selected':'')+'>Ada koreksi</option><option value="Perlu Ulang" '+(draft.status==='Perlu Ulang'?'selected':'')+'>Perlu ulang</option></select>'+
+        '<select data-setoran-rating '+(busy?'disabled':'')+' aria-label="Hasil penilaian '+esc(student.name)+'" onchange="changeIndividualSetoranRating('+student.id+',this.value)" class="border rounded p-2 text-xs dark:bg-gray-700"><option value="" '+(!draft.status?'selected':'')+' disabled>Belum dinilai</option><option value="Lancar" '+(draft.status==='Lancar'?'selected':'')+'>Lancar</option><option value="Ada Koreksi" '+(draft.status==='Ada Koreksi'?'selected':'')+'>Ada koreksi</option><option value="Perlu Ulang" '+(draft.status==='Perlu Ulang'?'selected':'')+'>Perlu ulang</option></select>'+
         '<input '+(draft.saved||S.submitting?'disabled':'')+' value="'+esc(draft.catatan)+'" oninput="changeIndividualSetoranNote('+student.id+',this.value)" placeholder="Catatan (opsional)" class="border rounded p-2 text-xs dark:bg-gray-700">'+
       '</div></article>';
   }).join('');
@@ -1482,7 +1504,7 @@ function viewSetoranIndividual(fS) {
     (unrated?'<p class="text-xs text-red-600 mt-2">'+unrated+' hasil belum dipilih</p>':'')+
     (placementIncomplete?'<p class="text-xs text-red-600 mt-2">'+placementIncomplete+' santri perlu dilengkapi penempatan Iqra pada profilnya.</p>':'')+
     '</section>'+rosterPager(fS.length,'setoranPage',pageSize)+cards+rosterPager(fS.length,'setoranPage',pageSize)+
-    '<button type="button" onclick="submitSetoranIndividualBatch()" '+(!selected.length||invalid||unrated||placementIncomplete||S.submitting?'disabled':'')+' class="w-full bg-green-600 disabled:opacity-50 text-white font-bold p-4 rounded-xl">'+(S.submitting?'Menyimpan…':'Simpan '+selected.length+' setoran')+'</button>';
+    '<button data-setoran-individual-submit type="button" onclick="submitSetoranIndividualBatch()" '+(!selected.length||invalid||unrated||placementIncomplete||S.submitting?'disabled':'')+' class="w-full bg-green-600 disabled:opacity-50 text-white font-bold p-4 rounded-xl">'+(S.submitting?'Menyimpan…':'Simpan '+selected.length+' setoran')+'</button>';
 }
 
 async function submitSetoranIndividualBatch() {
@@ -1544,6 +1566,12 @@ function resetSetoranMassalDetail() {
   S.setoranData.surah='';
   S.setoranData.ayatStart='';
   S.setoranData.ayatEnd='';
+}
+function changeMassalSetoranRating(value) {
+  if(S.submitting) return;
+  S.setoranData.status=value;
+  const button=document.querySelector('[data-setoran-massal-save]');
+  if(button) button.disabled=!!S.submitting||!S.setoranData.studentIds.length||!['Lancar','Ada Koreksi','Perlu Ulang'].includes(value);
 }
 function viewSetoran(fS) {
   if(S.setoranMode==='individual') return viewSetoranIndividual(fS);
@@ -1634,13 +1662,13 @@ function viewSetoran(fS) {
       ` : ''}
 
       <div class="grid grid-cols-2 gap-2">
-        <select aria-label="Hasil penilaian setoran" onchange="S.setoranData.status=this.value" class="border rounded p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600"><option value="" ${!d.status?'selected':''} disabled>Belum dinilai</option><option value="Lancar" ${d.status==='Lancar'?'selected':''}>Lancar</option><option value="Ada Koreksi" ${d.status==='Ada Koreksi'?'selected':''}>Ada koreksi</option><option value="Perlu Ulang" ${d.status==='Perlu Ulang'?'selected':''}>Perlu ulang</option></select>
+        <select aria-label="Hasil penilaian setoran" onchange="changeMassalSetoranRating(this.value)" class="border rounded p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600"><option value="" ${!d.status?'selected':''} disabled>Belum dinilai</option><option value="Lancar" ${d.status==='Lancar'?'selected':''}>Lancar</option><option value="Ada Koreksi" ${d.status==='Ada Koreksi'?'selected':''}>Ada koreksi</option><option value="Perlu Ulang" ${d.status==='Perlu Ulang'?'selected':''}>Perlu ulang</option></select>
         <input type="text" oninput="S.setoranData.catatan=this.value" value="${d.catatan}" placeholder="Catatan" class="border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600">
       </div>
     </div>
 
 
-    <button onclick="submitSetoran(event)" ${S.submitting || !d.studentIds.length || !['Lancar','Ada Koreksi','Perlu Ulang'].includes(d.status) ? 'disabled' : ''} class="w-full bg-green-500 disabled:opacity-50 text-white font-black py-4 rounded-xl shadow-lg mt-3">${S.submitting ? 'Menyimpan setoran...' : `💾 SIMPAN SETORAN (${d.studentIds.length})`}</button>
+    <button data-setoran-massal-save onclick="submitSetoran(event)" ${S.submitting || !d.studentIds.length || !['Lancar','Ada Koreksi','Perlu Ulang'].includes(d.status) ? 'disabled' : ''} class="w-full bg-green-500 disabled:opacity-50 text-white font-black py-4 rounded-xl shadow-lg mt-3">${S.submitting ? 'Menyimpan setoran...' : `💾 SIMPAN SETORAN (${d.studentIds.length})`}</button>
   `;
 }
 
@@ -2320,18 +2348,32 @@ async function submitSessionAttendance() {
 }
 function applySessionMaterialToPresent() {
   if(S.submitting||S.sessionSaving) return;
-  const detail=buildSessionMaterialDetail();
-  if(!detail) return;
   const present=getFilteredStudents().filter(student=>S.absenData[student.id]?.status==='Hadir');
   const candidates=getSessionMaterialCandidates(present);
   if(!candidates.length) return showToast('Tidak ada santri hadir yang cocok dengan program, buku, dan level materi ini.','warn');
+  const usesIqra=S.sessionMaterial.tipe==='Bacaan'&&/Iqra/i.test(S.sessionMaterial.subTipe);
+  if(usesIqra) {
+    const incomplete=candidates.filter(student=>!hasCompleteIqraPlacement(student));
+    if(incomplete.length) return showToast(incomplete.length+' santri belum memiliki penempatan Iqra lengkap. Lengkapi jenis buku dan jilid pada profil.','warn');
+    if(!Number.isInteger(Number(S.setoranData.halaman))||Number(S.setoranData.halaman)<1) return showToast('Isi halaman Iqra dengan angka minimal 1.','warn');
+  }
+  const details={};
+  for(const student of candidates) {
+    details[String(student.id)]=getSessionMaterialDetailValue(student);
+    if(!details[String(student.id)]) {
+      const message=S.sessionMaterial.tipe==='Bacaan'&&S.sessionMaterial.subTipe==='Al-Quran'
+        ? 'Pilih juz, surah, dan rentang ayat Al-Qur’an yang valid.'
+        : 'Isi detail materi terlebih dahulu.';
+      return showToast(message,'warn');
+    }
+  }
   let applied=0,preserved=0;
   candidates.forEach(student=>{
     const old=S.sessionEntries[student.id]||{};
     if(old.include||old.status||String(old.detail||'').trim()) { preserved++; return; }
     S.sessionEntries[student.id]={
-      ...old,include:false,tipe:S.sessionMaterial.tipe,subTipe:S.sessionMaterial.subTipe,
-      detail,status:'',catatan:'',tanggal:S.absenTanggal,editing:false
+      ...old,include:false,tipe:S.sessionMaterial.tipe,subTipe:getSessionMaterialSubType(student),
+      detail:details[String(student.id)],status:'',catatan:'',tanggal:S.absenTanggal,editing:false
     };
     applied++;
   });
@@ -2392,7 +2434,7 @@ function changeProgressPeriod(which,value) {
   else return;
   progressLoadVersion++;
   S.progressData=null;
-  S.reportLoading=false;
+  S.progressLoading=false;
   renderMainOnly();
 }
 async function loadStudentProgress() {
