@@ -1388,7 +1388,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
   const ensureHeaders=new Function('safeStr',schemaHeaderSource+'\nreturn ensureColumns_;')(value=>String(value==null?'':value));
   const newColumns=ensureHeaders(fakeHeaderSheet,['Status','Tanggal_Masuk','Program']);
   if(newColumns.Status!==7||newColumns.Tanggal_Masuk!==8||newColumns.Program!==9||
-     headerCalls.length!==2||headerCalls[0].row!==1||headerCalls[0].width!==6||
+     headerCalls.length!==1||headerCalls[0].row!==1||headerCalls[0].width!==6||
      headerWrites.length!==1||headerWrites[0].column!==7||
      headerWrites[0].values[0].join(',')!=='Status,Tanggal_Masuk,Program') {
     throw new Error('Penambahan header yang hilang harus memakai satu pembacaan dan satu penulisan berurutan.');
