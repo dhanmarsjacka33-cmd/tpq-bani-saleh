@@ -1617,7 +1617,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
   const dashboardStart=appScript.indexOf('function viewDashboard(fS) {');
   const dashboardEnd=appScript.indexOf('\nfunction ',dashboardStart+20);
   const dashboardSource=appScript.slice(dashboardStart,dashboardEnd);
-  if(!dashboardSource.includes('followUpStudents.length')||!dashboardSource.includes('openProgressFollowUpFilter()')||!dashboardSource.includes('openStudentProgress('+student.id+')')) throw new Error('Angka tindak lanjut dashboard harus menghitung seluruh santri, membuka daftar yang sesuai, dan mempertahankan tautan ke santri individual.');
+  if(!dashboardSource.includes('followUpStudents.length')||!dashboardSource.includes('openProgressFollowUpFilter()')||!dashboardSource.includes("openStudentProgress('+student.id+')")) throw new Error('Angka tindak lanjut dashboard harus menghitung seluruh santri, membuka daftar yang sesuai, dan mempertahankan tautan ke santri individual.');
   const progressStart=appScript.indexOf('function viewProgress(fS) {');
   const progressEnd=appScript.indexOf('\nfunction ',progressStart+20);
   const progressSource=appScript.slice(progressStart,progressEnd);
