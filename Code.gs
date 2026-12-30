@@ -1720,11 +1720,14 @@ function getIdempotentRecoveryForRequest_(functionName, args) {
     savePointsBatch: { action: 'points_batch', requestIdIndex: 2 },
     saveSetoranMassal: { action: 'setoran_massal', requestIdIndex: 2 },
     saveSetoranBatch: { action: 'setoran_batch', requestIdIndex: 2 },
-    addSantri: { action: 'santri_add', requestIdIndex: 2 },
-    addUser: { action: 'user_add', requestIdIndex: 2 }
+    addSantri: { action: 'santri_add', requestIdIndex: 2, adminOnly: true },
+    addUser: { action: 'user_add', requestIdIndex: 2, adminOnly: true }
   };
   const config = map[safeStr(functionName)];
   if (!config || !Array.isArray(args)) return null;
+  // Never expose a cached result unless the original operation's role is still authorized.
+  if (config.adminOnly) verifySession(args[0], 'admin');
+  else verifyStaffSession(args[0]);
   const requestId = safeStr(args[config.requestIdIndex]).trim();
   if (!requestId) return null;
   const propertyKey = 'txn_' + config.action + '_' + requestId;
