@@ -18,7 +18,7 @@ Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google
 
 1. Navigasi mobile disederhanakan menjadi Beranda, Sesi, Progres, Laporan, dan Lainnya.
 2. Guru menjalankan presensi dan pencatatan pembelajaran dalam satu alur Sesi. Satu sesi wajib memilih satu kelas/halaqah; pilihan Semua kelas tidak tersedia di halaman Sesi.
-3. Daftar santri hadir menjadi daftar kerja pembelajaran. Materi massal hanya diterapkan pada santri yang cocok dengan program; Iqra juga harus cocok jenis buku dan jilid.
+3. Daftar santri hadir menjadi daftar kerja pembelajaran. Materi umum dibatasi oleh program; untuk Iqra, halaman dimasukkan sekali lalu jenis buku dan jilid diambil per santri dari profil. Penempatan yang belum lengkap tidak ditebak dan perlu diperbaiki pada profil.
 4. Materi dan hasil penilaian dipisahkan. Status Lancar, Ada Koreksi, atau Perlu Ulang wajib dipilih guru; backend menolak nilai kosong dan santri dari kelas lain.
 5. Draft lokal dipisahkan berdasarkan akun, kelas, dan tanggal; draft dipulihkan saat kembali ke sesi dan kedaluwarsa setelah 14 hari.
 6. Input materi Iqra memakai jilid/halaman; Al-Qur'an memakai juz/surah/rentang ayat; hafalan memakai detail materi.
@@ -30,6 +30,9 @@ Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google
 12. Arsip santri mempertahankan riwayat; penghapusan permanen dinonaktifkan.
 13. Poin dan setoran batch memakai request ID agar retry dengan payload yang sama tidak menambah entri kedua.
 14. Service worker memakai cache `tpq-bani-saleh-v9`.
+
+15. Dashboard Admin menerima ringkasan distribusi santri, status aktif/nonaktif, kelompok, program, penempatan Iqra, dan kualitas kelengkapan data. Ringkasan ini hanya diberikan kepada peran admin; guru tetap menerima roster sesuai kelas tugas.
+16. Edit profil santri dan akun memvalidasi field lengkap sebelum menulis; update berdekatan pada satu baris digabung ke `setValues` agar panggilan Spreadsheet service berkurang.
 
 ## Poin apresiasi dan optimasi interaksi
 
