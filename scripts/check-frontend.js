@@ -1370,7 +1370,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 
 {
   const schemaHeaderStart=backend.indexOf('function ensureColumns_(sheet, requiredHeaders) {');
-  const schemaHeaderEnd=backend.indexOf('\\nfunction ',schemaHeaderStart+20);
+  const schemaHeaderEnd=backend.indexOf('\nfunction ',schemaHeaderStart+20);
   const schemaHeaderSource=backend.slice(schemaHeaderStart,schemaHeaderEnd);
   if(schemaHeaderStart<0||schemaHeaderEnd<0||!schemaHeaderSource.includes('getRange(1,1,1,lastCol).getValues()')||
      !schemaHeaderSource.includes('setValues([missing])')) {
