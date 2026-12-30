@@ -110,6 +110,16 @@ function getHeaderIndexFromData_(data, sheet, header) {
   const found=headers.indexOf(header);
   return found>=0?found:ensureColumn(sheet,header)-1;
 }
+
+// Read only columns used by attendance and point transactions. Optional
+// profile fields live farther to the right and are not needed for these writes.
+function readStudentCoreRows_(sheet) {
+  const statusColumn=ensureColumn(sheet,'Status');
+  const lastRow=sheet.getLastRow();
+  const width=Math.max(6,statusColumn);
+  const data=lastRow>0?sheet.getRange(1,1,lastRow,width).getValues():[];
+  return {data,statusCol:statusColumn-1};
+}
 function invalidateStudentDashboardCache_() {
   const cache=CacheService.getScriptCache();
   cache.remove(INITIAL_DATA_CACHE_KEY);
@@ -675,8 +685,9 @@ function saveAttendance(token, payload) {
     const attendanceSheet = getSheetOrThrow('LOG_KEHADIRAN');
     const pointLogSheet = getSheetOrThrow('LOG_POIN');
     const studentSheet = getSheetOrThrow('SANTRI');
-    const studentRows = studentSheet.getDataRange().getValues();
-    const statusCol = getHeaderIndexFromData_(studentRows, studentSheet, 'Status');
+    const studentRead = readStudentCoreRows_(studentSheet);
+    const studentRows = studentRead.data;
+    const statusCol = studentRead.statusCol;
     const studentMap = {};
     for (let i = 1; i < studentRows.length; i++) {
       const id = safeInt(studentRows[i][0]);
@@ -750,7 +761,8 @@ function saveAttendance(token, payload) {
         const student=studentMap[id];
         pointUpdates[student.row]=student.points+pointDelta[id];
       });
-      writeSparseColumnUpdates_(studentSheet,3,pointUpdates);
+      const fullPointValues=studentRows.slice(1).map(row=>[safeInt(row[2])]);
+      writeSparseColumnUpdates_(studentSheet,3,pointUpdates,fullPointValues);
       pointLogSheet.getRange(pointLogSheet.getLastRow() + 1, 1, pointLogs.length, 5).setValues(pointLogs);
     }
 
@@ -838,20 +850,33 @@ function readAttendanceRowsForDate_(sheet, dateKey, dataStartColumn, dataWidth) 
   return readAttendanceEntriesForDate_(sheet,dateKey,dataStartColumn,dataWidth).map(entry=>entry.values);
 }
 
-function writeSparseColumnUpdates_(sheet, column, updates) {
+function writeSparseColumnUpdates_(sheet, column, updates, fullValues) {
   const rowNumbers=Object.keys(updates).map(Number).filter(row=>Number.isInteger(row)&&row>=2).sort((a,b)=>a-b);
+  const ranges=[];
   let index=0;
   while(index<rowNumbers.length) {
     const start=rowNumbers[index];
-    const values=[[updates[start]]];
     let next=index+1;
-    while(next<rowNumbers.length&&rowNumbers[next]===rowNumbers[next-1]+1) {
-      values.push([updates[rowNumbers[next]]]);
-      next++;
-    }
-    sheet.getRange(start,column,values.length,1).setValues(values);
+    while(next<rowNumbers.length&&rowNumbers[next]===rowNumbers[next-1]+1) next++;
+    ranges.push({start,end:next,values:rowNumbers.slice(index,next).map(row=>[updates[row]])});
     index=next;
   }
+
+  // A few sparse writes are cheaper for a small recipient set. When recipients
+  // are scattered across many rows, use one batch write based on the already
+  // loaded point snapshot instead of making dozens of Spreadsheet service calls.
+  if(fullValues&&fullValues.length&&ranges.length>12) {
+    rowNumbers.forEach(row=>{
+      const offset=row-2;
+      if(offset>=0&&offset<fullValues.length) fullValues[offset][0]=updates[row];
+    });
+    sheet.getRange(2,column,fullValues.length,1).setValues(fullValues);
+    return rowNumbers.length;
+  }
+
+  ranges.forEach(range=>{
+    sheet.getRange(range.start,column,range.end-range.start,1).setValues(range.values);
+  });
   return rowNumbers.length;
 }
 
@@ -979,42 +1004,48 @@ function savePointsMulti(token, studentIds, rulesList, requestId) {
       applied.push({ rule, points, multiplier });
     });
 
-    const data = studentSheet.getDataRange().getValues();
-    const statusCol = getHeaderIndexFromData_(data, studentSheet, 'Status');
+    const studentRead=readStudentCoreRows_(studentSheet);
+    const data=studentRead.data;
+    const statusCol=studentRead.statusCol;
     const ids = {};
     studentIds.forEach(id => { const value = safeInt(id); if (value) ids[value] = true; });
     const studentMap = {};
     for (let i = 1; i < data.length; i++) {
       const id = safeInt(data[i][0]);
       const status = safeStr(data[i][statusCol]).trim().toLowerCase();
-      if (id && (!status || status === 'aktif')) studentMap[id] = { kelas: safeStr(data[i][5]) };
+      if (id && (!status || status === 'aktif')) {
+        studentMap[id] = {row:i+1,name:safeStr(data[i][1]),kelas:safeStr(data[i][5]),points:safeInt(data[i][2])};
+      }
     }
     assertStudentIdsAccess(session, studentMap, Object.keys(ids));
-    const pointValues = data.slice(1).map(row => [safeInt(row[2])]);
-    const logs = [];
-    let updated = 0;
-    const now = new Date();
-    for (let i = 1; i < data.length; i++) {
-      const id = safeInt(data[i][0]);
-      if (!ids[id]) continue;
-      pointValues[i - 1][0] += total;
+
+    const fullPointValues=data.slice(1).map(row=>[safeInt(row[2])]);
+    const pointUpdates={}, logs=[];
+    let updated=0;
+    const now=new Date();
+    // Iterate sheet order to preserve the existing history ordering.
+    for(let i=1;i<data.length;i++) {
+      const id=safeInt(data[i][0]);
+      if(!ids[id]) continue;
+      const student=studentMap[id];
+      pointUpdates[student.row]=student.points+total;
+      fullPointValues[i-1][0]=pointUpdates[student.row];
       updated++;
-      applied.forEach(item => {
-        const label = item.rule.name + (item.rule.isMultiplier && item.multiplier > 1 ? ' (x' + item.multiplier + ')' : '');
-        logs.push([now, id, safeStr(data[i][1]), label, item.points]);
+      applied.forEach(item=>{
+        const label=item.rule.name+(item.rule.isMultiplier&&item.multiplier>1?' (x'+item.multiplier+')':'');
+        logs.push([now,id,student.name,label,item.points]);
       });
     }
-    if (!updated) throw new Error('Santri yang dipilih tidak ditemukan.');
+    if(!updated) throw new Error('Santri yang dipilih tidak ditemukan.');
     markIdempotentActionPending(transaction);
-    studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues);
-    if (logs.length) logSheet.getRange(logSheet.getLastRow() + 1, 1, logs.length, 5).setValues(logs);
+    writeSparseColumnUpdates_(studentSheet,3,pointUpdates,fullPointValues);
+    if(logs.length) logSheet.getRange(logSheet.getLastRow()+1,1,logs.length,5).setValues(logs);
     invalidateStudentDashboardCache_();
-    const result = { success: true, updated, totalPoints: total };
-    completeIdempotentAction(transaction, result);
+    const result={success:true,updated,totalPoints:total};
+    completeIdempotentAction(transaction,result);
     return result;
   });
 }
-
 function saveCustomPoints(token, ids, amt, note, requestId) {
   const session = verifyStaffSession(token);
   const points = Number(amt);
@@ -1024,40 +1055,44 @@ function saveCustomPoints(token, ids, amt, note, requestId) {
     if (transaction.cacheHit) return transaction.result;
     const studentSheet = getSheetOrThrow('SANTRI');
     const logSheet = getSheetOrThrow('LOG_POIN');
-    const data = studentSheet.getDataRange().getValues();
-    const statusCol = getHeaderIndexFromData_(data, studentSheet, 'Status');
+    const studentRead=readStudentCoreRows_(studentSheet);
+    const data=studentRead.data;
+    const statusCol=studentRead.statusCol;
     const selected = {};
     ids.forEach(id => { const value = safeInt(id); if (value) selected[value] = true; });
     const studentMap = {};
     for (let i = 1; i < data.length; i++) {
       const id = safeInt(data[i][0]);
       const status = safeStr(data[i][statusCol]).trim().toLowerCase();
-      if (id && (!status || status === 'aktif')) studentMap[id] = { kelas: safeStr(data[i][5]) };
+      if (id && (!status || status === 'aktif')) {
+        studentMap[id]={row:i+1,name:safeStr(data[i][1]),kelas:safeStr(data[i][5]),points:safeInt(data[i][2])};
+      }
     }
     assertStudentIdsAccess(session, studentMap, Object.keys(selected));
-    const pointValues = data.slice(1).map(row => [safeInt(row[2])]);
-    const logs = [];
-    const now = new Date();
-    let updated = 0;
-    for (let i = 1; i < data.length; i++) {
-      const id = safeInt(data[i][0]);
-      if (!selected[id]) continue;
-      pointValues[i - 1][0] += points;
-      logs.push([now, id, safeStr(data[i][1]), safeStr(note) || 'Custom', points]);
+    const fullPointValues=data.slice(1).map(row=>[safeInt(row[2])]);
+    const pointUpdates={},logs=[];
+    const now=new Date();
+    let updated=0;
+    // Keep the same sheet-order log sequence as the existing implementation.
+    for(let i=1;i<data.length;i++) {
+      const id=safeInt(data[i][0]);
+      if(!selected[id]) continue;
+      const student=studentMap[id];
+      pointUpdates[student.row]=student.points+points;
+      fullPointValues[i-1][0]=pointUpdates[student.row];
+      logs.push([now,id,student.name,safeStr(note)||'Custom',points]);
       updated++;
     }
-    if (!updated) throw new Error('Santri yang dipilih tidak ditemukan.');
+    if(!updated) throw new Error('Santri yang dipilih tidak ditemukan.');
     markIdempotentActionPending(transaction);
-    studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues);
-    logSheet.getRange(logSheet.getLastRow() + 1, 1, logs.length, 5).setValues(logs);
+    writeSparseColumnUpdates_(studentSheet,3,pointUpdates,fullPointValues);
+    logSheet.getRange(logSheet.getLastRow()+1,1,logs.length,5).setValues(logs);
     invalidateStudentDashboardCache_();
-    const result = { success: true, updated };
-    completeIdempotentAction(transaction, result);
+    const result={success:true,updated};
+    completeIdempotentAction(transaction,result);
     return result;
   });
 }
-
-
 function savePointsBatch(token, entries, requestId) {
   const session = verifyStaffSession(token);
   if (!Array.isArray(entries) || !entries.length || entries.length > 2000) throw new Error('Data poin tidak valid.');
@@ -1066,38 +1101,44 @@ function savePointsBatch(token, entries, requestId) {
     if (transaction.cacheHit) return transaction.result;
     const studentSheet = getSheetOrThrow('SANTRI');
     const logSheet = getSheetOrThrow('LOG_POIN');
-    const data = studentSheet.getDataRange().getValues();
-    const statusCol = ensureColumn(studentSheet, 'Status') - 1;
+    const studentRead=readStudentCoreRows_(studentSheet);
+    const data=studentRead.data;
+    const statusCol=studentRead.statusCol;
     const studentMap = {};
     for (let i = 1; i < data.length; i++) {
       const id = safeInt(data[i][0]);
       const status = safeStr(data[i][statusCol]).trim().toLowerCase();
-      if (id && (!status || status === 'aktif')) studentMap[id] = { row: i + 1, name: safeStr(data[i][1]), kelas: safeStr(data[i][5]) };
+      if (id && (!status || status === 'aktif')) {
+        studentMap[id]={row:i+1,name:safeStr(data[i][1]),kelas:safeStr(data[i][5]),points:safeInt(data[i][2])};
+      }
     }
-    const pointValues = data.slice(1).map(row => [safeInt(row[2])]);
-    const logs = [];
-    const now = new Date();
-    entries.forEach(entry => {
-      const id = safeInt(entry.studentId);
-      const student = studentMap[id];
-      const points = Number(entry.points);
-      const activity = safeStr(entry.activity).trim();
-      if (!student) throw new Error('Ada santri yang tidak ditemukan. Muat ulang data.');
-      assertStudentAccess(session, { kelas: safeStr(data[student.row - 1][5]) });
-      if (!Number.isInteger(points) || !activity) throw new Error('Aktivitas dan nilai poin harus diisi dengan benar.');
-      pointValues[student.row - 2][0] += points;
-      logs.push([now, id, student.name, activity, points]);
+    const fullPointValues=data.slice(1).map(row=>[safeInt(row[2])]);
+    const pointUpdates={},logs=[];
+    const now=new Date();
+    entries.forEach(entry=>{
+      const id=safeInt(entry.studentId);
+      const student=studentMap[id];
+      const points=Number(entry.points);
+      const activity=safeStr(entry.activity).trim();
+      if(!student) throw new Error('Ada santri yang tidak ditemukan. Muat ulang data.');
+      assertStudentAccess(session,student);
+      if(!Number.isInteger(points)||!activity) throw new Error('Aktivitas dan nilai poin harus diisi dengan benar.');
+      const current=Object.prototype.hasOwnProperty.call(pointUpdates,student.row)
+        ? pointUpdates[student.row]
+        : student.points;
+      pointUpdates[student.row]=current+points;
+      fullPointValues[student.row-2][0]=pointUpdates[student.row];
+      logs.push([now,id,student.name,activity,points]);
     });
     markIdempotentActionPending(transaction);
-    studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues);
-    logSheet.getRange(logSheet.getLastRow() + 1, 1, logs.length, 5).setValues(logs);
+    writeSparseColumnUpdates_(studentSheet,3,pointUpdates,fullPointValues);
+    logSheet.getRange(logSheet.getLastRow()+1,1,logs.length,5).setValues(logs);
     invalidateCache();
-    const result = { success: true, jumlah: logs.length };
-    completeIdempotentAction(transaction, result);
+    const result={success:true,jumlah:logs.length};
+    completeIdempotentAction(transaction,result);
     return result;
   });
 }
-
 function validateIqraSetoranTarget_(student, tipe, subTipe, detail) {
   const book = safeStr(subTipe).trim();
   if (!/^Iqra\s+(Hitam|Hijau)$/i.test(book)) return true;
