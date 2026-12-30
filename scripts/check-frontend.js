@@ -906,7 +906,7 @@ if(!setoranBatchSource.includes('invalidateStudentDashboardCache_()')||
 }
 
 const attendanceReaderStart=backend.indexOf('function readAttendanceRowsForDate_(sheet, dateKey, dataStartColumn, dataWidth) {');
-const attendanceReaderEnd=backend.indexOf('\\nfunction getAttendanceByDate(',attendanceReaderStart);
+const attendanceReaderEnd=backend.indexOf('\nfunction getAttendanceByDate(',attendanceReaderStart);
 const attendanceReaderSource=backend.slice(attendanceReaderStart,attendanceReaderEnd);
 if(attendanceReaderStart<0||
    !attendanceReaderSource.includes('getRange(2,1,lastRow-1,2)')||
@@ -916,11 +916,11 @@ if(attendanceReaderStart<0||
    !backend.includes('readAttendanceRowsForDate_(attendanceSheet,dateKey,3,4)')) {
   throw new Error('Pembacaan presensi harus memakai tanggal dengan fallback timestamp dan tetap membaca hanya blok detail yang cocok.');
 }
-const attendanceReaderFactory=new Function('safeStr','formatDateKey','sessionDateKey',attendanceReaderSource+'\\nreturn readAttendanceRowsForDate_;');
+const attendanceReaderFactory=new Function('safeStr','formatDateKey','sessionDateKey',attendanceReaderSource+'\nreturn readAttendanceRowsForDate_;');
 const testSessionDateKey=(value,fallback)=>{
   if(value instanceof Date&&!isNaN(value.getTime())) return value.toISOString().slice(0,10);
   const text=String(value==null?'':value).trim();
-  if(/^\\d{4}-\\d{2}-\\d{2}$/.test(text)) return text;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
   if(fallback instanceof Date&&!isNaN(fallback.getTime())) return fallback.toISOString().slice(0,10);
   return '';
 };
@@ -1109,7 +1109,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 
 {
   const draftStart=appScript.indexOf('function getSetoranDraft(student) {');
-  const draftEnd=appScript.indexOf('\\nfunction changeIndividualSetoranType(',draftStart);
+  const draftEnd=appScript.indexOf('\nfunction changeIndividualSetoranType(',draftStart);
   const draftSource=appScript.slice(draftStart,draftEnd);
   if(draftStart<0||draftEnd<0||
      !draftSource.includes('hasValidLastSubType')||
@@ -1118,14 +1118,14 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
     throw new Error('Default setoran non-Iqra harus memakai jenis bacaan yang tidak ditolak validator.');
   }
   const draftState={setoranDrafts:{}};
-  const makeDraft=new Function('S','isIqraStudent','isQuranStudent',draftSource+'\\nreturn getSetoranDraft;')(draftState,()=>false,()=>false);
+  const makeDraft=new Function('S','isIqraStudent','isQuranStudent',draftSource+'\nreturn getSetoranDraft;')(draftState,()=>false,()=>false);
   const hafalanDraft=makeDraft({id:1,lastSetoran:null});
   if(hafalanDraft.tipe!=='Hafalan'||hafalanDraft.subTipe!=='Hafalan Surah') throw new Error('Santri non-Iqra tanpa riwayat harus mendapat default Hafalan Surah.');
   const quranDraft=makeDraft({id:2,lastSetoran:{tipe:'Bacaan',subTipe:'Iqra Hitam'}});
   if(quranDraft.tipe!=='Bacaan'||quranDraft.subTipe!=='Al-Quran') throw new Error('Riwayat Iqra lama tidak boleh menjadi default untuk santri non-Iqra.');
 
   const individualChangeStart=appScript.indexOf('function syncIndividualSetoranSubmitState() {');
-  const individualChangeEnd=appScript.indexOf('\\nfunction changeIndividualSetoranRating(',individualChangeStart);
+  const individualChangeEnd=appScript.indexOf('\nfunction changeIndividualSetoranRating(',individualChangeStart);
   const individualChangeSource=appScript.slice(individualChangeStart,individualChangeEnd);
   if(individualChangeStart<0||individualChangeEnd<0||
      !individualChangeSource.includes("draft.status=''")||
@@ -1140,7 +1140,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
   const card={querySelector:()=>ratingControl};
   const mockDocument={querySelector:selector=>selector.includes('data-setoran-individual-submit')?saveControl:card};
   const individualState={submitting:false};
-  const individualChange=new Function('S','document','getSetoranEligibleStudents','getSetoranDraft','isIqraStudent','hasCompleteIqraPlacement',individualChangeSource+'\\nreturn changeIndividualSetoranDetail;')(
+  const individualChange=new Function('S','document','getSetoranEligibleStudents','getSetoranDraft','isIqraStudent','hasCompleteIqraPlacement',individualChangeSource+'\nreturn changeIndividualSetoranDetail;')(
     individualState,mockDocument,()=>[student],()=>draft,()=>false,()=>true
   );
   individualChange(7,'Halaman 3');
@@ -1153,22 +1153,22 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 
 {
   const massalStart=appScript.indexOf('function changeMassalSetoranRating(value) {');
-  const massalEnd=appScript.indexOf('\\nfunction viewSetoran(fS)',massalStart);
+  const massalEnd=appScript.indexOf('\nfunction viewSetoran(fS)',massalStart);
   const massalSource=appScript.slice(massalStart,massalEnd);
   if(massalStart<0||massalEnd<0||!massalSource.includes("S.setoranData.status=value")||!massalSource.includes('button.disabled=!!S.submitting||!S.setoranData.studentIds.length')) {
     throw new Error('Rating setoran massal harus memperbarui status tombol simpan langsung.');
   }
   const button={disabled:true};
   const state={submitting:false,setoranData:{studentIds:[1],status:''}};
-  const handler=new Function('S','document',massalSource+'\\nreturn changeMassalSetoranRating;')(state,{querySelector:()=>button});
+  const handler=new Function('S','document',massalSource+'\nreturn changeMassalSetoranRating;')(state,{querySelector:()=>button});
   handler('Lancar');
   if(button.disabled||state.setoranData.status!=='Lancar') throw new Error('Tes perilaku: rating setelah memilih santri harus langsung mengaktifkan tombol simpan.');
   state.setoranData.studentIds=[];
   handler('Ada Koreksi');
   if(!button.disabled) throw new Error('Tombol simpan massal harus tetap nonaktif tanpa penerima.');
 
-  const progress=appScript.slice(appScript.indexOf('function changeProgressPeriod(which,value)'),appScript.indexOf('\\nasync function loadStudentProgress()',appScript.indexOf('function changeProgressPeriod(which,value)')));
-  const rapor=appScript.slice(appScript.indexOf('function changeRaporPeriod(which,value)'),appScript.indexOf('\\nfunction setQuickDateRange',appScript.indexOf('function changeRaporPeriod(which,value)')));
+  const progress=appScript.slice(appScript.indexOf('function changeProgressPeriod(which,value)'),appScript.indexOf('\nasync function loadStudentProgress()',appScript.indexOf('function changeProgressPeriod(which,value)')));
+  const rapor=appScript.slice(appScript.indexOf('function changeRaporPeriod(which,value)'),appScript.indexOf('\nfunction setQuickDateRange',appScript.indexOf('function changeRaporPeriod(which,value)')));
   if(!progress.includes('S.progressLoading=false')||progress.includes('S.reportLoading=false')||!rapor.includes('S.raporLoading=false')||rapor.includes('S.reportLoading=false')) {
     throw new Error('Perubahan periode harus menghapus flag loading Progress dan Rapor yang sesuai.');
   }
@@ -1176,7 +1176,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 
 {
   const applyStart=appScript.indexOf('function applySessionMaterialToPresent() {');
-  const applyEnd=appScript.indexOf('\\nasync function submitSessionSetoran()',applyStart);
+  const applyEnd=appScript.indexOf('\nasync function submitSessionSetoran()',applyStart);
   const applySource=appScript.slice(applyStart,applyEnd);
   if(applyStart<0||applyEnd<0||
      !applySource.includes('getSessionMaterialDetailValue(student)')||
@@ -1185,9 +1185,9 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
     throw new Error('Materi sesi Iqra harus menghasilkan detail berdasarkan jilid dan buku masing-masing santri.');
   }
   const detailStart=appScript.indexOf('function getSessionMaterialDetailValue(student) {');
-  const detailEnd=appScript.indexOf('\\nfunction buildSessionMaterialDetail()',detailStart);
+  const detailEnd=appScript.indexOf('\nfunction buildSessionMaterialDetail()',detailStart);
   const detailSource=appScript.slice(detailStart,detailEnd);
-  const getDetail=new Function('S','SURAH_AYAT',detailSource+'\\nreturn getSessionMaterialDetailValue;')(
+  const getDetail=new Function('S','SURAH_AYAT',detailSource+'\nreturn getSessionMaterialDetailValue;')(
     {sessionMaterial:{tipe:'Bacaan',subTipe:'Iqra Hitam'},setoranData:{jilid:'1',halaman:'12'}},{}
   );
   if(getDetail({jilidIqra:4})!=='Jilid 4, Hal 12') throw new Error('Tes perilaku: santri jilid 4 harus menerima detail Jilid 4 walau kontrol halaman dipakai bersama.');
@@ -1195,7 +1195,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 
 {
   const recoveryStart=backend.indexOf('function getIdempotentRecoveryForRequest_(functionName, args) {');
-  const recoveryEnd=backend.indexOf('\\nfunction doPost(e)',recoveryStart);
+  const recoveryEnd=backend.indexOf('\nfunction doPost(e)',recoveryStart);
   const recoverySource=backend.slice(recoveryStart,recoveryEnd);
   if(recoveryStart<0||recoveryEnd<0||
      !recoverySource.includes('makeIdempotencyFingerprint(payload)')||
@@ -1204,7 +1204,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
     throw new Error('Recovery transaksi harus membandingkan fingerprint payload sebelum mengembalikan hasil tersimpan.');
   }
   const recoveryProps={};
-  const recoveryFn=new Function('safeStr','verifySession','verifyStaffSession','makeIdempotencyFingerprint','PropertiesService','normalizeStudentProgram_',recoverySource+'\\nreturn getIdempotentRecoveryForRequest_;')(
+  const recoveryFn=new Function('safeStr','verifySession','verifyStaffSession','makeIdempotencyFingerprint','PropertiesService','normalizeStudentProgram_',recoverySource+'\nreturn getIdempotentRecoveryForRequest_;')(
     value=>String(value==null?'':value),()=>true,()=>true,value=>JSON.stringify(value),
     {getScriptProperties:()=>({getProperty:key=>recoveryProps[key]||null})},
     value=>String(value==null?'':value).trim()
