@@ -597,14 +597,11 @@ function getDashboardData_(session, token, initialData) {
   const students = initial.students || [];
   const dateKey = formatDateKey(new Date());
   const attendanceSheet=getSheetOrThrow('LOG_KEHADIRAN');
-  const attendanceLastRow=attendanceSheet.getLastRow();
-  const log=attendanceLastRow>1?attendanceSheet.getRange(2,1,attendanceLastRow-1,8).getValues():[];
+  const log=readAttendanceRowsForDate_(attendanceSheet,dateKey,3,4);
   const latest = {};
   for (let i = 0; i < log.length; i++) {
-    const key = sessionDateKey(log[i][1], log[i][0]);
-    if (key !== dateKey) continue;
-    const id = safeInt(log[i][2]);
-    if (id) latest[id] = safeStr(log[i][5]);
+    const id = safeInt(log[i][0]);
+    if (id) latest[id] = safeStr(log[i][3]);
   }
 
   const counts = { Hadir: 0, Sakit: 0, Izin: 0, Alfa: 0, Belum: 0 };
@@ -797,6 +794,29 @@ function getAttendanceGuru(token) {
   }
 }
 
+function readAttendanceRowsForDate_(sheet, dateKey, dataStartColumn, dataWidth) {
+  const lastRow=sheet.getLastRow();
+  if(lastRow<=1) return [];
+  const dateValues=sheet.getRange(2,2,lastRow-1,1).getValues();
+  const matchingRows=[];
+  for(let i=0;i<dateValues.length;i++) {
+    const rawDate=dateValues[i][0];
+    const key=rawDate instanceof Date?formatDateKey(rawDate):safeStr(rawDate).slice(0,10);
+    if(key===dateKey) matchingRows.push(i+2);
+  }
+  const result=[];
+  let index=0;
+  while(index<matchingRows.length) {
+    const startRow=matchingRows[index];
+    let next=index+1;
+    while(next<matchingRows.length&&matchingRows[next]===matchingRows[next-1]+1) next++;
+    const block=sheet.getRange(startRow,dataStartColumn,next-index,dataWidth).getValues();
+    block.forEach(row=>result.push(row));
+    index=next;
+  }
+  return result;
+}
+
 function getAttendanceByDate(token, tanggal) {
   const session = verifyStaffSession(token);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(tanggal || ''))) throw new Error('Tanggal presensi tidak valid.');
@@ -808,16 +828,12 @@ function getAttendanceByDate(token, tanggal) {
   }
   const allowedStudents = getInitialData(token).students.reduce((map, student) => { map[student.id] = true; return map; }, {});
   const sheet=getSheetOrThrow('LOG_KEHADIRAN');
-  const lastRow=sheet.getLastRow();
-  const data=lastRow>1?sheet.getRange(2,2,lastRow-1,6).getValues():[];
+  const data=readAttendanceRowsForDate_(sheet,tanggal,3,5);
   const latest = {};
   for (let i = 0; i < data.length; i++) {
-    const rawDate = data[i][0];
-    const dateKey = rawDate instanceof Date ? formatDateKey(rawDate) : String(rawDate).slice(0, 10);
-    if (dateKey !== tanggal) continue;
-    const studentId = safeInt(data[i][1]);
+    const studentId = safeInt(data[i][0]);
     if (!studentId || !allowedStudents[studentId]) continue;
-    latest[studentId] = { studentId, status: safeStr(data[i][4]), keterangan: safeStr(data[i][5]) };
+    latest[studentId] = { studentId, status: safeStr(data[i][3]), keterangan: safeStr(data[i][4]) };
   }
   const result=Object.values(latest);
   try {
