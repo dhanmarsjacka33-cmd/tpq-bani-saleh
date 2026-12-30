@@ -1676,3 +1676,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   background:var(--tpq-surface-soft);color:var(--tpq-text-secondary);
   font-size:13px;font-weight:700
 }
+
+.app-setoran-selection-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.app-setoran-quick-action{min-height:44px;padding:9px 10px;border:1px solid var(--tpq-border);border-radius:10px;background:var(--tpq-surface-soft);color:var(--tpq-text-strong);font-size:12px;font-weight:800;text-align:center}
+.app-setoran-quick-action.danger{color:var(--tpq-red-text)}
+.app-setoran-selection-summary{margin-top:12px;padding:11px 12px;border-radius:12px;background:var(--tpq-surface-soft);border:1px solid var(--tpq-border)}
+.app-setoran-selection-summary b{display:block;font-size:13px;color:var(--tpq-text-strong)}
+.app-setoran-selection-summary p{margin-top:4px;color:var(--tpq-text-secondary);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.app-setoran-selection-summary small{display:block;margin-top:6px;color:var(--tpq-text-secondary);font-size:11px}
+.app-setoran-save-sticky{min-height:52px}
+@media(max-width:360px){.app-setoran-selection-actions{grid-template-columns:1fr}}
