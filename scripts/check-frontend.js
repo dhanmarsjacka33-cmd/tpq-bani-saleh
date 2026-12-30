@@ -1589,5 +1589,8 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
   if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v26'")||!html.includes('href="./styles.css?v=26"')||!serviceWorker.includes("'./styles.css?v=26'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v26 yang sama.');
 }
 
+{
+  if(!backend.includes("const INITIAL_DATA_CACHE_KEY = 'initial_data_v5';")) throw new Error('Cache ringkasan admin harus dinaikkan ketika kontrak cache berubah.');
+}
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
