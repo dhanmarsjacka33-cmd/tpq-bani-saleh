@@ -966,6 +966,12 @@ function getAttendanceByDate(token, tanggal) {
 function getCalendarData(token, startDateStr, endDateStr) {
   const session = verifyStaffSession(token);
   const range = parseDateRange(startDateStr, endDateStr);
+  const allowed = allowedClassMap(session) || {};
+  const accessible = {};
+  getAllStudentRecords().forEach(student => {
+    const classKey = safeStr(student.kelas).trim().toLowerCase();
+    if (session.role === 'admin' || !!allowed[classKey]) accessible[student.id] = true;
+  });
   const attendanceSheet=getSheetOrThrow('LOG_KEHADIRAN');
   const lastRow=attendanceSheet.getLastRow();
   const data=lastRow>1?attendanceSheet.getRange(2,1,lastRow-1,8).getValues():[];
@@ -973,15 +979,12 @@ function getCalendarData(token, startDateStr, endDateStr) {
   for (let i = 0; i < data.length; i++) {
     const dateKey = sessionDateKey(data[i][1], data[i][0]);
     const id = safeInt(data[i][2]);
-    if (!id || dateKey < range.startKey || dateKey > range.endKey) continue;
+    if (!id || !accessible[id] || dateKey < range.startKey || dateKey > range.endKey) continue;
     latest[dateKey + '|' + id] = { dateKey, id, status: safeStr(data[i][5]) };
   }
-  const active = {};
-  getInitialData(token).students.forEach(student => active[student.id] = true);
   const cal = {};
   Object.keys(latest).forEach(key => {
     const rec = latest[key];
-    if (!active[rec.id]) return;
     if (!cal[rec.dateKey]) cal[rec.dateKey] = { hadir: 0, sakit: 0, izin: 0, alfa: 0 };
     const status = rec.status.toLowerCase();
     if (status === 'hadir') cal[rec.dateKey].hadir++;
@@ -1360,7 +1363,6 @@ function getRekapSetoran(token, startDateStr, endDateStr, kelas) {
     const dateKey = sessionDateKey(data[i][8], data[i][0]);
     if (dateKey < range.startKey || dateKey > range.endKey) continue;
     result.push({ tanggal: dateKey, waktu: data[i][0] instanceof Date ? data[i][0].toISOString() : safeStr(data[i][0]), studentId: id, studentName: student.name, kelas: student.kelas, tipe: safeStr(data[i][3]), subTipe: safeStr(data[i][4]), detail: safeStr(data[i][5]), status: safeStr(data[i][6]), catatan: safeStr(data[i][7]) });
-    if (result.length >= 5000) break;
   }
   return result;
 }
@@ -1417,7 +1419,6 @@ function getRaporSantri(token, sid, startDateStr, endDateStr) {
     const dateKey = sessionDateKey(setoranRows[i][8], setoranRows[i][0]);
     if (dateKey < range.startKey || dateKey > range.endKey) continue;
     setoranPeriod.push({ waktu: setoranRows[i][0] instanceof Date ? setoranRows[i][0].toISOString() : safeStr(setoranRows[i][0]), tanggal: dateKey, tipe: safeStr(setoranRows[i][3]), subTipe: safeStr(setoranRows[i][4]), detail: safeStr(setoranRows[i][5]), status: safeStr(setoranRows[i][6]), catatan: safeStr(setoranRows[i][7]) });
-    if (setoranPeriod.length >= 250) break;
   }
   const allActive = countActiveStudents_(studentCols.status);
   const chartData = Object.keys(dailyPoints).sort().map(key => ({ date: key, points: dailyPoints[key] }));
@@ -1476,7 +1477,10 @@ function generateRaporText(token, sid, startDateStr, endDateStr) {
   const report = getRaporSantri(token, sid, startDateStr, endDateStr);
   let text = `Assalamu'alaikum,\n\n📋 *LAPORAN MUTABAAH TPQ BANI SALEH*\nPeriode: ${report.periode.start} s/d ${report.periode.end}\n\n👤 *${report.student.name}*\n🎓 Kelas: ${report.student.kelas || '-'}\n\n📊 *Kehadiran*\n✅ Hadir: ${report.hadir}\n🤒 Sakit: ${report.sakit}\n📝 Izin: ${report.izin}\n❌ Alfa: ${report.alfa}\n\n🎯 Total poin periode: ${report.totalPoinBulan}\n\n📖 *Catatan pembelajaran periode ini*\n`;
   if (!report.setoranPeriode.length) text += '- Belum ada catatan setoran.\n';
-  else report.setoranPeriode.slice(0, 20).forEach(item => text += `• ${item.tanggal}: ${item.tipe} (${item.subTipe}) ${item.detail} — ${item.status}${item.catatan ? ' · ' + item.catatan : ''}\n`);
+  else {
+    report.setoranPeriode.slice(0, 20).forEach(item => text += `• ${item.tanggal}: ${item.tipe} (${item.subTipe}) ${item.detail} — ${item.status}${item.catatan ? ' · ' + item.catatan : ''}\n`);
+    if (report.setoranPeriode.length > 20) text += `\nMenampilkan 20 dari ${report.setoranPeriode.length} catatan pada periode ini. Rapor lengkap tersedia di aplikasi.\n`;
+  }
   text += '\nTerima kasih. 🙏\n— TPQ Bani Saleh';
   return { text, student: report.student };
 }
