@@ -365,6 +365,24 @@ function firstDayOfMonthLocalISO() {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`;
 }
 function parseLocalDate(value) { return new Date(`${value}T00:00:00`); }
+function parseStrictLocalDateKey(value) {
+  const key=String(value||'');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
+  const date=parseLocalDate(key);
+  return Number.isNaN(date.getTime())||localDateKey(date)!==key?null:date;
+}
+function getCalendarDateKeys(startKey,endKey) {
+  const start=parseStrictLocalDateKey(startKey),end=parseStrictLocalDateKey(endKey);
+  if(!start||!end||start>end) return [];
+  const current=new Date(start.getFullYear(),start.getMonth(),start.getDate());
+  const keys=[];
+  while(current<=end) { keys.push(localDateKey(current)); current.setDate(current.getDate()+1); }
+  return keys;
+}
+function mondayFirstCalendarOffset(value) {
+  const date=value instanceof Date?value:parseStrictLocalDateKey(value);
+  return !date||Number.isNaN(date.getTime())?0:(date.getDay()+6)%7;
+}
 function localDateKey(value) {
   const d = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(d.getTime())) return '';
@@ -507,7 +525,8 @@ function selectRaporStudent(value,loadNow) {
   raporLoadVersion++;
   S.raporStudent=String(value||'');
   S.raporData=null;
-  S.reportLoading=false;
+  S.raporLoading=false;
+  S.raporError='';
   if(loadNow&&S.raporStudent) return loadRapor();
   renderMainOnly();
 }
@@ -551,13 +570,13 @@ async function loadCalendar() {
   if(!S.rekapStart||!S.rekapEnd||S.rekapStart>S.rekapEnd) return showToast('Rentang tanggal laporan tidak valid.','warn');
   const requestVersion=++reportLoadVersion;
   const start=S.rekapStart, end=S.rekapEnd;
-  S.reportLoading=true; render();
+  S.reportLoading=true; S.reportError=''; render();
   try {
     const result=await api('getCalendarData',start,end);
     if(requestVersion!==reportLoadVersion||start!==S.rekapStart||end!==S.rekapEnd||S.rekapView!=='kalender') return;
     S.rekapCalendar=result||{};
   } catch(e) {
-    if(requestVersion===reportLoadVersion) showToast('Kalender gagal dimuat: '+(e.message||'kesalahan server'),'error');
+    if(requestVersion===reportLoadVersion) { S.reportError=e.message||'Kalender gagal dimuat.'; showToast('Kalender gagal dimuat: '+S.reportError,'error'); }
   } finally {
     if(requestVersion===reportLoadVersion) { S.reportLoading=false; render(); }
   }
@@ -1949,25 +1968,21 @@ function viewRekap() {
     if(S.reportLoading) return '<div class="app-empty-state text-center py-6">Memuat kalender kehadiran…</div>';
     if(!S.rekapCalendar || Object.keys(S.rekapCalendar).length === 0) return '<div class="app-empty-state text-center py-6">Belum ada data kehadiran pada periode ini</div>';
     const start = parseLocalDate(S.rekapStart);
-    const end = parseLocalDate(S.rekapEnd);
     let days = '';
-    let curr = new Date(start);
-    const firstDay = start.getDay();
-    for(let i=0; i<firstDay; i++) days += `<div></div>`;
-    while(curr <= end) {
-      const k = localDateKey(curr);
+    const firstDay = mondayFirstCalendarOffset(start);
+    for(let i=0; i<firstDay; i++) days += '<div></div>';
+    getCalendarDateKeys(S.rekapStart,S.rekapEnd).forEach(k=>{
       const d = S.rekapCalendar[k] || {hadir:0, sakit:0, izin:0, alfa:0};
       const total = d.hadir + d.sakit + d.izin + d.alfa;
       let bg = 'bg-gray-100 dark:bg-gray-700 text-gray-400';
-      let title = `Tidak ada data`;
+      let title = 'Tidak ada data';
       if (total > 0) {
-        if (d.hadir >= total/2) { bg = 'bg-green-500 text-white'; title = `Hadir: ${d.hadir}, Total: ${total}`; }
-        else if (d.alfa >= total/2) { bg = 'bg-red-500 text-white'; title = `Alfa: ${d.alfa}, Total: ${total}`; }
-        else { bg = 'bg-amber-500 text-white'; title = `Hadir: ${d.hadir}, Sakit: ${d.sakit}, Izin: ${d.izin}, Alfa: ${d.alfa}`; }
+        if (d.hadir >= total/2) { bg = 'bg-green-500 text-white'; title = 'Hadir: '+d.hadir+', Total: '+total; }
+        else if (d.alfa >= total/2) { bg = 'bg-red-500 text-white'; title = 'Alfa: '+d.alfa+', Total: '+total; }
+        else { bg = 'bg-amber-500 text-white'; title = 'Hadir: '+d.hadir+', Sakit: '+d.sakit+', Izin: '+d.izin+', Alfa: '+d.alfa; }
       }
-      days += `<div class="text-center p-1 rounded ${bg} text-[10px] font-bold cursor-pointer hover:opacity-80" title="${title}">${curr.getDate()}</div>`;
-      curr.setDate(curr.getDate() + 1);
-    }
+      days += '<div class="text-center p-1 rounded '+bg+' text-[10px] font-bold cursor-pointer hover:opacity-80" title="'+title+'">'+Number(k.slice(8,10))+'</div>';
+    });
     return `
       <div class="grid grid-cols-7 gap-1 mb-2 text-center text-[10px] font-bold text-gray-500">
         <div>M</div><div>S</div><div>S</div><div>R</div><div>K</div><div>J</div><div>S</div>
@@ -2089,22 +2104,18 @@ function viewRapor() {
     let calendarHtml = '';
     if (r.dailyAttendance) {
       const start = parseLocalDate(S.raporStart);
-      const end = parseLocalDate(S.raporEnd);
       let daysHtml = '';
-      let curr = new Date(start);
-      const firstDay = start.getDay(); 
-      for(let i=0; i<firstDay; i++) daysHtml += `<div></div>`;
-      while (curr <= end) {
-        const k = localDateKey(curr);
+      const firstDay = mondayFirstCalendarOffset(start);
+      for(let i=0; i<firstDay; i++) daysHtml += '<div></div>';
+      getCalendarDateKeys(S.raporStart,S.raporEnd).forEach(k=>{
         const st = r.dailyAttendance[k] || '';
         let bg = 'bg-gray-100 dark:bg-gray-700 text-gray-400';
         if (st === 'Hadir') bg = 'bg-green-500 text-white';
         else if (st === 'Sakit') bg = 'bg-amber-500 text-white';
         else if (st === 'Izin') bg = 'bg-blue-500 text-white';
         else if (st === 'Alfa') bg = 'bg-red-500 text-white';
-        daysHtml += `<div class="text-center p-1 rounded ${bg} text-[10px] font-bold" title="${k}: ${st||'Belum absen'}">${curr.getDate()}</div>`;
-        curr.setDate(curr.getDate() + 1);
-      }
+        daysHtml += '<div class="text-center p-1 rounded '+bg+' text-[10px] font-bold" title="'+k+': '+(st||'Belum absen')+'">'+Number(k.slice(8,10))+'</div>';
+      });
       calendarHtml = `
         <div class="font-bold text-sm mb-1 border-b dark:border-gray-600 pb-1 mt-3">Kalender Kehadiran:</div>
         <div class="grid grid-cols-7 gap-1 mb-4 text-center text-[10px] font-bold text-gray-500">
@@ -3031,7 +3042,8 @@ function changeClassFilter(nextClass) {
     if(nextClass && selectedRaporStudent && String(selectedRaporStudent.kelas||'').trim()!==String(nextClass).trim()) S.raporStudent='';
     raporLoadVersion++;
     S.raporData=null;
-    S.reportLoading=false;
+    S.raporLoading=false;
+    S.raporError='';
   }
   S.absenPage=S.setoranPage=S.poinPage=S.santriPage=S.progressPage=S.sessionPage=0;
   if(S.view==='sesi') {
