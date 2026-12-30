@@ -1407,7 +1407,7 @@ function viewSetoran(fS) {
   const d = S.setoranData;
   let juzOpts = ''; for(let i=1; i<=30; i++) juzOpts += `<option value="${i}" ${d.juz==i?'selected':''}>Juz ${i}</option>`;
   let surahOpts = '<option value="">Pilih Surah</option>'; if(d.juz) JUZ_SURAH[d.juz].forEach(s=>surahOpts+=`<option value="${s}" ${d.surah===s?'selected':''}>${s}</option>`);
-  let ayatOptsStart = '', ayatOptsEnd = ''; if(d.surah) { const max=SURAH_AYAT[d.surah]||0; for(let i=1; i<=max; i++) { ayatOptsStart+=`<option value="${i}" ${d.ayatStart==i?'selected':''}>${i}</option>`; ayatOptsEnd+=`<option value="${i}" ${d.ayatEnd==i?'selected':''}>${i}</option>`; } }
+  const ayatMax = d.surah ? (SURAH_AYAT[d.surah] || 0) : 0;
 
   const pageSize = 30;
   const pageCount = Math.max(1, Math.ceil(fS.length / pageSize));
@@ -1476,8 +1476,8 @@ function viewSetoran(fS) {
           <select onchange="S.setoranData.juz=this.value;S.setoranData.surah='';renderMainOnly()" class="w-full border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600">${juzOpts}</select>
           <select onchange="S.setoranData.surah=this.value;renderMainOnly()" class="w-full border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600">${surahOpts}</select>
           <div class="grid grid-cols-2 gap-2">
-            <select aria-label="Dari ayat" onchange="S.setoranData.ayatStart=this.value" class="border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600"><option value="">Dari Ayat</option>${ayatOptsStart}</select>
-            <select aria-label="Sampai ayat" onchange="S.setoranData.ayatEnd=this.value" class="border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600"><option value="">Sampai Ayat</option>${ayatOptsEnd}</select>
+            <input type="number" inputmode="numeric" min="1" max="${ayatMax}" value="${esc(d.ayatStart)}" aria-label="Dari ayat" oninput="S.setoranData.ayatStart=this.value" placeholder="Dari ayat" class="border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600">
+            <input type="number" inputmode="numeric" min="1" max="${ayatMax}" value="${esc(d.ayatEnd)}" aria-label="Sampai ayat" oninput="S.setoranData.ayatEnd=this.value" placeholder="Sampai ayat" class="border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600">
           </div>
         </div>
       ` : ''}
@@ -1487,13 +1487,13 @@ function viewSetoran(fS) {
       ` : ''}
 
       <div class="grid grid-cols-2 gap-2">
-        <select aria-label="Hasil penilaian setoran" onchange="S.setoranData.status=this.value" class="border rounded p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600"><option value="Lancar" ${d.status==='Lancar'?'selected':''}>Lancar</option><option value="Ada Koreksi" ${d.status==='Ada Koreksi'?'selected':''}>Ada koreksi</option><option value="Perlu Ulang" ${d.status==='Perlu Ulang'?'selected':''}>Perlu ulang</option></select>
+        <select aria-label="Hasil penilaian setoran" onchange="S.setoranData.status=this.value" class="border rounded p-2 text-sm font-bold dark:bg-gray-700 dark:border-gray-600"><option value="" ${!d.status?'selected':''} disabled>Belum dinilai</option><option value="Lancar" ${d.status==='Lancar'?'selected':''}>Lancar</option><option value="Ada Koreksi" ${d.status==='Ada Koreksi'?'selected':''}>Ada koreksi</option><option value="Perlu Ulang" ${d.status==='Perlu Ulang'?'selected':''}>Perlu ulang</option></select>
         <input type="text" oninput="S.setoranData.catatan=this.value" value="${d.catatan}" placeholder="Catatan" class="border rounded p-2 text-sm dark:bg-gray-700 dark:border-gray-600">
       </div>
     </div>
 
 
-    <button onclick="submitSetoran(event)" ${S.submitting || !d.studentIds.length ? 'disabled' : ''} class="w-full bg-green-500 disabled:opacity-50 text-white font-black py-4 rounded-xl shadow-lg mt-3">${S.submitting ? 'Menyimpan setoran...' : `💾 SIMPAN SETORAN (${d.studentIds.length})`}</button>
+    <button onclick="submitSetoran(event)" ${S.submitting || !d.studentIds.length || !['Lancar','Ada Koreksi','Perlu Ulang'].includes(d.status) ? 'disabled' : ''} class="w-full bg-green-500 disabled:opacity-50 text-white font-black py-4 rounded-xl shadow-lg mt-3">${S.submitting ? 'Menyimpan setoran...' : `💾 SIMPAN SETORAN (${d.studentIds.length})`}</button>
   `;
 }
 
