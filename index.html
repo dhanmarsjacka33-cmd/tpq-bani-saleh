@@ -1934,8 +1934,10 @@ async function saveSantri() {
       S.createdSantriPin='';
       showToast('Profil santri diperbarui.','success');
     } else {
-      const result=await api('addSantri',p);
+      const requestId=idempotencyKey('santri_add',p);
+      const result=await api('addSantri',p,requestId);
       if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penambahan santri.');
+      clearIdempotencyKey('santri_add');
       S.createdSantriPin=result.pin||'';
       showToast('Santri ditambahkan. Simpan PIN sementara yang tampil di atas daftar.','success');
     }
@@ -2038,8 +2040,18 @@ async function saveAturan() {
 }
 
 
+function clientPayloadFingerprint(payload) {
+  const source=JSON.stringify(payload);
+  let hashA=2166136261, hashB=2246822519;
+  for(let i=0;i<source.length;i++) {
+    const code=source.charCodeAt(i);
+    hashA=Math.imul(hashA^code,16777619)>>>0;
+    hashB=Math.imul(hashB^(code+i),3266489917)>>>0;
+  }
+  return hashA.toString(36)+'-'+hashB.toString(36);
+}
 function idempotencyKey(action, payload) {
-  const key='tpq_pending_'+action, fingerprint=JSON.stringify(payload);
+  const key='tpq_pending_'+action, fingerprint=clientPayloadFingerprint(payload);
   let saved=null; try { saved=JSON.parse(localStorage.getItem(key)||'null'); } catch(e) {}
   if(saved && saved.fingerprint===fingerprint && saved.id) return saved.id;
   const id=action+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);
@@ -2447,7 +2459,9 @@ async function saveUserAccount() {
       if(!payload.password) delete payload.password;
       result=await api('updateUser',old,payload);
     } else {
-      result=await api('addUser',payload);
+      const requestId=idempotencyKey('user_add',payload);
+      result=await api('addUser',payload,requestId);
+      if(result&&result.success===true) clearIdempotencyKey('user_add');
     }
     if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan akun.');
     S.editingUser=null;
