@@ -808,11 +808,12 @@ function getAttendanceGuru(token) {
 function readAttendanceRowsForDate_(sheet, dateKey, dataStartColumn, dataWidth) {
   const lastRow=sheet.getLastRow();
   if(lastRow<=1) return [];
-  const dateValues=sheet.getRange(2,2,lastRow-1,1).getValues();
+  // Read only timestamp + date columns so legacy rows with an empty/invalid date
+  // can still be matched using the original Waktu timestamp.
+  const dateValues=sheet.getRange(2,1,lastRow-1,2).getValues();
   const matchingRows=[];
   for(let i=0;i<dateValues.length;i++) {
-    const rawDate=dateValues[i][0];
-    const key=rawDate instanceof Date?formatDateKey(rawDate):safeStr(rawDate).slice(0,10);
+    const key=sessionDateKey(dateValues[i][1],dateValues[i][0]);
     if(key===dateKey) matchingRows.push(i+2);
   }
   const result=[];
@@ -1728,16 +1729,78 @@ function getIdempotentRecoveryForRequest_(functionName, args) {
   // Never expose a cached result unless the original operation's role is still authorized.
   if (config.adminOnly) verifySession(args[0], 'admin');
   else verifyStaffSession(args[0]);
+
   const requestId = safeStr(args[config.requestIdIndex]).trim();
   if (!requestId) return null;
+
+  // Rebuild precisely the payload used by beginIdempotentAction(). A request ID alone
+  // is not enough to prove that a previously completed write belongs to this payload.
+  let payload;
+  try {
+    switch (safeStr(functionName)) {
+      case 'savePointsMulti':
+        payload = { studentIds: args[1], rulesList: args[2] };
+        break;
+      case 'saveCustomPoints':
+        payload = { ids: args[1], points: Number(args[2]), note: safeStr(args[3]) };
+        break;
+      case 'savePointsBatch':
+        payload = args[1];
+        break;
+      case 'saveSetoranMassal': {
+        const data = args[1] && typeof args[1] === 'object' ? args[1] : {};
+        const tanggal = safeStr(data.tanggal).trim() || formatDateKey(new Date());
+        payload = { ...data, tanggal };
+        break;
+      }
+      case 'saveSetoranBatch':
+        payload = { entries: args[1], sessionClass: safeStr(args[3]).trim() };
+        break;
+      case 'addSantri': {
+        const p = args[1] && typeof args[1] === 'object' ? args[1] : {};
+        payload = {
+          name: safeStr(p.name).trim(), kelas: safeStr(p.kelas).trim(),
+          badge: safeStr(p.badge) || 'Berkembang', pin: safeStr(p.pin).trim(),
+          program: normalizeStudentProgram_(p.program),
+          jenisIqra: safeStr(p.jenisIqra).trim(),
+          jilidIqra: safeStr(p.jilidIqra).trim(),
+          halamanIqra: safeStr(p.halamanIqra).trim(),
+          jenisKelamin: safeStr(p.jenisKelamin).trim(),
+          tanggalLahir: safeStr(p.tanggalLahir).trim(),
+          namaWali: safeStr(p.namaWali).trim(),
+          whatsappWali: safeStr(p.whatsappWali).trim()
+        };
+        break;
+      }
+      case 'addUser': {
+        const p = args[1] && typeof args[1] === 'object' ? args[1] : {};
+        payload = {
+          username: safeStr(p.username).trim(),
+          password: safeStr(p.password),
+          name: safeStr(p.name).trim(),
+          role: safeStr(p.role).trim().toLowerCase(),
+          kelas: safeStr(p.kelas).trim()
+        };
+        break;
+      }
+      default:
+        return null;
+    }
+  } catch (e) {
+    return null;
+  }
+  const fingerprint = makeIdempotencyFingerprint(payload);
   const propertyKey = 'txn_' + config.action + '_' + requestId;
   const stored = PropertiesService.getScriptProperties().getProperty(propertyKey);
   if (!stored) return null;
   let record;
   try { record = JSON.parse(stored); }
   catch (e) { return { state: 'pending', error: 'Catatan transaksi tidak dapat dibaca.' }; }
+
+  // Refuse to recover either pending or completed records for a different request body.
+  if (!record || record.fingerprint !== fingerprint) return null;
   if (record.state === 'pending') return { state: 'pending' };
-  if (record.state === 'completed' || Object.prototype.hasOwnProperty.call(record, 'result')) {
+  if (record.state === 'completed' && Object.prototype.hasOwnProperty.call(record, 'result')) {
     return { state: 'completed', result: record.result };
   }
   return null;
