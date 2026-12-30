@@ -395,14 +395,24 @@ function beginIdempotentAction(action, requestId, payload) {
       props.deleteProperty(propertyKey);
     } else {
       if (record.fingerprint !== fingerprint) throw new Error('ID transaksi ini pernah dipakai untuk data berbeda. Periksa riwayat sebelum mengirim ulang.');
+      if (record.state === 'pending') throw new Error('Transaksi sebelumnya belum memiliki konfirmasi akhir. Jangan kirim ulang dahulu. Periksa riwayat pada menu terkait atau hubungi admin untuk rekonsiliasi.');
       return { enabled: true, cacheHit: true, result: record.result };
     }
   }
   return { enabled: true, cacheHit: false, propertyKey, fingerprint };
 }
+function markIdempotentActionPending(transaction) {
+  if (!transaction || !transaction.enabled || transaction.cacheHit) return;
+  PropertiesService.getScriptProperties().setProperty(transaction.propertyKey, JSON.stringify({
+    fingerprint: transaction.fingerprint, state: 'pending', ts: Date.now()
+  }));
+}
+
 function completeIdempotentAction(transaction, result) {
   if (!transaction || !transaction.enabled || transaction.cacheHit) return;
-  PropertiesService.getScriptProperties().setProperty(transaction.propertyKey, JSON.stringify({ fingerprint: transaction.fingerprint, result, ts: Date.now() }));
+  PropertiesService.getScriptProperties().setProperty(transaction.propertyKey, JSON.stringify({
+    fingerprint: transaction.fingerprint, state: 'completed', result, ts: Date.now()
+  }));
 }
 
 function formatDateKey(d) { return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
@@ -967,6 +977,7 @@ function savePointsMulti(token, studentIds, rulesList, requestId) {
       });
     }
     if (!updated) throw new Error('Santri yang dipilih tidak ditemukan.');
+    markIdempotentActionPending(transaction);
     studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues);
     if (logs.length) logSheet.getRange(logSheet.getLastRow() + 1, 1, logs.length, 5).setValues(logs);
     invalidateStudentDashboardCache_();
@@ -1008,6 +1019,7 @@ function saveCustomPoints(token, ids, amt, note, requestId) {
       updated++;
     }
     if (!updated) throw new Error('Santri yang dipilih tidak ditemukan.');
+    markIdempotentActionPending(transaction);
     studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues);
     logSheet.getRange(logSheet.getLastRow() + 1, 1, logs.length, 5).setValues(logs);
     invalidateStudentDashboardCache_();
@@ -1047,7 +1059,9 @@ function savePointsBatch(token, entries, requestId) {
       if (!Number.isInteger(points) || !activity) throw new Error('Aktivitas dan nilai poin harus diisi dengan benar.');
       pointValues[student.row - 2][0] += points;
       logs.push([now, id, student.name, activity, points]);
-    });    studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues);
+    });
+    markIdempotentActionPending(transaction);
+    studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues);
     logSheet.getRange(logSheet.getLastRow() + 1, 1, logs.length, 5).setValues(logs);
     invalidateCache();
     const result = { success: true, jumlah: logs.length };
@@ -1110,6 +1124,8 @@ function saveSetoranMassal(token, data, requestId) {
     if(!['Lancar','Ada Koreksi','Perlu Ulang','Tidak Lancar'].includes(rating)) throw new Error('Hasil penilaian setoran wajib dipilih: Lancar, Ada Koreksi, atau Perlu Ulang.');
     const rows = ids.map(id => [new Date(), id, names[id], tipe, subTipe, detail, rating, safeStr(data.catatan), tanggal]);
     if (!rows.length) throw new Error('Santri yang dipilih tidak ditemukan.');
+    markIdempotentActionPending(transaction);
+    markIdempotentActionPending(transaction);
     sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 9).setValues(rows);
     invalidateStudentDashboardCache_();
     const result = { success: true, jumlah: rows.length, tanggal };
@@ -1398,6 +1414,7 @@ function addSantri(token, p, requestId) {
     row[cols.birthDate - 1] = safeStr(p.tanggalLahir).trim();
     row[cols.guardianName - 1] = safeStr(p.namaWali).trim();
     row[cols.guardianPhone - 1] = safeStr(p.whatsappWali).trim();
+    markIdempotentActionPending(transaction);
     sheet.appendRow(row);
     invalidateCache();
     const result = { success: true, id, pin };
@@ -1578,6 +1595,7 @@ function addUser(token, payload, requestId) {
     row[headers.indexOf('Nama')] = name;
     row[headers.indexOf('Role')] = role;
     row[headers.indexOf('Kelas')] = kelas;
+    markIdempotentActionPending(transaction);
     sheet.appendRow(row);
     const result = { success: true, username };
     completeIdempotentAction(transaction, result);
