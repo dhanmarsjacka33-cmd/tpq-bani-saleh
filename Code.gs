@@ -1060,8 +1060,8 @@ function saveSetoranMassal(token, data, requestId) {
     }
     const ids = [...new Set(data.studentIds.map(safeInt).filter(Boolean))];
     assertStudentIdsAccess(session, studentMap, ids);
-    const rating=safeStr(data.status).trim()||'Lancar';
-    if(!['Lancar','Ada Koreksi','Perlu Ulang','Tidak Lancar'].includes(rating)) throw new Error('Hasil penilaian setoran tidak valid.');
+    const rating=safeStr(data.status).trim();
+    if(!['Lancar','Ada Koreksi','Perlu Ulang','Tidak Lancar'].includes(rating)) throw new Error('Hasil penilaian setoran wajib dipilih: Lancar, Ada Koreksi, atau Perlu Ulang.');
     const rows = ids.map(id => [new Date(), id, names[id], safeStr(data.tipe), safeStr(data.subTipe), safeStr(data.detail), rating, safeStr(data.catatan), tanggal]);
     if (!rows.length) throw new Error('Santri yang dipilih tidak ditemukan.');
     sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 9).setValues(rows);
