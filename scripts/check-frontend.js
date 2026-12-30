@@ -520,7 +520,7 @@ if(!individualView.includes('Belum dinilai')||
   throw new Error('UI setoran individual harus menampilkan penilaian Belum Dinilai dan mencegah simpan jika kosong.');
 }
 const massalViewStart=appScript.indexOf('function viewSetoran(fS) {');
-const massalViewEnd=appScript.indexOf('\nfunction viewRekap()',massalViewStart);
+const massalViewEnd=appScript.indexOf('\nfunction viewRekap(fS)',massalViewStart);
 const massalView=appScript.slice(massalViewStart,massalViewEnd);
 if(!massalView.includes('const ayatMax = d.surah')||
    massalView.includes('ayatOptsStart')||
