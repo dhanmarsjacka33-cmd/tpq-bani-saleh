@@ -1142,7 +1142,7 @@ function viewDashboard(fS) {
     const attendance = d.statusCounts || {};
     const programs = overview.distribusiProgram || [];
     const iqra = overview.distribusiIqra || [];
-    const activeCount = Number(overview.totalAktif) || S.students.length;
+    const activeCount = overview.totalAktif === undefined ? S.students.length : Number(overview.totalAktif) || 0;
     const inactiveCount = Number.isFinite(Number(overview.totalNonaktif)) ? Number(overview.totalNonaktif) : '—';
     const programRows = programs.map(item => '<div class="app-admin-breakdown-row"><span>' + esc(item.program) + '</span><b>' + (Number(item.jumlah) || 0) + '</b></div>').join('');
     const iqraRows = iqra.map(item => '<div class="app-admin-iqra-row"><span>' + esc(item.jenisIqra) + ' · ' + esc(item.jilid === '—' ? 'Jilid belum diatur' : 'Jilid ' + item.jilid) + '</span><b>' + (Number(item.jumlah) || 0) + '</b></div>').join('');
