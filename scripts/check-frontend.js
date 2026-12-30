@@ -906,7 +906,8 @@ if(attendanceReaderStart<0||
    !backend.includes('readAttendanceRowsForDate_(attendanceSheet,dateKey,3,4)')) {
   throw new Error('Pembacaan presensi harian harus mencari tanggal dahulu dan hanya membaca blok detail yang cocok.');
 }
-const attendanceReader=new Function('sheet','dateKey','dataStartColumn','dataWidth','safeStr','formatDateKey',attendanceReaderSource+'\nreturn readAttendanceRowsForDate_;');
+const attendanceReaderFactory=new Function('safeStr','formatDateKey',attendanceReaderSource+'\nreturn readAttendanceRowsForDate_;');
+const attendanceReader=attendanceReaderFactory(value=>String(value==null?'':value),value=>value instanceof Date?value.toISOString().slice(0,10):String(value).slice(0,10));
 const attendanceRows=[
   ['ts1','2026-12-29',11,'A','K1','Hadir','-','G1'],
   ['ts2','2026-12-30',12,'B','K1','Izin','izin','G1'],
@@ -925,7 +926,7 @@ const fakeAttendanceSheet={
     }};
   }
 };
-const readMatchingAttendance=attendanceReader(fakeAttendanceSheet,'2026-12-30',3,5,value=>String(value==null?'':value),value=>value instanceof Date?value.toISOString().slice(0,10):String(value).slice(0,10));
+const readMatchingAttendance=attendanceReader(fakeAttendanceSheet,'2026-12-30',3,5);
 if(readMatchingAttendance.map(row=>row[0]).join(',')!=='12,13,15'||
    readCalls.length!==3||
    readCalls[0].col!==2||readCalls[0].width!==1||
