@@ -1385,7 +1385,7 @@ function addSantri(token, p, requestId) {
     sheet.appendRow(row);
     invalidateCache();
     const result = { success: true, id, pin };
-    completeIdempotentAction(transaction, result);
+    completeIdempotentAction(transaction, { success: true, id });
     return result;
   });
 }
