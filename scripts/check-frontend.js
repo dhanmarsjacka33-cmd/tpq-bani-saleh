@@ -1226,24 +1226,24 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
   if(htmlBytes>250000||cssBytes>90000) {
     throw new Error('Initial frontend payload melewati budget source: HTML '+htmlBytes+' byte, CSS '+cssBytes+' byte.');
   }
-  if(/<script\\b[^>]*\\bsrc\\s*=/i.test(html)||
-     /tailwindcss\\.com|cdn\\.jsdelivr\\.net|unpkg\\.com|fonts\\.googleapis\\.com/i.test(html+'\\n'+css)||
-     /@import\\s+(?:url\\()?\\s*['"]?https?:/i.test(css)) {
+  if(/<script\b[^>]*\bsrc\s*=/i.test(html)||
+     /tailwindcss\.com|cdn\.jsdelivr\.net|unpkg\.com|fonts\.googleapis\.com/i.test(html+'\n'+css)||
+     /@import\s+(?:url\()?\s*['"]?https?:/i.test(css)) {
     throw new Error('Runtime UI harus tetap memakai aset lokal; jangan menambahkan CDN CSS/JavaScript yang memperlambat initial load.');
   }
-  if(!/<html[^>]*\\blang=["']id["']/i.test(html)||
+  if(!/<html[^>]*\blang=["']id["']/i.test(html)||
      !/<meta[^>]*name=["']viewport["'][^>]*content=["'][^"']*width=device-width/i.test(html)) {
     throw new Error('Dokumen harus mempertahankan bahasa Indonesia dan viewport responsif mobile.');
   }
 
-  const stylesheetRefs=[...html.matchAll(/<link[^>]*href=["']([^"']*styles\\.css(?:\\?[^"']*)?)["'][^>]*>/gi)].map(match=>match[1]);
+  const stylesheetRefs=[...html.matchAll(/<link[^>]*href=["']([^"']*styles\.css(?:\?[^"']*)?)["'][^>]*>/gi)].map(match=>match[1]);
   if(stylesheetRefs.length!==1) throw new Error('Aplikasi harus memakai satu stylesheet lokal untuk menjaga urutan dan cache yang konsisten.');
-  const versionMatch=stylesheetRefs[0].match(/[?&]v=(\\d+)/);
-  const cacheMatch=serviceWorker.match(/const CACHE_NAME = ['"]tpq-bani-saleh-v(\\d+)['"]/);
+  const versionMatch=stylesheetRefs[0].match(/[?&]v=(\d+)/);
+  const cacheMatch=serviceWorker.match(/const CACHE_NAME = ['"]tpq-bani-saleh-v(\d+)['"]/);
   if(!versionMatch||!cacheMatch||versionMatch[1]!==cacheMatch[1]) {
     throw new Error('Versi stylesheet index.html harus sama dengan versi cache service worker.');
   }
-  const shellMatch=serviceWorker.match(/const APP_SHELL = \\[(.*?)\\];/s);
+  const shellMatch=serviceWorker.match(/const APP_SHELL = \[(.*?)\];/s);
   const shellSource=shellMatch?shellMatch[1]:'';
   if(!shellSource.includes("'./'")||
      !shellSource.includes("'./index.html'")||
@@ -1268,7 +1268,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
      !Array.isArray(manifest.shortcuts)||manifest.shortcuts.length<2) {
     throw new Error('Manifest harus memiliki identitas installable, dua ukuran ikon, dan pintasan inti.');
   }
-  if(!/register\\(['"]\\.\\/sw\\.js['"]\\)/.test(appScript)) {
+  if(!/register\(['"]\.\/sw\.js['"]\)/.test(appScript)) {
     throw new Error('Frontend harus mendaftarkan service worker lokal.');
   }
 }
