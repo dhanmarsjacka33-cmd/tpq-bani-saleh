@@ -1670,3 +1670,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 .app-student-teacher-note b{display:block;color:var(--tpq-text-secondary);font-size:12px;margin-bottom:5px}
 .app-student-teacher-note p{font-size:13px;line-height:1.55;color:var(--tpq-text-strong);overflow-wrap:anywhere}
+
+.app-student-loading{
+  padding:12px 14px;border:1px dashed var(--tpq-border);border-radius:12px;
+  background:var(--tpq-surface-soft);color:var(--tpq-text-secondary);
+  font-size:13px;font-weight:700
+}
