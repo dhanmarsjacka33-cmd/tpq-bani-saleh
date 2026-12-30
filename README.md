@@ -167,3 +167,12 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 - Beranda menonjolkan tindakan utama dan tindak lanjut guru, bukan papan peringkat atau angka yang tidak membantu keputusan belajar.
 - Ukuran target sentuh, fokus keyboard, kontras tema gelap, dan tata letak layar kecil diperjelas.
 - Perubahan ini hanya pada lapisan presentasi; endpoint GAS, model data, dan riwayat santri tidak diubah.
+
+
+## Integritas materi setoran Iqra (Desember 2026)
+
+- Pada Setoran massal, daftar santri dibatasi berdasarkan Program Iqra, jenis buku, dan jilid yang dipilih. Pilihan yang tidak terlihat karena pencarian tetap dapat disimpan selama masih cocok dengan kelas dan materi aktif.
+- Pada Setoran individual, jenis buku dan jilid Iqra berasal dari profil santri; guru cukup mengisi detail halaman. Penempatan yang belum lengkap ditandai dan tidak dapat disimpan sebagai setoran Iqra.
+- Backend memvalidasi jenis buku dan jilid terhadap profil SANTRI pada endpoint Setoran massal maupun batch. Validasi ini tidak mengubah format log, sheet, atau ID santri.
+- Semua mode Setoran dimulai dengan status **Belum dinilai**. Setiap santri harus memiliki hasil eksplisit Lancar, Ada Koreksi, atau Perlu Ulang sebelum disimpan.
+- PWA shell diperbarui ke tpq-bani-saleh-v20 agar frontend dan stylesheet berversi tetap sinkron.
