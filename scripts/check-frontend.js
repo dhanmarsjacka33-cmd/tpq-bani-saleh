@@ -369,8 +369,6 @@ for (const token of ['--tpq-page:', '--tpq-surface:', '--tpq-text-strong:', '--t
   if (!css.includes(token)) throw new Error('Required semantic theme token/component missing: ' + token);
 }
 new Function(backend);
-
-new Function(backend);
 const updateSantriStart=backend.indexOf('function updateSantri(token, id, p) {');
 const updateSantriEnd=backend.indexOf('\nfunction deleteSantri(',updateSantriStart);
 const updateSantriSource=backend.slice(updateSantriStart,updateSantriEnd);
@@ -412,12 +410,13 @@ const overview=buildAdminSummary([
   {id:2,status:'Aktif',kelas:'Iqra Pagi',program:'Iqra',jenisIqra:'Iqra Hijau',jilidIqra:'3'},
   {id:3,status:'Aktif',kelas:'Tahsin A',program:'Tahsin'},
   {id:4,status:'Nonaktif',kelas:'Tahsin A',program:'Tahsin'},
-  {id:5,status:'Aktif',kelas:'',program:''}
+  {id:5,status:'Aktif',kelas:'',program:''},
+  {id:6,status:'Aktif',kelas:'Iqra Siang',program:'Iqra'}
 ]);
-if(overview.totalAktif!==4||overview.totalNonaktif!==1||overview.totalKelompok!==2||
-   overview.distribusiProgram.find(item=>item.program==='Iqra')?.jumlah!==2||
-   overview.distribusiIqra.length!==2||overview.kualitasData.tanpaKelas!==1||
-   overview.kualitasData.tanpaProgram!==1||overview.kualitasData.iqraBelumLengkap!==0) {
+if(overview.totalAktif!==5||overview.totalNonaktif!==1||overview.totalKelompok!==3||
+   overview.distribusiProgram.find(item=>item.program==='Iqra')?.jumlah!==3||
+   overview.distribusiIqra.length!==3||overview.kualitasData.tanpaKelas!==1||
+   overview.kualitasData.tanpaProgram!==1||overview.kualitasData.iqraBelumLengkap!==1) {
   throw new Error('Ringkasan admin harus menghitung status, program, kelompok, dan penempatan Iqra dari data terstruktur.');
 }
 const adminInitialStart=backend.indexOf('function getInitialData(token) {');
