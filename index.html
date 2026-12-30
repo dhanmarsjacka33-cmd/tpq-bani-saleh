@@ -304,7 +304,7 @@
   }
 
 </style>
-<link rel="stylesheet" href="./styles.css?v=29">
+<link rel="stylesheet" href="./styles.css?v=30">
 </head>
 <body>
 <div id="app">
@@ -711,7 +711,9 @@ async function submitPoin() {
   const recipientPreview = recipientNames.length <= 8
     ? recipientNames.map(name => '• ' + name).join('\n')
     : recipientNames.slice(0, 8).map(name => '• ' + name).join('\n') + '\n… dan ' + (recipientNames.length - 8) + ' santri lainnya';
-  const confirmation = 'Berikan ' + pointLabel + ' poin untuk "' + activityLabel + '" kepada ' + studentIds.length + ' santri?\n\nPenerima:\n' + recipientPreview + '\n\nLanjutkan?';
+  const totalChange=pointsPerStudent*studentIds.length;
+  const totalLabel=(totalChange>0?'+':'')+totalChange+' poin';
+  const confirmation = 'Berikan ' + pointLabel + ' poin per santri untuk "' + activityLabel + '" kepada ' + studentIds.length + ' santri?\nTotal perubahan saldo: ' + totalLabel + '\n\nPenerima:\n' + recipientPreview + '\n\nLanjutkan?';
   if (!confirm(confirmation)) return;
 
   // Lock the form before the asynchronous fingerprint step. This closes the
@@ -1392,20 +1394,49 @@ function togglePointStudent(id) {
   }
   renderMainOnly();
 }
-function selectPointStudents(mode) {
-  if(S.submitting) return;
-  const students = getFilteredStudents();
-  if (mode === 'present') {
-    const present = new Set(getHadirIds().map(Number));
-    const ids = students.filter(student => present.has(Number(student.id))).map(student => Number(student.id));
-    if (!ids.length) return showToast('Belum ada data santri hadir hari ini pada kelas/filter ini.', 'warn');
-    S.selectedStudents = [...new Set(ids)];
-  } else if (mode === 'all') {
-    S.selectedStudents = students.map(student => Number(student.id));
-  } else {
-    S.selectedStudents = [];
-  }
+function syncPointSelectionScope(showNotice) {
+  const allowed=new Set(getPointEligibleStudents().map(student=>Number(student.id)));
+  const current=Array.isArray(S.selectedStudents)?S.selectedStudents:[];
+  const kept=[...new Set(current.map(Number).filter(id=>Number.isSafeInteger(id)&&id>0&&allowed.has(id)))];
+  const removed=current.length-kept.length;
+  S.selectedStudents=kept;
+  if(removed&&showNotice!==false)showToast(removed+' penerima dikeluarkan karena berada di luar kelas yang dipilih.','warn');
+  return removed;
+}
+function updatePointRecipientSelection(candidateIds,mode) {
+  if(S.submitting)return;
+  const allowed=new Set(getPointEligibleStudents().map(student=>Number(student.id)));
+  const next=new Set(mode==='replace'?[]:(S.selectedStudents||[]).map(Number).filter(id=>Number.isSafeInteger(id)&&id>0&&allowed.has(id)));
+  (Array.isArray(candidateIds)?candidateIds:[]).forEach(value=>{const id=Number(value);if(Number.isSafeInteger(id)&&id>0&&allowed.has(id))next.add(id);});
+  S.selectedStudents=[...next];renderMainOnly();
+}
+function clearVisiblePointStudents() {
+  if(S.submitting)return;
+  const rows=getFilteredStudents(),pageSize=25;
+  const visible=rows.slice((Number(S.poinPage)||0)*pageSize,(Number(S.poinPage)||0)*pageSize+pageSize);
+  const remove=new Set(visible.map(student=>Number(student.id)));
+  S.selectedStudents=(S.selectedStudents||[]).map(Number).filter(id=>!remove.has(id));
   renderMainOnly();
+}
+async async function selectPointStudents(mode) {
+  if(S.submitting)return;
+  if(mode==='clearAll') { S.selectedStudents=[];renderMainOnly();return; }
+  if(mode==='clearVisible') { clearVisiblePointStudents();return; }
+  if(mode==='all'||mode==='replaceAll') {
+    updatePointRecipientSelection(getFilteredStudents().map(student=>Number(student.id)),mode==='replaceAll'?'replace':'add');
+    return;
+  }
+  if(mode==='present'||mode==='replacePresent') {
+    const scope=JSON.stringify([String(S.filterKelas||''),String(S.searchTerm||'')]);
+    let rows;
+    try { rows=await loadTodayAttendance(false); }
+    catch(error) { showToast('Tidak dapat memastikan presensi hari ini: '+(error.message||'koneksi bermasalah'),'error');return; }
+    if(scope!==JSON.stringify([String(S.filterKelas||''),String(S.searchTerm||'')])) return showToast('Filter kelas atau pencarian berubah saat presensi dimuat. Ulangi tombol Hadir hari ini.','warn');
+    const present=new Set(getTodayHadirIds());
+    const ids=getFilteredStudents().filter(student=>present.has(Number(student.id))).map(student=>Number(student.id));
+    if(!ids.length) return showToast('Belum ada santri yang tercatat Hadir hari ini pada kelas/filter ini.','warn');
+    updatePointRecipientSelection(ids,mode==='replacePresent'?'replace':'add');
+  }
 }
 function selectPointRule(id) {
   if(S.submitting) return;
@@ -1446,11 +1477,15 @@ function viewPoin(fS) {
   const eligibleIds = new Set(getPointEligibleStudents().map(student => String(student.id)));
   S.selectedStudents = (S.selectedStudents || []).filter(id => eligibleIds.has(String(id)));
   const selectedCount = S.selectedStudents.length;
+  const selectedPointNames=S.selectedStudents.map(id=>S.students.find(student=>Number(student.id)===Number(id))?.name).filter(Boolean);
+  const selectedPointPreview=selectedPointNames.length?selectedPointNames.slice(0,8).map(name=>esc(name)).join(', ')+(selectedPointNames.length>8?' dan '+(selectedPointNames.length-8)+' lainnya':''):'Belum ada penerima dipilih';
   const chosenId = Object.keys(S.selectedRules || {})[0] || '';
   const chosenRule = S.rules.find(rule => String(rule.id) === String(chosenId));
   const multiplier = chosenRule && chosenRule.isMultiplier ? Math.max(1, Number(S.selectedRules[chosenId]) || 1) : 1;
   const amount = S.poinTab === 'custom' ? Number(S.customAmount) : chosenRule ? Number(chosenRule.points) * multiplier : 0;
   const amountLabel = Number.isFinite(amount) && amount !== 0 ? (amount > 0 ? '+' : '') + amount + ' poin' : 'Poin belum dipilih';
+  const totalAmount=Number.isFinite(amount)?amount*selectedCount:0;
+  const totalAmountLabel=Number.isFinite(totalAmount)&&totalAmount!==0?(totalAmount>0?'+':'')+totalAmount+' poin':'—';
   const positiveRules = S.rules.filter(rule => Number(rule.points) > 0).sort((a,b) => Number(b.points)-Number(a.points));
   const negativeRules = S.rules.filter(rule => Number(rule.points) < 0).sort((a,b) => Number(a.points)-Number(b.points));
   const ruleButton = rule => {
@@ -1478,12 +1513,12 @@ function viewPoin(fS) {
         : customPanel) +
     '</section>' +
     '<section class="app-panel"><div class="app-section-heading"><div><h3>2. Pilih penerima</h3><p>' + selectedCount + ' santri dipilih. pilihan tetap tersimpan saat pencarian diubah dan tetap dibatasi kelas aktif.</p></div></div>' +
-      '<div class="app-point-shortcuts"><button type="button" '+(S.submitting?'disabled':'')+' onclick="selectPointStudents(\'present\')">Hadir hari ini</button><button type="button" '+(S.submitting?'disabled':'')+' onclick="selectPointStudents(\'all\')">Pilih semua hasil</button><button type="button" '+(S.submitting?'disabled':'')+' onclick="selectPointStudents(\'clear\')">Kosongkan</button></div>' +
+      '<div class="app-point-shortcuts"><button type="button" '+(S.submitting?'disabled':'')+' onclick="selectPointStudents(\'present\')">Tambah Hadir hari ini</button><button type="button" '+(S.submitting?'disabled':'')+' onclick="selectPointStudents(\'all\')">Tambah semua hasil</button><button type="button" '+(S.submitting?'disabled':'')+' onclick="selectPointStudents(\'replacePresent\')">Ganti dengan Hadir hari ini</button><button type="button" '+(S.submitting?'disabled':'')+' onclick="selectPointStudents(\'replaceAll\')">Ganti dengan hasil filter</button><button type="button" '+(S.submitting?'disabled':'')+' onclick="selectPointStudents(\'clearVisible\')">Kosongkan halaman ini</button><button type="button" '+(S.submitting?'disabled':'')+' onclick="selectPointStudents(\'clearAll\')">Kosongkan semua penerima</button></div><div class="app-point-selected-preview"><b>'+selectedCount+' penerima dipilih</b><p>'+selectedPointPreview+'</p></div>' +
       rosterPager(fS.length, 'poinPage', pageSize) +
       '<div class="app-point-roster" data-scroll="poin-roster">' + (roster || '<div class="app-empty-state">Tidak ada santri pada filter ini.</div>') + '</div>' +
       rosterPager(fS.length, 'poinPage', pageSize) +
     '</section>' +
-    '<div class="app-point-sticky"><div><small>Per santri</small><b>' + amountLabel + '</b><small>' + selectedCount + ' penerima</small></div><button type="button" onclick="submitPoin()" ' + (!selectedCount || amount === 0 || !Number.isInteger(amount) || S.submitting ? 'disabled' : '') + '>' + (S.submitting ? 'Menyimpan…' : 'Berikan poin') + '</button></div>' +
+    '<div class="app-point-sticky"><div><small>Per santri</small><b>' + amountLabel + '</b><small>Total perubahan · ' + totalAmountLabel + '</small><small>' + selectedCount + ' penerima</small></div><button type="button" onclick="submitPoin()" ' + (!selectedCount || amount === 0 || !Number.isInteger(amount) || S.submitting ? 'disabled' : '') + '>' + (S.submitting ? 'Menyimpan…' : 'Berikan poin') + '</button></div>' +
   '</div>';
 }
 
@@ -2982,6 +3017,7 @@ function changeClassFilter(nextClass) {
   }
   S.filterKelas=nextClass;
   syncSetoranMassalSelection(true);
+  syncPointSelectionScope(true);
   syncIndividualSetoranSelectionScope(true);
   if(S.view==='progres') {
     const selectedProgressStudent=S.students.find(student=>String(student.id)===String(S.progressStudent));
