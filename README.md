@@ -185,3 +185,7 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 - Browser menghitung fingerprint payload transaksi menggunakan Web Crypto SHA-256. localStorage hanya menyimpan request ID dan hash, bukan JSON berisi PIN/password. Fingerprint versi lama yang masih berupa JSON dimigrasikan ketika request identik dicoba ulang.
 - Respons idempotensi pembuatan santri hanya menyimpan status dan ID di Script Properties. PIN sementara hanya dikirim pada respons pertama. Bila respons pertama hilang dan retry memakai hasil cache, aplikasi membuka Edit Profil agar admin dapat menetapkan PIN baru.
 - Direktori, akun, dan laporan kini memiliki indikator loading/error serta aksi coba lagi; mutasi mengunci tombol terkait dan menunggu konfirmasi server.
+
+- Sebelum setiap penulisan Poin/Setoran/pembuatan, backend menyimpan penanda `pending`; setelah semua penulisan berhasil penanda berubah menjadi `completed`.
+- Retry terhadap transaksi `pending` ditolak untuk mencegah transaksi ganda. Penanda pending tidak dihapus otomatis oleh housekeeping TTL, karena hasil mutasi yang belum pasti harus direkonsiliasi dahulu.
+- Bila muncul pesan transaksi belum memiliki konfirmasi akhir, jangan menekan simpan berulang. Admin perlu memeriksa log/roster terkait dan meminta bantuan pengelola Apps Script untuk rekonsiliasi sebelum penanda transaksi dibersihkan.
