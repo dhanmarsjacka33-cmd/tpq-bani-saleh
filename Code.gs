@@ -105,6 +105,25 @@ function ensureColumn(sheet, header) {
   sheet.getRange(1, col).setValue(header);
   return col;
 }
+
+// Resolve several headers with one read and append any missing headers in one write.
+function ensureColumns_(sheet, requiredHeaders) {
+  const lastCol=Math.max(1,sheet.getLastColumn());
+  const headers=sheet.getRange(1,1,1,lastCol).getValues()[0].map(safeStr);
+  const columns={};
+  const missing=[];
+  (requiredHeaders||[]).forEach(header=>{
+    const name=safeStr(header);
+    const found=headers.indexOf(name);
+    if(found>=0) columns[name]=found+1;
+    else if(!Object.prototype.hasOwnProperty.call(columns,name)) {
+      columns[name]=lastCol+missing.length+1;
+      missing.push(name);
+    }
+  });
+  if(missing.length) sheet.getRange(1,lastCol+1,1,missing.length).setValues([missing]);
+  return columns;
+}
 function getHeaderIndexFromData_(data, sheet, header) {
   const headers=data&&data.length&&Array.isArray(data[0])?data[0].map(safeStr):[];
   const found=headers.indexOf(header);
@@ -135,47 +154,34 @@ function invalidateStudentDashboardCache_() {
     props.deleteProperty(DASHBOARD_SCOPE_INDEX_KEY);
   }
 }
+const SANTRI_SCHEMA_HEADERS_ = [
+  'Status','Tanggal_Masuk','Tanggal_Nonaktif','Alasan_Nonaktif','Program',
+  'Jenis_Kelamin','Tanggal_Lahir','Nama_Wali','WhatsApp_Wali',
+  'Jenis_Iqra','Jilid_Iqra','Halaman_Iqra'
+];
+function mapSantriColumns_(columns) {
+  return {
+    status:columns.Status, masuk:columns.Tanggal_Masuk,
+    nonaktif:columns.Tanggal_Nonaktif, alasan:columns.Alasan_Nonaktif,
+    program:columns.Program, gender:columns.Jenis_Kelamin,
+    birthDate:columns.Tanggal_Lahir, guardianName:columns.Nama_Wali,
+    guardianPhone:columns.WhatsApp_Wali, iqraType:columns.Jenis_Iqra,
+    iqraLevel:columns.Jilid_Iqra, iqraPage:columns.Halaman_Iqra
+  };
+}
 function ensureAppSchema() {
   const ss = SpreadsheetApp.openById(getSpreadsheetId_());
   const santri = ss.getSheetByName('SANTRI');
   const users = ss.getSheetByName('USERS');
   const setoran = ss.getSheetByName('LOG_SETORAN');
-  if (santri) {
-    ensureColumn(santri, 'Status');
-    ensureColumn(santri, 'Tanggal_Masuk');
-    ensureColumn(santri, 'Tanggal_Nonaktif');
-    ensureColumn(santri, 'Alasan_Nonaktif');
-    ensureColumn(santri, 'Program');
-    ensureColumn(santri, 'Jenis_Kelamin');
-    ensureColumn(santri, 'Tanggal_Lahir');
-    ensureColumn(santri, 'Nama_Wali');
-    ensureColumn(santri, 'WhatsApp_Wali');
-    ensureColumn(santri, 'Jenis_Iqra');
-    ensureColumn(santri, 'Jilid_Iqra');
-    ensureColumn(santri, 'Halaman_Iqra');
-  }
-  if (users) {
-    ensureColumn(users, 'Role');
-    ensureColumn(users, 'Kelas');
-  }
+  const santriCols=santri?mapSantriColumns_(ensureColumns_(santri,SANTRI_SCHEMA_HEADERS_)):null;
+  if (users) ensureColumns_(users,['Role','Kelas']);
   if (setoran) ensureColumn(setoran, 'Tanggal_Kegiatan');
+  return {santri:santriCols};
 }
 function santriColumns() {
   const sheet = getSheetOrThrow('SANTRI');
-  return {
-    status: ensureColumn(sheet, 'Status'),
-    masuk: ensureColumn(sheet, 'Tanggal_Masuk'),
-    nonaktif: ensureColumn(sheet, 'Tanggal_Nonaktif'),
-    alasan: ensureColumn(sheet, 'Alasan_Nonaktif'),
-    program: ensureColumn(sheet, 'Program'),
-    gender: ensureColumn(sheet, 'Jenis_Kelamin'),
-    birthDate: ensureColumn(sheet, 'Tanggal_Lahir'),
-    guardianName: ensureColumn(sheet, 'Nama_Wali'),
-    guardianPhone: ensureColumn(sheet, 'WhatsApp_Wali'),
-    iqraType: ensureColumn(sheet, 'Jenis_Iqra'),
-    iqraLevel: ensureColumn(sheet, 'Jilid_Iqra'),
-    iqraPage: ensureColumn(sheet, 'Halaman_Iqra')
-  };
+  return mapSantriColumns_(ensureColumns_(sheet,SANTRI_SCHEMA_HEADERS_));
 }
 function sessionDateKey(value, fallback) {
   if (value instanceof Date && !isNaN(value.getTime())) return formatDateKey(value);
@@ -257,9 +263,9 @@ function assertStudentIdsAccess(session, studentMap, ids) {
     assertStudentAccess(session, student);
   });
 }
-function getAllStudentRecords() {
+function getAllStudentRecords(columns) {
   const sheet = getSheetOrThrow('SANTRI');
-  const cols = santriColumns();
+  const cols = columns || santriColumns();
   const values = sheet.getDataRange().getValues();
   const result = [];
   for (let i = 1; i < values.length; i++) {
@@ -561,13 +567,13 @@ function buildAdminRosterSummary_(allStudents) {
 
 function getInitialData(token) {
   const session = verifyStaffSession(token);
-  ensureAppSchema();
+  const schema = ensureAppSchema();
   const cache = CacheService.getScriptCache();
   const cached = cache.get(INITIAL_DATA_CACHE_KEY);
   let base;
   if (cached) base = JSON.parse(cached);
   else {
-    const allStudents = getAllStudentRecords();
+    const allStudents = getAllStudentRecords(schema && schema.santri);
     const students = allStudents.filter(student => safeStr(student.status).trim().toLowerCase() !== 'nonaktif');
     const studentIds = {};
     students.forEach(student => studentIds[student.id] = true);
