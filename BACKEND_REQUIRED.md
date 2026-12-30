@@ -89,3 +89,18 @@ Backend memperluas sheet `SANTRI` dengan kolom `Jenis_Iqra`, `Jilid_Iqra`, dan `
 Nilai Program harus berisi Iqra agar penempatan Iqra dapat diisi. Jenis buku yang diterima: Iqra Hitam atau Iqra Hijau; jilid: 1 sampai 6; halaman: angka positif. Pengelompokan tidak lagi menebak program dari teks kelas/halaqah. Perubahan jilid harus disimpan secara eksplisit oleh admin; tidak ada kenaikan otomatis dari satu log setoran.
 
 Setelah mengganti backend dan deploy versi baru, panggilan data awal menambahkan kolom bila belum tersedia. Buat salinan spreadsheet terlebih dahulu, lalu periksa struktur kolom dan lakukan uji di salinan: tambah/edit profil, simpan jenis buku dan level, filter tiap jilid, cek akses guru, arsip dan pemulihan. Tidak ada migrasi massal otomatis atas santri lama karena nama kelas dan Program lama tidak dapat dijadikan bukti pasti tentang level Iqra setiap santri.
+
+
+## Validasi server untuk materi Iqra pada Setoran
+
+Endpoint saveSetoranMassal dan saveSetoranBatch membaca penempatan Iqra santri dari sheet SANTRI dan memverifikasi:
+- Program santri adalah Iqra.
+- Jenis buku pada materi sesuai dengan Jenis_Iqra.
+- Jilid pada detail setoran sesuai dengan Jilid_Iqra.
+- Detail harus menyertakan halaman dengan format Jilid N, Hal M.
+
+Validasi hanya berjalan untuk materi Iqra Hitam/Iqra Hijau; log historis tidak diubah. Materi yang tidak cocok ditolak sebelum LOG_SETORAN ditulis.
+
+Form Setoran individual mengikuti jenis buku/jilid dari profil. Jika penempatan belum lengkap, guru harus melengkapi profil terlebih dahulu atau memilih jenis materi lain yang memang sesuai untuk santri tersebut.
+
+Update profil, akun, arsip, dan pemulihan memakai satu operasi setValues per baris untuk rentang kolom yang mencakup field yang diubah. Nilai sela disalin dari snapshot baris yang sama agar field yang tidak diedit tetap terjaga.
