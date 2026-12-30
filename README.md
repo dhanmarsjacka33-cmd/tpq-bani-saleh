@@ -175,4 +175,13 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 - Pada Setoran individual, jenis buku dan jilid Iqra berasal dari profil santri; guru cukup mengisi detail halaman. Penempatan yang belum lengkap ditandai dan tidak dapat disimpan sebagai setoran Iqra.
 - Backend memvalidasi jenis buku dan jilid terhadap profil SANTRI pada endpoint Setoran massal maupun batch. Validasi ini tidak mengubah format log, sheet, atau ID santri.
 - Semua mode Setoran dimulai dengan status **Belum dinilai**. Setiap santri harus memiliki hasil eksplisit Lancar, Ada Koreksi, atau Perlu Ulang sebelum disimpan.
-- PWA shell diperbarui ke tpq-bani-saleh-v20 agar frontend dan stylesheet berversi tetap sinkron.
+- PWA shell diperbarui ke tpq-bani-saleh-v21 agar frontend dan stylesheet berversi tetap sinkron.
+
+## Keamanan retry transaksi dan status operasional (Desember 2026)
+
+- Simpan presensi memeriksa success: true dari server sebelum menampilkan konfirmasi berhasil. Presensi bersifat upsert per tanggal–santri sehingga retry tidak menambah baris kehadiran baru.
+- Penyimpanan Poin dan Setoran tetap memakai request ID idempotensi; kunci baru dibersihkan hanya setelah server mengonfirmasi keberhasilan.
+- Pembuatan santri dan akun sekarang juga memakai request ID idempotensi di backend. Retry payload identik mengembalikan ID hasil pertama, bukan membuat baris baru.
+- Browser menghitung fingerprint payload transaksi menggunakan Web Crypto SHA-256. localStorage hanya menyimpan request ID dan hash, bukan JSON berisi PIN/password. Fingerprint versi lama yang masih berupa JSON dimigrasikan ketika request identik dicoba ulang.
+- Respons idempotensi pembuatan santri hanya menyimpan status dan ID di Script Properties. PIN sementara hanya dikirim pada respons pertama. Bila respons pertama hilang dan retry memakai hasil cache, aplikasi membuka Edit Profil agar admin dapat menetapkan PIN baru.
+- Direktori, akun, dan laporan kini memiliki indikator loading/error serta aksi coba lagi; mutasi mengunci tombol terkait dan menunggu konfirmasi server.
