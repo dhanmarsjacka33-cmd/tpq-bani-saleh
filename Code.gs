@@ -582,14 +582,14 @@ function getInitialData(token) {
   return { students, pointRules: base.pointRules };
 }
 
-function getDashboardData(token) {
+function getDashboardData(token, initialData) {
   const session = verifyStaffSession(token);
   const cache = CacheService.getScriptCache();
   const cacheKey = getDashboardScopeCacheKey_(session);
   const cached = cache.get(cacheKey);
   if (cached) return JSON.parse(cached);
 
-  const initial = getInitialData(token);
+  const initial = initialData || getInitialData(token);
   const students = initial.students || [];
   const dateKey = formatDateKey(new Date());
   const attendanceSheet=getSheetOrThrow('LOG_KEHADIRAN');
@@ -645,9 +645,8 @@ function getDashboardData(token) {
 
 
 function getHomeData(token) {
-  verifyStaffSession(token);
   const initial = getInitialData(token);
-  const dashboard = getDashboardData(token);
+  const dashboard = getDashboardData(token, initial);
   return { initial, dashboard };
 }
 
