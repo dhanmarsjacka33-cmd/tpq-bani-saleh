@@ -1936,13 +1936,22 @@ async function saveSantri() {
     } else {
       const requestId=idempotencyKey('santri_add',p);
       const result=await api('addSantri',p,requestId);
-      if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penambahan santri.');
+      if(!result||result.success!==true||!result.id) throw new Error('Server belum mengonfirmasi penambahan santri.');
       clearIdempotencyKey('santri_add');
       S.createdSantriPin=result.pin||'';
-      showToast('Santri ditambahkan. Simpan PIN sementara yang tampil di atas daftar.','success');
+      S.editingSantri=null; S.santriTab='aktif';
+      await loadData();
+      if(result.pin) {
+        showToast('Santri ditambahkan. Simpan PIN sementara yang tampil di atas daftar.','success');
+      } else {
+        openStudentEditor(result.id);
+        showToast('Santri sudah berhasil dibuat sebelumnya. Tetapkan PIN baru melalui Edit Profil.','info');
+      }
     }
-    S.editingSantri=null; S.santriTab='aktif';
-    await loadData();
+    if(p.id) {
+      S.editingSantri=null; S.santriTab='aktif';
+      await loadData();
+    }
   } catch(e) {
     showToast(e.message||'Profil santri gagal disimpan.','error');
   } finally {
