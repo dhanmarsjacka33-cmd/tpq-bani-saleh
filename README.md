@@ -55,6 +55,7 @@ Antarmuka memakai pola aplikasi kelas yang mudah dipindai: identitas kelas jelas
 ## Kecepatan dan keamanan
 
 - Penyimpanan presensi mengindeks tanggal melalui dua kolom ringan, lalu membaca detail hanya pada baris yang sesuai dengan tanggal sesi. Pembaruan poin otomatis hanya menulis saldo santri yang berubah, dikelompokkan per rentang baris berurutan.
+- Transaksi Poin membaca kolom inti SANTRI saja (ID, nama, saldo, kelas, status). Saldo penerima diperbarui dalam rentang berurutan; bila penerima tersebar di banyak baris, backend memakai satu penulisan batch dari snapshot yang telah dibaca agar tidak menambah puluhan pemanggilan Spreadsheet.
 
 
 - Tailwind Play CDN runtime dihapus; utilitas CSS dipaketkan lokal di `styles.css`.
