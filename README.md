@@ -60,7 +60,7 @@ Antarmuka memakai pola aplikasi kelas yang mudah dipindai: identitas kelas jelas
 
 
 - Tailwind Play CDN runtime dihapus; utilitas CSS dipaketkan lokal di `styles.css`.
-- Service worker mem-cache stylesheet `styles.css?v=24` bersama app shell `tpq-bani-saleh-v25`; versi dinaikkan setiap kali aset shell berubah.
+- Service worker mem-cache stylesheet `styles.css?v=25` bersama app shell `tpq-bani-saleh-v25`; versi dinaikkan setiap kali aset shell berubah.
 - Navigasi utama guru menampilkan Beranda, Sesi, Progres, Poin, dan Laporan; Poin dapat dibuka langsung dari menu bawah serta dari pintasan beranda.
 - Ikon navigasi memakai ikon garis yang konsisten, hierarki kartu diringkas, dan tombol utama dibuat lebih jelas pada layar HP.
 - Pencarian hanya memperbarui konten utama; header, filter kelas, dan navigasi tidak dibangun ulang saat mengetik.
