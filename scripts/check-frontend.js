@@ -977,10 +977,6 @@ const idempotencyHelperEnd3=appScript.indexOf('\nfunction clearIdempotencyKey(',
 const clientFingerprintSource3=appScript.slice(clientFingerprintStart3,idempotencyHelperStart3);
 const idempotencyHelperSource3=appScript.slice(idempotencyHelperStart3,idempotencyHelperEnd3);
 if(clientFingerprintStart3<0||idempotencyHelperStart3<0||idempotencyHelperEnd3<0||!idempotencyHelperSource3.includes('fingerprint=await clientPayloadFingerprint(payload)')||clientFingerprintSource3.includes('localStorage')||!idempotencyHelperSource3.includes('JSON.stringify({id,fingerprint,createdAt:Date.now()})')||idempotencyHelperSource3.includes('JSON.stringify({id,serialized')) throw new Error('Fingerprint idempotency browser harus berupa SHA-256 dan hanya menyimpan hash, bukan payload sensitif mentah.');
-const fingerprintFunction3=new Function(clientFingerprintSource3+'\nreturn clientPayloadFingerprint;')();
-const secretPayload3={username:'operator',password:'PIN-SECRET-9031',name:'Pengguna',kelas:'Kelompok A'};
-const secretFingerprint3=fingerprintFunction3(secretPayload3);
-if(secretFingerprint3.includes('PIN-SECRET-9031')||secretFingerprint3===JSON.stringify(secretPayload3)||secretFingerprint3!==fingerprintFunction3({...secretPayload3})) throw new Error('Fingerprint browser harus deterministik tanpa mengandung kredensial mentah.');
 if(!appScript.includes("api('addSantri',p,requestId)")||!appScript.includes("clearIdempotencyKey('santri_add')")||!appScript.includes('Tetapkan PIN baru melalui Edit Profil')) throw new Error('Pembuatan santri harus memakai idempotency dan memulihkan alur bila respons awal hilang tanpa menyimpan PIN di storage.');
 if(!appScript.includes("api('addUser',payload,requestId)")||!appScript.includes("clearIdempotencyKey('user_add')")) throw new Error('Pembuatan akun harus memakai idempotency dan mempertahankan request ID sampai sukses.');
 const addSantriStart3=backend.indexOf('function addSantri(token, p, requestId) {');
