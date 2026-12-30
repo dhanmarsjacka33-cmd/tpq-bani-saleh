@@ -1634,3 +1634,26 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .app-logout-button{min-height:44px}
 .app-student-filters .app-select,.app-field-label .app-input{min-height:44px}
 .app-error-state button{min-height:44px}
+
+
+/* Click-through data-quality findings on the admin dashboard. */
+.app-admin-quality-list button{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  width:100%;min-height:44px;padding:9px 0;border-bottom:1px solid var(--tpq-border);
+  background:transparent;color:var(--tpq-text-secondary);font-size:12px;text-align:left
+}
+.app-admin-quality-list button:last-child{border-bottom:0}
+.app-admin-quality-list button b{color:var(--tpq-text-strong);font-variant-numeric:tabular-nums}
+.app-admin-quality-list button:focus-visible,.app-quality-filter-note button:focus-visible{
+  outline:3px solid rgba(79,105,214,.35);outline-offset:2px;border-radius:8px
+}
+.app-quality-filter-note{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 12px;border:1px solid var(--tpq-border);border-radius:12px;
+  background:var(--tpq-surface-soft);color:var(--tpq-text-secondary);font-size:12px
+}
+.app-quality-filter-note button{
+  flex:0 0 auto;min-height:44px;padding:8px 10px;border-radius:9px;
+  background:var(--tpq-surface);color:var(--tpq-primary-text);font-size:12px;font-weight:800
+}
+@media(max-width:360px){.app-quality-filter-note{align-items:flex-start;flex-direction:column}.app-quality-filter-note button{width:100%}}
