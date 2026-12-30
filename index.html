@@ -2448,7 +2448,7 @@ async function archiveStudent(id) {
     const result=await api('archiveSantri',id,reason,todayLocalISO());
     if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi pengarsipan santri.');
     await loadData();
-    S.santriArchive=[];
+    await loadSantriArchive();
     showToast('Santri diarsipkan tanpa menghapus riwayat.','success');
   } catch(e) {
     showToast(e.message||'Santri gagal diarsipkan.','error');
@@ -2464,7 +2464,7 @@ async function restoreStudent(id) {
     const result=await api('restoreSantri',id);
     if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi pemulihan santri.');
     await loadData();
-    S.santriArchive=[];
+    await loadSantriArchive();
     showToast('Santri diaktifkan kembali.','success');
   } catch(e) {
     showToast(e.message||'Santri gagal dipulihkan.','error');
