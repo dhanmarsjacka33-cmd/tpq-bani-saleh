@@ -516,7 +516,7 @@ const individualViewEnd=appScript.indexOf('\nasync function submitSetoranIndivid
 const individualView=appScript.slice(individualViewStart,individualViewEnd);
 if(!individualView.includes('Belum dinilai')||
    !individualView.includes('const unrated=selected.filter')||
-   !individualView.includes('invalid||unrated||S.submitting')) {
+   !individualView.includes('invalid||unrated||placementIncomplete||S.submitting')) {
   throw new Error('UI setoran individual harus menampilkan penilaian Belum Dinilai dan mencegah simpan jika kosong.');
 }
 const massalViewStart=appScript.indexOf('function viewSetoran(fS) {');
