@@ -1389,7 +1389,10 @@ function changeIndividualSetoranSubType(studentId,value) {
 }
 function changeIndividualSetoranDetail(studentId,value) {
   const student=S.students.find(item=>String(item.id)===String(studentId));
-  if(student) getSetoranDraft(student).detail=value;
+  if(!student) return;
+  const draft=getSetoranDraft(student);
+  if(draft.detail!==value) draft.status='';
+  draft.detail=value;
 }
 function changeIndividualSetoranRating(studentId,value) {
   if(S.submitting) return;
