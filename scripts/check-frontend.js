@@ -294,9 +294,11 @@ if (html.includes(leakedPinPattern)) throw new Error('PIN tidak boleh dimasukkan
 
 // Production styling and rendering safeguards.
 if (html.includes('cdn.tailwindcss.com')) throw new Error('Tailwind runtime CDN must not be loaded in production.');
-if (!html.includes('href="./styles.css"')) throw new Error('Local stylesheet is not linked.');
-if (!/^const CACHE_NAME = 'tpq-bani-saleh-v\d+';$/m.test(serviceWorker) || !serviceWorker.includes("'./styles.css'")) {
-  throw new Error('Service worker must cache the local stylesheet with a versioned app shell.');
+if (!/<link rel="stylesheet" href="\.\/styles\.css(?:\?[^"]*)?">/.test(html)) throw new Error('Local stylesheet is not linked.');
+const stylesheetUrl = html.match(/<link rel="stylesheet" href="([^"]+)"/)?.[1];
+if (!/^const CACHE_NAME = 'tpq-bani-saleh-v\d+';$/m.test(serviceWorker) ||
+    !stylesheetUrl || !serviceWorker.includes("'" + stylesheetUrl + "'")) {
+  throw new Error('Service worker must precache the exact versioned local stylesheet used by the page.');
 }
 if (!html.includes('setTimeout(() => renderMainOnly(), 120)')) throw new Error('Search must update only the main content region.');
 if (!html.includes('S.rosterVersion || 0')) throw new Error('App shell reuse key must use roster version.');
