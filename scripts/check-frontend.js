@@ -387,7 +387,7 @@ if(updateUserStart<0||updateUserEnd<0 ||
    updateUserSource.indexOf('password.length < 8') > updateUserSource.indexOf('writeRowUpdates_(sheet, i + 1, updates, data[i])')) {
   throw new Error('Password dan role akun harus divalidasi sebelum mutasi spreadsheet.');
 }
-const rowWriterStart=backend.indexOf('function writeRowUpdates_(sheet, rowNumber, updates, existingRow) {');
+const rowWriterStart=backend.indexOf('function writeRowUpdates_(sheet, rowNumber, updates, existingRow, existingFormulas) {');
 const rowWriterEnd=backend.indexOf('\nfunction updateSantri(',rowWriterStart);
 if(rowWriterStart<0||rowWriterEnd<0) throw new Error('Helper batch penulisan profil tidak tersedia.');
 const rowWriter=new Function(backend.slice(rowWriterStart,rowWriterEnd)+'\nreturn writeRowUpdates_;')();
@@ -396,11 +396,12 @@ const fakeSheet={getRange:(row,col,rowCount,colCount)=>({
   setValues:values=>rangeCalls.push({row,col,rowCount,colCount,values})
 })};
 const existingRow=Array.from({length:13},(_,index)=>'KEEP_'+(index+1));
-const writeCount=rowWriter(fakeSheet,7,{2:'Nama',4:'PIN',5:'Kelas',11:'Program',12:'Buku',13:'Jilid'},existingRow);
+const existingFormulas=Array(13).fill(''); existingFormulas[2]='=A1+1'; existingFormulas[5]='=SUM(B2:B3)';
+const writeCount=rowWriter(fakeSheet,7,{2:'Nama',4:'PIN',5:'Kelas',11:'Program',12:'Buku',13:'Jilid'},existingRow,existingFormulas);
 if(writeCount!==1||rangeCalls.length!==1||
    rangeCalls[0].col!==2||rangeCalls[0].colCount!==12||
    rangeCalls[0].row!==7||rangeCalls[0].rowCount!==1||
-   rangeCalls[0].values[0].join('|')!=='Nama|KEEP_3|PIN|Kelas|KEEP_6|KEEP_7|KEEP_8|KEEP_9|KEEP_10|Program|Buku|Jilid') {
+   rangeCalls[0].values[0].join('|')!=='Nama|=A1+1|PIN|Kelas|=SUM(B2:B3)|KEEP_7|KEEP_8|KEEP_9|KEEP_10|Program|Buku|Jilid') {
   throw new Error('Penulisan profil harus menggunakan satu setValues dan mempertahankan kolom yang tidak diubah.');
 }
 const summaryStart=backend.indexOf('function buildAdminRosterSummary_(allStudents) {');
