@@ -1604,3 +1604,23 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .dark .app-setoran-placement.is-incomplete{
   border-color:#794b4b;background:#3c2728;color:#ffd6d2
 }
+
+
+/* Shared feedback states used by directory, reports and account settings. */
+.app-error-state{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 14px;border:1px solid #e7b9b9;border-radius:12px;
+  background:#fff7f6;color:#843c3c;font-size:13px;line-height:1.45
+}
+.app-error-state button{
+  flex:0 0 auto;min-height:40px;padding:8px 12px;border-radius:9px;
+  background:#f4e2e0;color:#843c3c;font-size:12px;font-weight:800
+}
+.dark .app-error-state{
+  border-color:#765050;background:#382929;color:#ffd8d3
+}
+.dark .app-error-state button{background:#593b3b;color:#ffe5e2}
+@media(max-width:360px){
+  .app-error-state{align-items:flex-start;flex-direction:column}
+  .app-error-state button{width:100%}
+}
