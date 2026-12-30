@@ -15,7 +15,7 @@ Aplikasi pengelolaan pembelajaran TPQ Bani Saleh Cicadas. GitHub Pages menyajika
 ## Alur kerja utama
 
 ### Sesi pembelajaran
-Guru membuka **Sesi**, wajib memilih satu kelas/halaqah, mengisi presensi, lalu melanjutkan ke catatan pembelajaran untuk santri yang hadir. Materi massal hanya diterapkan pada kelompok yang cocok dengan program; untuk Iqra, jenis buku dan jilid juga harus sama. Hasil penilaian terpisah dari materi dan wajib dipilih per santri. Draft presensi, materi, dan catatan disimpan lokal per akun–kelas–tanggal agar dapat dipulihkan ketika halaman ditinggalkan atau koneksi terputus.
+Guru membuka **Sesi**, wajib memilih satu kelas/halaqah, mengisi presensi, lalu mencatat hasil pembelajaran santri yang hadir. Materi umum dibagikan kepada kelompok program yang sesuai. Untuk Iqra, guru mengisi halaman satu kali; jenis buku dan jilid diambil dari penempatan masing-masing santri, sehingga satu kelompok dapat memuat level berbeda tanpa salah menyalin jilid. Detail khusus tetap dapat diedit per santri. Hasil Lancar/Koreksi/Ulangi selalu dipilih guru dan tidak pernah diisi otomatis. Draft presensi, materi, dan catatan disimpan lokal per akun–kelas–tanggal.
 
 Jenis materi terstruktur:
 - Iqra: jilid dan halaman.
@@ -40,6 +40,13 @@ Setoran dibuka dengan mode **Satu materi untuk kelompok** agar satu catatan dapa
 - PIN santri baru dibuat otomatis bila tidak diisi dan ditampilkan satu kali setelah dibuat.
 - Santri dapat diarsipkan/dipulihkan tanpa menghapus riwayat.
 - Admin dapat mengelola akun guru/admin dan menetapkan kelas tugas. Pembatasan kelas tetap ditegakkan di backend.
+
+## Dashboard dan administrasi
+
+- Beranda Guru menekankan pekerjaan yang perlu diselesaikan, sesi berikutnya, dan santri yang perlu ditindaklanjuti.
+- Beranda Admin memisahkan ringkasan operasional lembaga: santri aktif/nonaktif, kelompok, kehadiran hari ini, distribusi program/Iqra, dan kualitas kelengkapan profil.
+- Ringkasan admin hanya diberikan oleh backend kepada peran admin; roster guru tetap dibatasi pada kelas tugas dan tidak menerima data wali.
+- Edit profil dan akun memvalidasi seluruh input sebelum menulis. Kolom yang berdekatan digabung menjadi satu operasi `setValues` untuk mengurangi pemanggilan Spreadsheet service.
 
 ## Prinsip tampilan dan pengalaman guru
 
