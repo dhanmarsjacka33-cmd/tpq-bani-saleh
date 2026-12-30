@@ -963,6 +963,23 @@ const pointSubmitStart2=appScript.indexOf('async function submitPoin() {');
 const pointSubmitEnd2=appScript.indexOf('\nasync function submitSetoran',pointSubmitStart2);
 const pointSubmitSource2=appScript.slice(pointSubmitStart2,pointSubmitEnd2);
 if(!attendanceSubmitSource.includes('if(!result||result.success!==true)')) throw new Error('Presensi harus menunggu konfirmasi server.');
+const sessionAttendanceStart2=appScript.indexOf('async function submitSessionAttendance() {');
+const sessionAttendanceEnd2=appScript.indexOf('\nfunction applySessionMaterialToPresent()',sessionAttendanceStart2);
+const sessionAttendanceSource2=appScript.slice(sessionAttendanceStart2,sessionAttendanceEnd2);
+const sessionAttendanceAck2=sessionAttendanceSource2.indexOf('if(!result||result.success!==true)');
+const sessionAttendanceSaved2=sessionAttendanceSource2.indexOf('S.sessionAttendanceSaved=true');
+if(sessionAttendanceStart2<0||sessionAttendanceAck2<0||sessionAttendanceSaved2<0||sessionAttendanceAck2>sessionAttendanceSaved2) throw new Error('Sesi tidak boleh menandai presensi tersimpan sebelum server mengonfirmasi success.');
+const pointLockAt2=pointSubmitSource2.indexOf('S.submitting = true;');
+const pointIdemAt2=pointSubmitSource2.indexOf('await idempotencyKey(');
+const pointTryAt2=pointSubmitSource2.indexOf('try {');
+if(pointLockAt2<0||pointIdemAt2<0||pointTryAt2<0||pointLockAt2>pointIdemAt2||pointTryAt2>pointIdemAt2) throw new Error('Poin harus mengunci tombol dan menangkap error sebelum membuat request ID secara asynchronous.');
+const sessionSetoranStart2=appScript.indexOf('async function submitSessionSetoran() {');
+const sessionSetoranEnd2=appScript.indexOf('\nlet progressLoadVersion=0;',sessionSetoranStart2);
+const sessionSetoranSource2=appScript.slice(sessionSetoranStart2,sessionSetoranEnd2);
+const sessionSetoranLock2=sessionSetoranSource2.indexOf('S.sessionSaving=true; S.submitting=true; render();');
+const sessionSetoranIdem2=sessionSetoranSource2.indexOf('await idempotencyKey(\'session_setoran\'');
+const sessionSetoranTry2=sessionSetoranSource2.indexOf('try {');
+if(sessionSetoranStart2<0||sessionSetoranLock2<0||sessionSetoranIdem2<0||sessionSetoranTry2<0||sessionSetoranLock2>sessionSetoranIdem2||sessionSetoranTry2>sessionSetoranIdem2) throw new Error('Simpan hasil Sesi harus mengunci UI dan menangkap kegagalan sebelum membuat request ID.');
 if(!pointSubmitSource2.includes('if(!result||result.success!==true)') || pointSubmitSource2.indexOf('if(!result||result.success!==true)')>pointSubmitSource2.indexOf('clearIdempotencyKey(actionKey)')) throw new Error('Poin hanya boleh menghapus idempotency setelah server mengonfirmasi.');
 for(const handlerName2 of ['function togglePointStudent(id)','function selectPointRule(id)','function selectPointStudents(mode)']) { const at=appScript.indexOf(handlerName2); const stop=appScript.indexOf('\nfunction ',at+handlerName2.length); const body=at>=0?appScript.slice(at,stop):''; if(!body.includes('if(S.submitting) return;')) throw new Error('Kontrol Poin harus terkunci selama penyimpanan: '+handlerName2); }
 const archiveLoadStart2=appScript.indexOf('async function loadSantriArchive() {');
@@ -989,7 +1006,7 @@ const reportViewStart2=appScript.indexOf('function viewRekap() {');
 const reportViewEnd2=appScript.indexOf('\nfunction viewKlasemen()',reportViewStart2);
 const reportViewSource2=appScript.slice(reportViewStart2,reportViewEnd2);
 if(!reportLoadSource2.includes('S.reportError=') || !reportViewSource2.includes('S.reportError?') || !reportViewSource2.includes('onclick="loadReportData()"')) throw new Error('Laporan harus menunjukkan error dan menyediakan coba lagi.');
-if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v21'") || !html.includes('href="./styles.css?v=21"') || !serviceWorker.includes("'./styles.css?v=21'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
+if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v22'") || !html.includes('href="./styles.css?v=22"') || !serviceWorker.includes("'./styles.css?v=22'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
 if(!css.includes('.app-error-state{')) throw new Error('Komponen error state belum mendapat style.');
 }
 

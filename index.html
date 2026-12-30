@@ -304,7 +304,7 @@
   }
 
 </style>
-<link rel="stylesheet" href="./styles.css?v=21">
+<link rel="stylesheet" href="./styles.css?v=22">
 </head>
 <body>
 <div id="app">
@@ -641,6 +641,7 @@ async function submitPoin() {
   let action = '';
   let args = [];
   let actionKey = '';
+  let transactionPayload = null;
 
   if (S.poinTab === 'aturan') {
     const selected = Object.keys(S.selectedRules || {});
@@ -652,21 +653,20 @@ async function submitPoin() {
     pointsPerStudent = Number(rule.points) * multiplier;
     activityLabel = rule.name + (multiplier > 1 ? ' (x' + multiplier + ')' : '');
     const rulesList = [{ ruleId, multiplier }];
-    const requestId = await idempotencyKey('points_multi', { studentIds, rulesList });
+    transactionPayload = { studentIds, rulesList };
     action = 'savePointsMulti';
     actionKey = 'points_multi';
-    args = [studentIds, rulesList, requestId];
+    args = [studentIds, rulesList];
   } else {
     pointsPerStudent = Number(S.customAmount);
     if (!Number.isInteger(pointsPerStudent) || pointsPerStudent === 0) {
       return showToast('Masukkan jumlah poin berupa bilangan bulat selain nol.', 'warn');
     }
     activityLabel = String(S.customNote || '').trim() || 'Poin khusus';
-    const payload = { studentIds, amount: pointsPerStudent, note: activityLabel };
-    const requestId = await idempotencyKey('points_custom', payload);
+    transactionPayload = { studentIds, amount: pointsPerStudent, note: activityLabel };
     action = 'saveCustomPoints';
     actionKey = 'points_custom';
-    args = [studentIds, pointsPerStudent, activityLabel, requestId];
+    args = [studentIds, pointsPerStudent, activityLabel];
   }
 
   const pointLabel = (pointsPerStudent > 0 ? '+' : '') + pointsPerStudent;
@@ -678,10 +678,16 @@ async function submitPoin() {
   const confirmation = 'Berikan ' + pointLabel + ' poin untuk "' + activityLabel + '" kepada ' + studentIds.length + ' santri?\n\nPenerima:\n' + recipientPreview + '\n\nLanjutkan?';
   if (!confirm(confirmation)) return;
 
+  // Lock the form before the asynchronous fingerprint step. This closes the
+  // rapid double-tap window before the first request reaches Apps Script.
   S.submitting = true;
   renderMainOnly();
   try {
-    const result=await api(action, ...args);
+    const requestId = S.poinTab === 'aturan'
+      ? await idempotencyKey('points_multi', transactionPayload)
+      : await idempotencyKey('points_custom', transactionPayload);
+    args.push(requestId);
+    const result = await api(action, ...args);
     if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan poin.');
     clearIdempotencyKey(actionKey);
     const selectedSet = new Set(studentIds.map(String));
@@ -704,7 +710,6 @@ async function submitPoin() {
     renderMainOnly();
   }
 }
-
 async function submitSetoran(e) {
   e.preventDefault();
   if (S.submitting) return;
@@ -2340,9 +2345,10 @@ async function submitSessionAttendance() {
   S.submitting=true; render();
   try {
     const result=await api('saveAttendance',{tanggal:S.absenTanggal,kelas:S.filterKelas,records});
+    if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan presensi.');
     S.sessionAttendanceSaved=true; dashCache.data=null; dashCache.ts=0;
     markSessionDraftDirty();
-    showToast('Presensi tersimpan untuk '+result.jumlah+' santri.','success');
+    showToast('Presensi tersimpan untuk '+(Number(result.jumlah)||records.length)+' santri.','success');
   } catch(e) { showToast(e.message||'Presensi belum berhasil disimpan.','error'); }
   finally { S.submitting=false; render(); }
 }
@@ -2397,9 +2403,12 @@ async function submitSessionSetoran() {
     const value=S.sessionEntries[student.id];
     return {studentId:Number(student.id),tipe:value.tipe||S.sessionMaterial.tipe,subTipe:value.subTipe||S.sessionMaterial.subTipe,detail:String(value.detail).trim(),status:value.status,catatan:value.catatan||'',tanggal:S.absenTanggal};
   });
-  const requestId=await idempotencyKey('session_setoran',entries);
+
+  // Lock before hashing the payload, so repeated taps cannot overlap while
+  // Web Crypto is producing the idempotency key.
   S.sessionSaving=true; S.submitting=true; render();
   try {
+    const requestId=await idempotencyKey('session_setoran',entries);
     const result=await api('saveSetoranBatch',entries,requestId,S.filterKelas);
     if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan setoran.');
     clearIdempotencyKey('session_setoran');

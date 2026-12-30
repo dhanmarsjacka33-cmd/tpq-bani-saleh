@@ -55,7 +55,7 @@ Antarmuka memakai pola aplikasi kelas yang mudah dipindai: identitas kelas jelas
 ## Kecepatan dan keamanan
 
 - Tailwind Play CDN runtime dihapus; utilitas CSS dipaketkan lokal di `styles.css`.
-- Service worker mem-cache stylesheet `styles.css?v=20` bersama app shell `tpq-bani-saleh-v20`; versi dinaikkan setiap kali aset shell berubah.
+- Service worker mem-cache stylesheet `styles.css?v=22` bersama app shell `tpq-bani-saleh-v22`; versi dinaikkan setiap kali aset shell berubah.
 - Navigasi utama guru menampilkan Beranda, Sesi, Progres, Poin, dan Laporan; Poin dapat dibuka langsung dari menu bawah serta dari pintasan beranda.
 - Ikon navigasi memakai ikon garis yang konsisten, hierarki kartu diringkas, dan tombol utama dibuat lebih jelas pada layar HP.
 - Pencarian hanya memperbarui konten utama; header, filter kelas, dan navigasi tidak dibangun ulang saat mengetik.
@@ -177,7 +177,7 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 - Pada Setoran individual, jenis buku dan jilid Iqra berasal dari profil santri; guru cukup mengisi detail halaman. Penempatan yang belum lengkap ditandai dan tidak dapat disimpan sebagai setoran Iqra.
 - Backend memvalidasi jenis buku dan jilid terhadap profil SANTRI pada endpoint Setoran massal maupun batch. Validasi ini tidak mengubah format log, sheet, atau ID santri.
 - Semua mode Setoran dimulai dengan status **Belum dinilai**. Setiap santri harus memiliki hasil eksplisit Lancar, Ada Koreksi, atau Perlu Ulang sebelum disimpan.
-- PWA shell diperbarui ke tpq-bani-saleh-v21 agar frontend dan stylesheet berversi tetap sinkron.
+- PWA shell diperbarui ke tpq-bani-saleh-v22 agar seluruh perangkat mengambil frontend dan stylesheet terbaru.
 
 ## Keamanan retry transaksi dan status operasional (Desember 2026)
 
