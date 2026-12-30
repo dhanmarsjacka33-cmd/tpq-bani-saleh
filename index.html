@@ -304,7 +304,7 @@
   }
 
 </style>
-<link rel="stylesheet" href="./styles.css?v=28">
+<link rel="stylesheet" href="./styles.css?v=29">
 </head>
 <body>
 <div id="app">
@@ -1645,13 +1645,13 @@ function viewSetoranIndividual(fS) {
   const placementIncomplete=selected.filter(student=>isIqraStudent(student)&&getSetoranDraft(student).tipe==='Bacaan'&&!hasCompleteIqraPlacement(student)).length;
   const searchActive=String(S.searchTerm||'').trim();
   return '<div class="grid grid-cols-2 gap-2 mb-3"><button type="button" onclick="changeSetoranMode(this.dataset.mode)" data-mode="massal" class="flex-1 bg-blue-100 text-blue-700 p-3 rounded-lg text-xs font-bold">Satu materi untuk kelompok</button><button type="button" onclick="changeSetoranMode(this.dataset.mode)" data-mode="individual" class="flex-1 bg-amber-100 text-amber-700 p-3 rounded-lg text-xs font-bold">Detail berbeda per santri</button></div>'+
-    '<section class="bg-white dark:bg-gray-800 p-3 rounded-xl mb-3"><b class="text-sm">Input detail berbeda</b><p class="text-xs text-gray-500 mt-1">Gunakan mode ini hanya jika materi atau hasil tiap santri berbeda. Untuk materi yang sama, pilih “Satu materi untuk kelompok”.</p><div class="flex flex-wrap gap-3 mt-3"><button type="button" onclick="selectAllIndividualSetoran()" class="text-xs font-bold text-blue-600">Pilih semua hasil</button><button type="button" onclick="clearAllIndividualSetoran()" class="text-xs font-bold text-red-600">Kosongkan pilihan</button><span class="text-xs font-bold">'+selected.length+' dipilih</span></div>'+
+    '<section class="bg-white dark:bg-gray-800 p-3 rounded-xl mb-3"><b class="text-sm">Input detail berbeda</b><p class="text-xs text-gray-500 mt-1">Pilihan tersimpan per ID santri dan tetap ada ketika pencarian atau halaman berubah.</p><div class="app-setoran-selection-actions"><button type="button" onclick="selectAllIndividualSetoran()" class="app-setoran-quick-action">Tambah semua hasil filter</button><button type="button" onclick="replaceAllIndividualSetoran()" class="app-setoran-quick-action">Ganti dengan hasil filter</button><button type="button" onclick="clearVisibleIndividualSetoran(visible.map(s=>s.id))" class="app-setoran-quick-action">Kosongkan halaman ini</button><button type="button" onclick="clearAllIndividualSetoran()" class="app-setoran-quick-action danger">Kosongkan semua pilihan kelas</button></div><div class="app-setoran-selection-summary"><b>'+selected.length+' santri dipilih</b><p>'+(selected.slice(0,8).map(student=>esc(student.name)).join(', ')+(selected.length>8?' dan '+(selected.length-8)+' lainnya':'' )||'Belum ada penerima dipilih')+'</p><small>'+(selected.length-placementIncomplete)+' penempatan valid · '+(selected.length-invalid)+' detail lengkap · '+(selected.length-unrated)+' penilaian lengkap</small></div>'+
     (searchActive?'<p class="text-xs text-blue-700 mt-2">Pencarian aktif. Pilihan yang sudah ditandai pada pencarian sebelumnya tetap ikut tersimpan dalam kelas ini.</p>':'')+
     (invalid?'<p class="text-xs text-red-600 mt-2">'+invalid+' detail belum diisi</p>':'')+
     (unrated?'<p class="text-xs text-red-600 mt-2">'+unrated+' hasil belum dipilih</p>':'')+
     (placementIncomplete?'<p class="text-xs text-red-600 mt-2">'+placementIncomplete+' santri perlu dilengkapi penempatan Iqra pada profilnya.</p>':'')+
     '</section>'+rosterPager(fS.length,'setoranPage',pageSize)+cards+rosterPager(fS.length,'setoranPage',pageSize)+
-    '<button data-setoran-individual-submit type="button" onclick="submitSetoranIndividualBatch()" '+(!selected.length||invalid||unrated||placementIncomplete||S.submitting?'disabled':'')+' class="w-full bg-green-600 disabled:opacity-50 text-white font-bold p-4 rounded-xl">'+(S.submitting?'Menyimpan…':'Simpan '+selected.length+' setoran')+'</button>';
+    '<button data-setoran-individual-submit type="button" onclick="submitSetoranIndividualBatch()" '+(!selected.length||invalid||unrated||placementIncomplete||S.submitting?'disabled':'')+' class="app-setoran-save-sticky w-full bg-green-600 disabled:opacity-50 text-white font-bold p-4 rounded-xl">'+(S.submitting?'Menyimpan…':'Simpan '+selected.length+' setoran')+'</button>';
 }
 
 async function submitSetoranIndividualBatch() {
@@ -1824,22 +1824,29 @@ function viewSetoran(fS) {
 
   const iqraCount = eligibleVisible.filter(isIqraStudent).length;
   const quranCount = eligibleVisible.filter(isQuranStudent).length;
+  const selectedMassalStudents=eligibleStudents.filter(student=>(d.studentIds||[]).map(Number).includes(Number(student.id)));
+  const massalNamePreview=selectedMassalStudents.length?selectedMassalStudents.slice(0,8).map(student=>esc(student.name)).join(', ')+(selectedMassalStudents.length>8?' dan '+(selectedMassalStudents.length-8)+' lainnya':''):'Belum ada penerima';
+  const massalDetailReady=getSetoranMassalDetail(d).ok;
+  const massalRatingReady=['Lancar','Ada Koreksi','Perlu Ulang'].includes(d.status);
   return `
     <div class="grid grid-cols-2 gap-2 mb-3"><button type="button" onclick="changeSetoranMode('massal')" class="flex-1 bg-blue-100 text-blue-700 p-3 rounded-lg text-xs font-bold">Satu materi untuk kelompok</button><button type="button" onclick="changeSetoranMode('individual')" class="flex-1 bg-gray-100 text-gray-600 p-3 rounded-lg text-xs font-bold">Detail berbeda per santri</button></div><p class="text-xs text-gray-600 dark:text-gray-300 mb-3">Pakai mode kelompok saat materi dan hasil sama untuk beberapa santri. Pilih detail per santri hanya bila berbeda.</p>
     <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mb-3">
       <div class="flex justify-between items-center mb-2">
-        <div><h3 class="font-bold text-sm text-gray-700 dark:text-gray-300">Pilih santri (${d.studentIds.length})</h3><p class="text-xs text-gray-500">Pintasan memilih sesuai hasil pencarian dan kelas aktif.</p></div>
-        <button onclick="S.setoranData.studentIds=[];renderMainOnly()" class="text-xs text-red-600 dark:text-red-400 font-bold">Reset</button>
+        <div><h3 class="font-bold text-sm text-gray-700 dark:text-gray-300">Pilih santri (${d.studentIds.length})</h3><p class="text-xs text-gray-500">Tambah mempertahankan pilihan sebelumnya. Ganti hanya dilakukan lewat tombol khusus.</p></div>
+        <button type="button" onclick="clearAllSetoranMassalSelection()" class="app-setoran-quick-action danger">Kosongkan semua</button>
       </div>
       <div class="flex flex-wrap gap-1 mb-2">
-        <button onclick="S.setoranData.studentIds=eligibleVisible.map(s=>s.id);renderMainOnly()" class="text-[10px] bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-1 rounded font-bold">Semua cocok (${eligibleVisible.length})</button>
-        <button onclick="S.setoranData.studentIds=eligibleVisible.filter(isIqraStudent).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Iqra cocok (${iqraCount})</button>
-        <button onclick="S.setoranData.studentIds=eligibleVisible.filter(isQuranStudent).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Quran (${quranCount})</button>
+        <button type="button" class="app-setoran-quick-action" onclick="updateSetoranMassalSelection(eligibleVisible.map(s=>s.id),eligibleVisible.map(s=>s.id),'add')">Tambah semua hasil (${eligibleVisible.length})</button>
+        <button type="button" class="app-setoran-quick-action" onclick="updateSetoranMassalSelection(eligibleVisible.map(s=>s.id),eligibleVisible.map(s=>s.id),'replace')">Ganti dengan hasil filter</button>
+        <button type="button" class="app-setoran-quick-action" onclick="updateSetoranMassalSelection(eligibleVisible.map(s=>s.id),eligibleVisible.filter(isIqraStudent).map(s=>s.id),'add')">Tambah Iqra cocok (${iqraCount})</button>
+        <button type="button" class="app-setoran-quick-action" onclick="updateSetoranMassalSelection(eligibleVisible.map(s=>s.id),eligibleVisible.filter(isQuranStudent).map(s=>s.id),'add')">Tambah Quran cocok (${quranCount})</button>
       </div>
+      <div class="app-setoran-selection-summary"><b>${selectedMassalStudents.length} santri dipilih</b><p>${massalNamePreview}</p><small>${massalDetailReady?'Materi lengkap':'Materi belum lengkap'} · ${massalRatingReady?'Penilaian dipilih':'Penilaian belum dipilih'}</small></div>
       <div class="flex flex-wrap gap-1 mb-2">
-        <button onclick="const h=getHadirIds();S.setoranData.studentIds=eligibleVisible.filter(s=>h.includes(s.id)).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2 py-1 rounded font-bold">Hadir Semua</button>
-        <button onclick="const h=getHadirIds();S.setoranData.studentIds=eligibleVisible.filter(s=>h.includes(s.id)&&isIqraStudent(s)).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Hadir Iqra</button>
-        <button onclick="const h=getHadirIds();S.setoranData.studentIds=eligibleVisible.filter(s=>h.includes(s.id)&&isQuranStudent(s)).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Hadir Quran</button>
+        <button type="button" class="app-setoran-quick-action" onclick="selectSetoranMassalPresent(eligibleVisible.map(s=>s.id),'all','add')">Tambah Hadir hari ini</button>
+        <button type="button" class="app-setoran-quick-action" onclick="selectSetoranMassalPresent(eligibleVisible.map(s=>s.id),'iqra','add')">Tambah Hadir Iqra</button>
+        <button type="button" class="app-setoran-quick-action" onclick="selectSetoranMassalPresent(eligibleVisible.map(s=>s.id),'quran','add')">Tambah Hadir Quran</button>
+        <button type="button" class="app-setoran-quick-action" onclick="clearVisibleSetoranMassalSelection(visible.map(s=>s.id))">Kosongkan halaman ini</button>
       </div>
       ${d.tipe==='Bacaan' && d.subTipe.includes('Iqra') ? '<p class="text-xs text-gray-600 dark:text-gray-300">Daftar dibatasi otomatis ke '+esc(d.subTipe)+' Jilid '+esc(d.jilid)+'. Jenis buku dan jilid lain tidak dapat dipilih.</p>' : (d.tipe==='Bacaan' && d.subTipe==='Al-Quran' ? '<p class="text-xs text-gray-600 dark:text-gray-300">Daftar dibatasi ke santri berprogram Al-Qur&#39;an.</p>' : '')}
       ${rosterPager(eligibleVisible.length,'setoranPage',pageSize)}
