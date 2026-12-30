@@ -1338,23 +1338,18 @@ function addSantri(token, p) {
     return { success: true, id, pin };
   });
 }
-function writeRowUpdates_(sheet, rowNumber, updates) {
+function writeRowUpdates_(sheet, rowNumber, updates, existingRow) {
   const columns = Object.keys(updates).map(Number).filter(column => Number.isInteger(column) && column > 0).sort((a,b) => a-b);
-  let index = 0;
-  let writeCount = 0;
-  while (index < columns.length) {
-    const startColumn = columns[index];
-    const values = [updates[startColumn]];
-    let next = index + 1;
-    while (next < columns.length && columns[next] === columns[next - 1] + 1) {
-      values.push(updates[columns[next]]);
-      next++;
-    }
-    sheet.getRange(rowNumber, startColumn, 1, values.length).setValues([values]);
-    writeCount++;
-    index = next;
-  }
-  return writeCount;
+  if (!columns.length) return 0;
+  const startColumn = columns[0];
+  const endColumn = columns[columns.length - 1];
+  const values = Array.from({length:endColumn-startColumn+1}, (_,offset) => {
+    const existing = Array.isArray(existingRow) ? existingRow[startColumn+offset-1] : '';
+    return existing === undefined ? '' : existing;
+  });
+  columns.forEach(column => { values[column-startColumn] = updates[column]; });
+  sheet.getRange(rowNumber, startColumn, 1, values.length).setValues([values]);
+  return 1;
 }
 
 function updateSantri(token, id, p) {
@@ -1393,7 +1388,7 @@ function updateSantri(token, id, p) {
       if (payload.namaWali !== undefined) updates[cols.guardianName] = safeStr(payload.namaWali).trim();
       if (payload.whatsappWali !== undefined) updates[cols.guardianPhone] = safeStr(payload.whatsappWali).trim();
 
-      writeRowUpdates_(sheet, i + 1, updates);
+      writeRowUpdates_(sheet, i + 1, updates, data[i]);
       invalidateCache();
       return { success: true, updatedFields: Object.keys(updates).length };
     }
@@ -1419,7 +1414,7 @@ function archiveSantri(token, id, alasan, tanggal) {
         [cols.status]: 'Nonaktif',
         [cols.nonaktif]: effective,
         [cols.alasan]: safeStr(alasan)
-      });
+      }, data[i]);
       invalidateCache();
       return { success: true, id: safeInt(id), tanggalNonaktif: effective };
     }
@@ -1439,7 +1434,7 @@ function restoreSantri(token, id) {
         [cols.status]: 'Aktif',
         [cols.nonaktif]: '',
         [cols.alasan]: ''
-      });
+      }, data[i]);
       invalidateCache();
       return { success: true, id: safeInt(id) };
     }
@@ -1550,7 +1545,7 @@ function updateUser(token, username, payload) {
         const salt = Utilities.getUuid();
         updates[2] = 'sha256p$' + salt + '$' + secretHash(password, salt);
       }
-      writeRowUpdates_(sheet, i + 1, updates);
+      writeRowUpdates_(sheet, i + 1, updates, data[i]);
       revokeUserSessions(username);
       return { success: true, sessionsRevoked: true, updatedFields: Object.keys(updates).length };
     }
