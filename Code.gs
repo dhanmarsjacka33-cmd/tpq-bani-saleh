@@ -392,7 +392,7 @@ function beginIdempotentAction(action, requestId, payload) {
   if (stored) {
     let record;
     try { record = JSON.parse(stored); } catch (e) { throw new Error('Catatan transaksi sebelumnya tidak dapat dibaca. Hubungi admin.'); }
-    if (record.ts && Date.now() - record.ts > IDEMPOTENCY_TTL_MS) {
+    if (record.state !== 'pending' && record.ts && Date.now() - record.ts > IDEMPOTENCY_TTL_MS) {
       props.deleteProperty(propertyKey);
     } else {
       if (record.fingerprint !== fingerprint) throw new Error('ID transaksi ini pernah dipakai untuk data berbeda. Periksa riwayat sebelum mengirim ulang.');
