@@ -1347,7 +1347,7 @@ function getSetoranDraft(student) {
     const iqra=isIqraStudent(student);
     const assignedBook=String(student.jenisIqra||'').trim();
     const lastSubType=String(last.subTipe||'').trim();
-    const hasValidLastSubType=!!lastSubType&&!/^Iqra\\s+(Hitam|Hijau)$/i.test(lastSubType);
+    const hasValidLastSubType=!!lastSubType&&!/^Iqra\s+(Hitam|Hijau)$/i.test(lastSubType);
     const defaultType=iqra?'Bacaan':(hasValidLastSubType?(last.tipe||'Bacaan'):(isQuranStudent(student)?'Bacaan':'Hafalan'));
     const defaultSubType=iqra?assignedBook:(hasValidLastSubType?lastSubType:(defaultType==='Bacaan'?'Al-Quran':'Hafalan Surah'));
     S.setoranDrafts[student.id]={
