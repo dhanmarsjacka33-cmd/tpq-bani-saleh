@@ -372,12 +372,14 @@ new Function(backend);
 const updateSantriStart=backend.indexOf('function updateSantri(token, id, p) {');
 const updateSantriEnd=backend.indexOf('\nfunction deleteSantri(',updateSantriStart);
 const updateSantriSource=backend.slice(updateSantriStart,updateSantriEnd);
+const validationEnd=Math.max(updateSantriSource.indexOf('validateIqraPlacement_(nextProgram, nextBook, nextLevel, nextPage)'),updateSantriSource.indexOf('birthDate && !/'));
+const writerCall=updateSantriSource.indexOf('writeRowUpdates_(sheet, i + 1, updates, data[i], formulas[i])');
 if(updateSantriStart<0||updateSantriEnd<0 ||
    updateSantriSource.indexOf('validateIqraPlacement_(nextProgram, nextBook, nextLevel, nextPage)')<0 ||
    updateSantriSource.indexOf('birthDate && !/')<0 ||
-   updateSantriSource.indexOf('writeRowUpdates_(sheet, i + 1, updates, data[i])') <
-     Math.max(updateSantriSource.indexOf('validateIqraPlacement_(nextProgram, nextBook, nextLevel, nextPage)'),updateSantriSource.indexOf('birthDate && !/'))) {
-  throw new Error('Profil santri harus divalidasi penuh sebelum satu pun sel ditulis.');
+   updateSantriSource.indexOf('const formulas = dataRange.getFormulas();')<0 ||
+   writerCall<validationEnd) {
+  throw new Error('Profil santri harus divalidasi penuh sebelum satu pun sel ditulis dan rumus sela harus dipertahankan.');
 }
 const updateUserStart=backend.indexOf('function updateUser(token, username, payload) {');
 const updateUserEnd=backend.indexOf('\nfunction deleteUser(',updateUserStart);
