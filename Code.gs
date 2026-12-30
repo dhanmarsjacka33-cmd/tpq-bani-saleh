@@ -1423,13 +1423,16 @@ function addSantri(token, p, requestId) {
     return result;
   });
 }
-function writeRowUpdates_(sheet, rowNumber, updates, existingRow) {
+function writeRowUpdates_(sheet, rowNumber, updates, existingRow, existingFormulas) {
   const columns = Object.keys(updates).map(Number).filter(column => Number.isInteger(column) && column > 0).sort((a,b) => a-b);
   if (!columns.length) return 0;
   const startColumn = columns[0];
   const endColumn = columns[columns.length - 1];
   const values = Array.from({length:endColumn-startColumn+1}, (_,offset) => {
-    const existing = Array.isArray(existingRow) ? existingRow[startColumn+offset-1] : '';
+    const sourceIndex = startColumn + offset - 1;
+    const formula = Array.isArray(existingFormulas) ? safeStr(existingFormulas[sourceIndex]).trim() : '';
+    if (formula) return formula;
+    const existing = Array.isArray(existingRow) ? existingRow[sourceIndex] : '';
     return existing === undefined ? '' : existing;
   });
   columns.forEach(column => { values[column-startColumn] = updates[column]; });
@@ -1442,7 +1445,9 @@ function updateSantri(token, id, p) {
   const payload = p && typeof p === 'object' ? p : {};
   return withLock(() => {
     const sheet = getSheetOrThrow('SANTRI');
-    const data = sheet.getDataRange().getValues();
+    const dataRange = sheet.getDataRange();
+    const data = dataRange.getValues();
+    const formulas = dataRange.getFormulas();
     for (let i = 1; i < data.length; i++) {
       if (safeInt(data[i][0]) !== safeInt(id)) continue;
       const cols = santriColumns();
@@ -1473,7 +1478,7 @@ function updateSantri(token, id, p) {
       if (payload.namaWali !== undefined) updates[cols.guardianName] = safeStr(payload.namaWali).trim();
       if (payload.whatsappWali !== undefined) updates[cols.guardianPhone] = safeStr(payload.whatsappWali).trim();
 
-      writeRowUpdates_(sheet, i + 1, updates, data[i]);
+      writeRowUpdates_(sheet, i + 1, updates, data[i], formulas[i]);
       invalidateCache();
       return { success: true, updatedFields: Object.keys(updates).length };
     }
@@ -1490,7 +1495,9 @@ function archiveSantri(token, id, alasan, tanggal) {
   return withLock(() => {
     const sheet = getSheetOrThrow('SANTRI');
     const cols = santriColumns();
-    const data = sheet.getDataRange().getValues();
+    const dataRange = sheet.getDataRange();
+    const data = dataRange.getValues();
+    const formulas = dataRange.getFormulas();
     for (let i = 1; i < data.length; i++) {
       if (safeInt(data[i][0]) !== safeInt(id)) continue;
       const effective = safeStr(tanggal).trim() || formatDateKey(new Date());
@@ -1499,7 +1506,7 @@ function archiveSantri(token, id, alasan, tanggal) {
         [cols.status]: 'Nonaktif',
         [cols.nonaktif]: effective,
         [cols.alasan]: safeStr(alasan)
-      }, data[i]);
+      }, data[i], formulas[i]);
       invalidateCache();
       return { success: true, id: safeInt(id), tanggalNonaktif: effective };
     }
@@ -1512,14 +1519,16 @@ function restoreSantri(token, id) {
   return withLock(() => {
     const sheet = getSheetOrThrow('SANTRI');
     const cols = santriColumns();
-    const data = sheet.getDataRange().getValues();
+    const dataRange = sheet.getDataRange();
+    const data = dataRange.getValues();
+    const formulas = dataRange.getFormulas();
     for (let i = 1; i < data.length; i++) {
       if (safeInt(data[i][0]) !== safeInt(id)) continue;
       writeRowUpdates_(sheet, i + 1, {
         [cols.status]: 'Aktif',
         [cols.nonaktif]: '',
         [cols.alasan]: ''
-      }, data[i]);
+      }, data[i], formulas[i]);
       invalidateCache();
       return { success: true, id: safeInt(id) };
     }
@@ -1609,7 +1618,9 @@ function updateUser(token, username, payload) {
   ensureAppSchema();
   return withLock(() => {
     const sheet = getSheetOrThrow('USERS');
-    const data = sheet.getDataRange().getValues();
+    const dataRange = sheet.getDataRange();
+    const data = dataRange.getValues();
+    const formulas = dataRange.getFormulas();
     const headers = data[0].map(safeStr);
     const roleCol = headers.indexOf('Role') + 1;
     const classCol = headers.indexOf('Kelas') + 1;
@@ -1636,7 +1647,7 @@ function updateUser(token, username, payload) {
         const salt = Utilities.getUuid();
         updates[2] = 'sha256p$' + salt + '$' + secretHash(password, salt);
       }
-      writeRowUpdates_(sheet, i + 1, updates, data[i]);
+      writeRowUpdates_(sheet, i + 1, updates, data[i], formulas[i]);
       revokeUserSessions(username);
       return { success: true, sessionsRevoked: true, updatedFields: Object.keys(updates).length };
     }
