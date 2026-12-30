@@ -1017,7 +1017,7 @@ const addUserStart4=backend.indexOf('function addUser(token, payload, requestId)
 const addUserEnd4=backend.indexOf('\nfunction ',addUserStart4+20);
 const addUserSource4=backend.slice(addUserStart4,addUserEnd4);
 if(addUserStart4<0||!addUserSource4.includes("beginIdempotentAction('user_add', requestId, transactionPayload)")||!addUserSource4.includes('if (transaction.cacheHit) return transaction.result;')||!addUserSource4.includes('completeIdempotentAction(transaction, result)')) throw new Error('Pembuatan akun harus retry-safe.');
-if(!appScript.includes('if (saved.fingerprint===serialized)')||!appScript.includes('localStorage.setItem(key,JSON.stringify({id:saved.id,fingerprint,createdAt:saved.createdAt||Date.now()}))')) throw new Error('Kunci transaksi versi lama harus dimigrasikan tanpa mengubah request ID yang belum terselesaikan.');
+const idempotencySource5=appScript.slice(appScript.indexOf('async function idempotencyKey('),appScript.indexOf('\nfunction clearIdempotencyKey(',appScript.indexOf('async function idempotencyKey('))); if(!idempotencySource5.includes('saved.fingerprint===serialized')||!idempotencySource5.includes('localStorage.setItem(key,JSON.stringify({id:saved.id,fingerprint,createdAt:saved.createdAt||Date.now()}))')) throw new Error('Kunci transaksi versi lama harus dimigrasikan tanpa mengubah request ID yang belum terselesaikan.');
 }
 
 {
