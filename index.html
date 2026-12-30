@@ -618,7 +618,6 @@ async function submitAbsen() {
   if (incomplete.length) return showToast(`${incomplete.length} santri belum ditentukan statusnya. Lengkapi sebelum menyimpan.`, 'warn');
   if (S.absenError) return showToast('Muat ulang presensi terlebih dahulu sebelum menyimpan.', 'error');
   const recs = target.map(s => ({studentId:Number(s.id),status:S.absenData[s.id].status,keterangan:S.absenData[s.id].keterangan || ''}));
-  if (!confirm(`Simpan presensi ${target.length} santri untuk ${S.absenTanggal}${S.filterKelas ? ' · kelas ' + S.filterKelas : ' · semua kelas'}?`)) return;
   S.submitting = true; renderMainOnly();
   try {
     const result=await api('saveAttendance', {tanggal:S.absenTanggal, records:recs});
@@ -1225,7 +1224,7 @@ function viewAbsensi(fS) {
     ${rosterPager(fS.length,'absenPage',pageSize)}
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3" data-scroll="absen-list">${cards || '<div class="col-span-full text-center py-8"><div class="text-4xl mb-2">📭</div><div class="text-sm text-gray-500">Tidak ada santri di kelas ini</div></div>'}</div>
     ${rosterPager(fS.length,'absenPage',pageSize)}
-    <button onclick="submitAbsen()" ${uc || S.submitting || S.absenLoading || !fS.length || S.absenError ? 'disabled' : ''} class="w-full bg-blue-500 disabled:opacity-50 text-white font-black py-4 rounded-xl shadow-lg sticky bottom-2">${S.submitting ? 'Menyimpan...' : uc ? `Lengkapi ${uc} status lagi` : '💾 SIMPAN ABSEN'}</button>
+    <button onclick="submitAbsen()" ${uc || S.submitting || S.absenLoading || !fS.length || S.absenError ? 'disabled' : ''} class="w-full bg-blue-500 disabled:opacity-50 text-white font-black py-4 rounded-xl shadow-lg sticky bottom-2">${S.submitting ? 'Menyimpan...' : uc ? `Lengkapi ${uc} status lagi` : 'Simpan presensi · '+fS.length+' santri'}</button>
   `;
 }
 
@@ -1311,29 +1310,29 @@ function viewPoin(fS) {
   const ruleButton = rule => {
     const active = String(rule.id) === String(chosenId) && S.poinTab === 'aturan';
     const amountText = (Number(rule.points) > 0 ? '+' : '') + Number(rule.points) + (rule.isMultiplier ? ' ×' : '');
-    return '<button type="button" onclick="selectPointRule(' + Number(rule.id) + ')" class="app-point-rule ' + (active ? 'active' : '') + '" aria-pressed="' + active + '"><span>' + esc(rule.name) + '</span><b>' + amountText + '</b></button>';
+    return '<button type="button" '+(S.submitting?'disabled':'')+' onclick="selectPointRule(' + Number(rule.id) + ')" class="app-point-rule ' + (active ? 'active' : '') + '" aria-pressed="' + active + '"><span>' + esc(rule.name) + '</span><b>' + amountText + '</b></button>';
   };
   const roster = pageStudents.map(student => {
     const id = Number(student.id), checked = S.selectedStudents.includes(id);
-    return '<label class="app-point-row ' + (checked ? 'selected' : '') + '"><input type="checkbox" ' + (checked ? 'checked' : '') + ' onchange="togglePointStudent(' + id + ')"><span class="app-point-person"><b>' + esc(student.name) + '</b><small>' + esc(student.kelas || '') + '</small></span><span class="app-point-balance">' + (Number(student.points) || 0) + ' poin</span></label>';
+    return '<label class="app-point-row ' + (checked ? 'selected' : '') + '"><input type="checkbox" aria-label="Pilih '+esc(student.name)+' untuk poin" '+(S.submitting?'disabled':'')+' ' + (checked ? 'checked' : '') + ' onchange="togglePointStudent(' + id + ')"><span class="app-point-person"><b>' + esc(student.name) + '</b><small>' + esc(student.kelas || '') + '</small></span><span class="app-point-balance">' + (Number(student.points) || 0) + ' poin</span></label>';
   }).join('');
   const multiplierControl = chosenRule && chosenRule.isMultiplier && S.poinTab === 'aturan'
-    ? '<label class="app-point-multiplier">Jumlah pengali <input type="number" min="1" step="1" value="' + multiplier + '" onchange="S.selectedRules[' + Number(chosenRule.id) + ']=Math.max(1,parseInt(this.value)||1);renderMainOnly()"></label>'
+    ? '<label class="app-point-multiplier">Jumlah pengali <input type="number" min="1" step="1" value="' + multiplier + '" '+(S.submitting?'disabled':'')+' onchange="S.selectedRules[' + Number(chosenRule.id) + ']=Math.max(1,parseInt(this.value)||1);renderMainOnly()"></label>'
     : '';
   const customPanel = S.poinTab === 'custom'
-    ? '<div class="app-panel app-point-custom"><label>Jumlah poin<input type="number" step="1" value="' + esc(S.customAmount) + '" oninput="updateCustomPointPreview(this.value)" placeholder="Contoh: 5 atau -2" class="app-input"></label><label>Keterangan<input type="text" value="' + esc(S.customNote) + '" oninput="S.customNote=this.value" placeholder="Alasan pemberian poin" class="app-input"></label></div>'
+    ? '<div class="app-panel app-point-custom"><label>Jumlah poin<input type="number" step="1" value="' + esc(S.customAmount) + '" '+(S.submitting?'disabled':'')+' oninput="updateCustomPointPreview(this.value)" placeholder="Contoh: 5 atau -2" class="app-input"></label><label>Keterangan<input type="text" value="' + esc(S.customNote) + '" '+(S.submitting?'disabled':'')+' oninput="S.customNote=this.value" placeholder="Alasan pemberian poin" class="app-input"></label></div>'
     : '';
   const negativePanel = negativeRules.length
     ? '<details class="app-panel app-point-negative"><summary>Pengurangan poin <span>Gunakan sesuai kebijakan TPQ</span></summary><div class="app-point-rule-grid">' + negativeRules.map(ruleButton).join('') + '</div></details>'
     : '';
   return '<div class="app-points-quick space-y-3">' +
-    '<section class="app-panel"><div class="app-section-heading"><div><h2 class="app-page-title">Beri poin</h2><p>Langkah 1 · Pilih aktivitas poin. Langkah 2 · Pilih santri penerima.</p></div></div><div class="app-point-mode"><button type="button" onclick="S.poinTab=\'aturan\';S.customAmount=\'\';S.customNote=\'\';renderMainOnly()" class="' + (S.poinTab === 'aturan' ? 'active' : '') + '">Aktivitas poin</button><button type="button" onclick="S.poinTab=\'custom\';S.selectedRules={};renderMainOnly()" class="' + (S.poinTab === 'custom' ? 'active' : '') + '">Poin khusus</button></div>' +
+    '<section class="app-panel"><div class="app-section-heading"><div><h2 class="app-page-title">Beri poin</h2><p>Langkah 1 · Pilih aktivitas poin. Langkah 2 · Pilih santri penerima.</p></div></div><div class="app-point-mode"><button type="button" '+(S.submitting?'disabled':'')+' onclick="S.poinTab=\'aturan\';S.customAmount=\'\';S.customNote=\'\';renderMainOnly()" class="' + (S.poinTab === 'aturan' ? 'active' : '') + '">Aktivitas poin</button><button type="button" '+(S.submitting?'disabled':'')+' onclick="S.poinTab=\'custom\';S.selectedRules={};renderMainOnly()" class="' + (S.poinTab === 'custom' ? 'active' : '') + '">Poin khusus</button></div>' +
       (S.poinTab === 'aturan'
         ? '<div class="app-point-rule-grid">' + (positiveRules.map(ruleButton).join('') || '<p class="app-empty-state">Belum ada aktivitas poin positif. Admin dapat menambahkannya di menu Administrasi.</p>') + '</div>' + multiplierControl + negativePanel
         : customPanel) +
     '</section>' +
     '<section class="app-panel"><div class="app-section-heading"><div><h3>2. Pilih penerima</h3><p>' + selectedCount + ' santri dipilih. pilihan tetap tersimpan saat pencarian diubah dan tetap dibatasi kelas aktif.</p></div></div>' +
-      '<div class="app-point-shortcuts"><button type="button" onclick="selectPointStudents(\'present\')">Hadir hari ini</button><button type="button" onclick="selectPointStudents(\'all\')">Pilih semua hasil</button><button type="button" onclick="selectPointStudents(\'clear\')">Kosongkan</button></div>' +
+      '<div class="app-point-shortcuts"><button type="button" '+(S.submitting?'disabled':'')+' onclick="selectPointStudents(\'present\')">Hadir hari ini</button><button type="button" '+(S.submitting?'disabled':'')+' onclick="selectPointStudents(\'all\')">Pilih semua hasil</button><button type="button" '+(S.submitting?'disabled':'')+' onclick="selectPointStudents(\'clear\')">Kosongkan</button></div>' +
       rosterPager(fS.length, 'poinPage', pageSize) +
       '<div class="app-point-roster" data-scroll="poin-roster">' + (roster || '<div class="app-empty-state">Tidak ada santri pada filter ini.</div>') + '</div>' +
       rosterPager(fS.length, 'poinPage', pageSize) +
