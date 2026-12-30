@@ -937,5 +937,39 @@ if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v21'") || !html.include
 if(!css.includes('.app-error-state{')) throw new Error('Komponen error state belum mendapat style.');
 }
 
+{
+const clientFingerprintStart3=appScript.indexOf('function clientPayloadFingerprint(payload) {');
+const idempotencyHelperStart3=appScript.indexOf('function idempotencyKey(action, payload) {',clientFingerprintStart3);
+const idempotencyHelperEnd3=appScript.indexOf('\nfunction clearIdempotencyKey(',idempotencyHelperStart3);
+const clientFingerprintSource3=appScript.slice(clientFingerprintStart3,idempotencyHelperStart3);
+if(clientFingerprintStart3<0||idempotencyHelperStart3<0||idempotencyHelperEnd3<0||!appScript.slice(idempotencyHelperStart3,idempotencyHelperEnd3).includes('fingerprint=clientPayloadFingerprint(payload)')||clientFingerprintSource3.includes('localStorage')) throw new Error('Fingerprint idempotency browser harus berupa hash dan tidak menyimpan data PIN/password mentah.');
+const fingerprintFunction3=new Function(clientFingerprintSource3+'\nreturn clientPayloadFingerprint;')();
+const secretPayload3={username:'operator',password:'PIN-SECRET-9031',name:'Pengguna',kelas:'Kelompok A'};
+const secretFingerprint3=fingerprintFunction3(secretPayload3);
+if(secretFingerprint3.includes('PIN-SECRET-9031')||secretFingerprint3===JSON.stringify(secretPayload3)||secretFingerprint3!==fingerprintFunction3({...secretPayload3})) throw new Error('Fingerprint browser harus deterministik tanpa mengandung kredensial mentah.');
+if(!appScript.includes("api('addSantri',p,requestId)")||!appScript.includes("clearIdempotencyKey('santri_add')")||!appScript.includes('Tetapkan PIN baru melalui Edit Profil')) throw new Error('Pembuatan santri harus memakai idempotency dan memulihkan alur bila respons awal hilang tanpa menyimpan PIN di storage.');
+if(!appScript.includes("api('addUser',payload,requestId)")||!appScript.includes("clearIdempotencyKey('user_add')")) throw new Error('Pembuatan akun harus memakai idempotency dan mempertahankan request ID sampai sukses.');
+const addSantriStart3=backend.indexOf('function addSantri(token, p, requestId) {');
+const addSantriEnd3=backend.indexOf('\nfunction ',addSantriStart3+20);
+const addSantriSource3=backend.slice(addSantriStart3,addSantriEnd3);
+if(addSantriStart3<0||!addSantriSource3.includes("beginIdempotentAction('santri_add', requestId, transactionPayload)")||!addSantriSource3.includes('if (transaction.cacheHit) return transaction.result;')||!addSantriSource3.includes('completeIdempotentAction(transaction, { success: true, id })')||!addSantriSource3.includes('const result = { success: true, id, pin }')) throw new Error('Backend addSantri harus menghindari duplikasi dan tidak menyimpan PIN di hasil idempotency.');
+const addUserStart3=backend.indexOf('function addUser(token, payload, requestId) {');
+const addUserEnd3=backend.indexOf('\nfunction ',addUserStart3+20);
+const addUserSource3=backend.slice(addUserStart3,addUserEnd3);
+if(addUserStart3<0||!addUserSource3.includes("beginIdempotentAction('user_add', requestId, transactionPayload)")||!addUserSource3.includes('if (transaction.cacheHit) return transaction.result;')||!addUserSource3.includes('completeIdempotentAction(transaction, result)')) throw new Error('Backend addUser harus menghindari pembuatan akun ganda saat retry.');
+const props3={}; const cacheValues3={};
+const scriptProperties3={getProperties:()=>({...props3}),getProperty:key=>props3[key]||null,setProperty:(key,value)=>{props3[key]=value;},deleteProperty:key=>{delete props3[key];}};
+const scriptCache3={get:key=>cacheValues3[key]||null,put:(key,value)=>{cacheValues3[key]=value;}};
+const idempotencyParts3=backend.slice(backend.indexOf('function beginIdempotentAction('),backend.indexOf('\nfunction ',backend.indexOf('function completeIdempotentAction(')+20));
+const idempotencyFns3=new Function('PropertiesService','CacheService','formatDateKey','makeIdempotencyFingerprint','safeStr','IDEMPOTENCY_TTL_MS',idempotencyParts3+'\nreturn {beginIdempotentAction,completeIdempotentAction};')( {getScriptProperties:()=>scriptProperties3}, {getScriptCache:()=>scriptCache3}, ()=> '2026-12-30', value=>JSON.stringify(value), value=>String(value==null?'':value), 30*24*60*60*1000);
+const idempotencyPayload3={name:'Santri Retry',kelas:'Kelompok A',program:'Iqra'};
+const firstTransaction3=idempotencyFns3.beginIdempotentAction('santri_add','retry-create-001',idempotencyPayload3);
+if(firstTransaction3.cacheHit) throw new Error('Transaksi pembuatan pertama tidak boleh menjadi cache hit.');
+idempotencyFns3.completeIdempotentAction(firstTransaction3,{success:true,id:901});
+const retryTransaction3=idempotencyFns3.beginIdempotentAction('santri_add','retry-create-001',idempotencyPayload3);
+if(!retryTransaction3.cacheHit||retryTransaction3.result.id!==901) throw new Error('Retry identik harus mengembalikan hasil pembuatan pertama tanpa membuat santri baru.');
+let mismatchRejected3=false; try{idempotencyFns3.beginIdempotentAction('santri_add','retry-create-001',{...idempotencyPayload3,name:'Nama Berbeda'});}catch(e){mismatchRejected3=true;}
+if(!mismatchRejected3) throw new Error('Request ID yang sama dengan payload berbeda harus ditolak backend.');
+}
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
