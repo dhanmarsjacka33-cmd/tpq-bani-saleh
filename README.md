@@ -55,7 +55,7 @@ Antarmuka memakai pola aplikasi kelas yang mudah dipindai: identitas kelas jelas
 ## Kecepatan dan keamanan
 
 - Tailwind Play CDN runtime dihapus; utilitas CSS dipaketkan lokal di `styles.css`.
-- Service worker mem-cache `styles.css` bersama app shell (cache v10), sehingga perangkat menerima sistem tampilan terbaru setelah pembaruan.
+- Service worker mem-cache stylesheet `styles.css?v=20` bersama app shell `tpq-bani-saleh-v20`; versi dinaikkan setiap kali aset shell berubah.
 - Navigasi utama guru menampilkan Beranda, Sesi, Progres, Poin, dan Laporan; Poin dapat dibuka langsung dari menu bawah serta dari pintasan beranda.
 - Ikon navigasi memakai ikon garis yang konsisten, hierarki kartu diringkas, dan tombol utama dibuat lebih jelas pada layar HP.
 - Pencarian hanya memperbarui konten utama; header, filter kelas, dan navigasi tidak dibangun ulang saat mengetik.
@@ -79,7 +79,7 @@ Jalankan:
 node scripts/check-frontend.js
 ```
 
-Source backend `Code.gs` tersedia di repository tanpa ID spreadsheet. Uji runtime Apps Script dan spreadsheet produksi tetap harus dilakukan di project GAS yang digunakan aplikasi.
+Source backend `Code.gs` tersedia di repository tanpa ID spreadsheet. Perubahan pada branch ini sudah diperiksa sintaks dan diuji dengan fixture JavaScript untuk logika murni, tetapi belum dijalankan terhadap Apps Script/Google Sheets produksi. Deployment GAS tetap perlu diuji pada salinan spreadsheet.
 
 ## Penerapan
 
@@ -100,7 +100,7 @@ PWA hanya menyimpan kerangka aplikasi. Login, data, dan penyimpanan tetap memerl
 - Halaqah/kelas tetap menjadi kelompok formal dan dasar pembatasan akses guru. Program belajar dan level Iqra merupakan atribut terpisah.
 - Sheet `SANTRI` memakai tiga kolom tambahan: `Jenis_Iqra`, `Jilid_Iqra`, dan `Halaman_Iqra`. Backend menambahkannya di ujung sheet bila belum ada, tanpa mengganti kolom atau riwayat lama.
 - Standarkan kolom Program menjadi `Iqra` untuk pengelompokan Iqra. Program lain seperti Tahsin dan Tahfidz tidak diklasifikasikan dari nama kelas.
-- Daftar santri menyediakan filter Program, jenis buku, Jilid 1–6, serta kelompok cepat termasuk data yang belum diatur. Dashboard menampilkan distribusi Iqra dalam lingkup kelas yang sedang dipilih.
+- Daftar santri menyediakan filter Program, jenis buku, Jilid 1–6, serta kelompok cepat termasuk data yang belum diatur. Dashboard Admin menampilkan distribusi Iqra dan kualitas data seluruh lembaga; dashboard Guru tetap mengikuti lingkup kelas tugasnya.
 - Kenaikan jilid tidak dilakukan otomatis. Admin memperbarui penempatan setelah menerima keputusan/penilaian guru.
 - Status Aktif/Nonaktif tetap menggunakan mekanisme arsip dan pemulihan yang ada. Nonaktif tidak masuk roster sesi dan tidak dapat login; riwayat belajar tetap tersimpan dan ID tetap sama saat diaktifkan kembali.
 
