@@ -1003,7 +1003,7 @@ if(fallbackCount!==15||fallbackWrites.length!==1||
    fallbackWrites[0].row!==2||fallbackWrites[0].count!==30||
    fallbackWrites[0].values[0][0]!==902||
    fallbackWrites[0].values[1][0]!==101||
-   fallbackWrites[0].values[14][0]!==930) {
+   fallbackWrites[0].values[28][0]!==930) {
   throw new Error('Pembaruan poin yang tersebar harus beralih ke satu penulisan kolom berdasarkan snapshot yang sudah dibaca.');
 }
 const pointWriteFunctions=['savePointsMulti','saveCustomPoints','savePointsBatch'];
@@ -1017,6 +1017,22 @@ for(const functionName of pointWriteFunctions) {
      !source.includes('markIdempotentActionPending(transaction)')) {
     throw new Error(functionName+' harus membaca kolom inti dan memperbarui hanya saldo penerima dengan idempotensi tetap aktif.');
   }
+}
+const readCoreStart=backend.indexOf('function readStudentCoreRows_(sheet) {');
+const readCoreEnd=backend.indexOf('\\nfunction ',readCoreStart+20);
+const readCoreSource=backend.slice(readCoreStart,readCoreEnd);
+const coreCalls=[];
+const fakeCoreSheet={
+  getLastRow:()=>4,
+  getRange:(row,column,count,width)=>{
+    coreCalls.push({row,column,count,width});
+    return {getValues:()=>[['ID','Nama','Poin','Gelar','PIN','Kelas','Status'],[1,'A',3,'B','1234','K1','Aktif'],[2,'B',5,'B','1234','K1','Aktif'],[3,'C',7,'B','1234','K1','Nonaktif']]};
+  }
+};
+const readCore=new Function('ensureColumn',readCoreSource+'\\nreturn readStudentCoreRows_;')(()=>7);
+const coreResult=readCore(fakeCoreSheet);
+if(coreCalls.length!==1||coreCalls[0].row!==1||coreCalls[0].column!==1||coreCalls[0].count!==4||coreCalls[0].width!==7||coreResult.statusCol!==6) {
+  throw new Error('Transaksi poin/absensi harus membaca hanya kolom A sampai Status, bukan seluruh kolom profil.');
 }
 if (!/^const CACHE_NAME = 'tpq-bani-saleh-v\d+';$/m.test(serviceWorker)) throw new Error('Service worker cache harus menggunakan versi yang eksplisit.');
 
