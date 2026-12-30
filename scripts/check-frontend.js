@@ -999,6 +999,12 @@ if(firstTransaction3.cacheHit) throw new Error('Transaksi pembuatan pertama tida
 idempotencyFns3.markIdempotentActionPending(firstTransaction3);
 let pendingRetryRejected3=false; try{idempotencyFns3.beginIdempotentAction('santri_add','retry-create-001',idempotencyPayload3);}catch(e){pendingRetryRejected3=String(e.message||e).includes('belum memiliki konfirmasi akhir');}
 if(!pendingRetryRejected3) throw new Error('Retry transaksi yang masih pending harus ditolak untuk mencegah mutasi ganda.');
+const pendingPropertyKey3='txn_santri_add_retry-create-001';
+const pendingRecord3=JSON.parse(props3[pendingPropertyKey3]);
+pendingRecord3.ts=1; props3[pendingPropertyKey3]=JSON.stringify(pendingRecord3);
+delete cacheValues3.txn_cleanup_on;
+let agedPendingRejected3=false; try{idempotencyFns3.beginIdempotentAction('santri_add','retry-create-001',idempotencyPayload3);}catch(e){agedPendingRejected3=String(e.message||e).includes('belum memiliki konfirmasi akhir');}
+if(!agedPendingRejected3||!props3[pendingPropertyKey3]) throw new Error('Pending yang belum pasti tidak boleh dihapus otomatis oleh housekeeping TTL.');
 idempotencyFns3.completeIdempotentAction(firstTransaction3,{success:true,id:901});
 const retryTransaction3=idempotencyFns3.beginIdempotentAction('santri_add','retry-create-001',idempotencyPayload3);
 if(!retryTransaction3.cacheHit||retryTransaction3.result.id!==901) throw new Error('Retry identik pada transaksi completed harus mengembalikan hasil pertama.');
