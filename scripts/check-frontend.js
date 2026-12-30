@@ -398,7 +398,7 @@ if(updateUserStart<0||updateUserEnd<0||updateUserWriter<0||
 const rowWriterStart=backend.indexOf('function writeRowUpdates_(sheet, rowNumber, updates, existingRow, existingFormulas) {');
 const rowWriterEnd=backend.indexOf('\nfunction updateSantri(',rowWriterStart);
 if(rowWriterStart<0||rowWriterEnd<0) throw new Error('Helper batch penulisan profil tidak tersedia.');
-const rowWriter=new Function(backend.slice(rowWriterStart,rowWriterEnd)+'\nreturn writeRowUpdates_;')();
+const rowWriter=new Function('safeStr',backend.slice(rowWriterStart,rowWriterEnd)+'\nreturn writeRowUpdates_;')(value=>String(value==null?'':value));
 const rangeCalls=[];
 const fakeSheet={getRange:(row,col,rowCount,colCount)=>({
   setValues:values=>rangeCalls.push({row,col,rowCount,colCount,values})
