@@ -392,12 +392,12 @@ if(updateUserStart<0||updateUserEnd<0 ||
 const rowWriterStart=backend.indexOf('function writeRowUpdates_(sheet, rowNumber, updates) {');
 const rowWriterEnd=backend.indexOf('\nfunction updateSantri(',rowWriterStart);
 if(rowWriterStart<0||rowWriterEnd<0) throw new Error('Helper batch penulisan profil tidak tersedia.');
-const rowWriter=new Function('sheet',backend.slice(rowWriterStart,rowWriterEnd)+'\nreturn writeRowUpdates_;');
+const rowWriter=new Function(backend.slice(rowWriterStart,rowWriterEnd)+'\nreturn writeRowUpdates_;')();
 const rangeCalls=[];
 const fakeSheet={getRange:(row,col,rowCount,colCount)=>({
   setValues:values=>rangeCalls.push({row,col,rowCount,colCount,values})
 })};
-const writeCount=rowWriter(fakeSheet)(7,{2:'Nama',4:'PIN',5:'Kelas',11:'Program',12:'Buku',13:'Jilid'});
+const writeCount=rowWriter(fakeSheet,7,{2:'Nama',4:'PIN',5:'Kelas',11:'Program',12:'Buku',13:'Jilid'});
 if(writeCount!==3||rangeCalls.length!==3||
    rangeCalls.map(call=>call.col+':'+call.colCount).join(',')!=='2:1,4:2,11:3'||
    rangeCalls.some(call=>call.row!==7||call.rowCount!==1)) {
