@@ -701,6 +701,41 @@ eligibilityState.setoranData={tipe:'Bacaan',subTipe:'Al-Quran',jilid:'3'};
 if(eligibleHelper().map(student=>student.id).join(',')!=='4') {
   throw new Error('Materi Al-Quran harus membatasi pilihan ke program Al-Quran/Tahsin.');
 }
+const s2_iqraHelperStart=appScript.indexOf('function hasCompleteIqraPlacement(student) {');
+const s2_iqraHelperEnd=appScript.indexOf('\nfunction changeIndividualSetoranSubType(',s2_iqraHelperStart);
+if(s2_iqraHelperStart<0||s2_iqraHelperEnd<0) throw new Error('Helper penempatan Iqra untuk input individual tidak tersedia.');
+const s2_hasIqraPlacement=new Function(appScript.slice(s2_iqraHelperStart,s2_iqraHelperEnd)+'\nreturn hasCompleteIqraPlacement;')();
+if(!s2_hasIqraPlacement({jenisIqra:'Iqra Hijau',jilidIqra:'4'})||
+   s2_hasIqraPlacement({jenisIqra:'Iqra Hijau',jilidIqra:''})||
+   s2_hasIqraPlacement({jenisIqra:'Kitab lain',jilidIqra:'2'})||
+   s2_hasIqraPlacement({jenisIqra:'Iqra Hitam',jilidIqra:'7'})) {
+  throw new Error('Input individual harus mengenali penempatan Iqra valid dan menolak profil yang belum lengkap.');
+}
+const s2_draftStart=appScript.indexOf('function getSetoranDraft(student) {');
+const s2_draftEnd=appScript.indexOf('\nfunction changeIndividualSetoranType(',s2_draftStart);
+if(s2_draftStart<0||s2_draftEnd<0) throw new Error('Draft individual setoran tidak tersedia.');
+const s2_draftState={setoranDrafts:{}};
+const s2_getDraft=new Function('S','isIqraStudent',appScript.slice(s2_draftStart,s2_draftEnd)+'\nreturn getSetoranDraft;')(
+  s2_draftState,student=>String(student.program||'').toLowerCase()==='iqra'
+);
+const s2_greenDraft=s2_getDraft({id:71,program:'Iqra',jenisIqra:'Iqra Hijau',jilidIqra:'3',lastSetoran:{tipe:'Bacaan',subTipe:'Iqra Hitam',status:'Lancar'}});
+if(s2_greenDraft.tipe!=='Bacaan'||s2_greenDraft.subTipe!=='Iqra Hijau'||s2_greenDraft.status!=='') {
+  throw new Error('Draft individual Iqra harus mengikuti buku pada profil dan tetap mulai Belum Dinilai.');
+}
+const s2_incompleteDraft=s2_getDraft({id:72,program:'Iqra',jenisIqra:'',jilidIqra:'',lastSetoran:{subTipe:'Iqra Hitam',status:'Lancar'}});
+if(s2_incompleteDraft.subTipe!==''||s2_incompleteDraft.status!=='') {
+  throw new Error('Penempatan Iqra yang kosong tidak boleh diisi dari data setoran lama.');
+}
+const s2_individualViewStart=appScript.indexOf('function viewSetoranIndividual(fS) {');
+const s2_individualViewEnd=appScript.indexOf('\nasync function submitSetoranIndividualBatch()',s2_individualViewStart);
+const s2_individualViewSource=appScript.slice(s2_individualViewStart,s2_individualViewEnd);
+if(!s2_individualViewSource.includes('const subtypeControl=lockedIqra')||
+   !s2_individualViewSource.includes('const detailPlaceholder=lockedIqra&&hasPlacement')||
+   !s2_individualViewSource.includes('needsPlacement?')||
+   !s2_individualViewSource.includes('placementIncomplete||S.submitting')||
+   !s2_individualViewSource.includes('Simpan '+selected.length+' setoran')) {
+  throw new Error('Kartu individual harus memakai penempatan profil Iqra dan mengunci penyimpanan bila penempatan belum lengkap.');
+}
 const validatorStart = backend.indexOf('function validateIqraPlacement_(');
 const validatorEnd = backend.indexOf('\nfunction addSantri(', validatorStart);
 if (validatorStart < 0 || validatorEnd < 0) throw new Error('Validasi penempatan Iqra backend tidak ditemukan.');
