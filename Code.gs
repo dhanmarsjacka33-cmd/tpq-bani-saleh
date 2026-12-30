@@ -47,7 +47,7 @@ function configureSpreadsheetIdFromActive() {
 const SESSION_TTL_SECONDS = 2592000; // 30 hari
 const LOCK_TIMEOUT_MS = 15000;
 const CACHE_TTL_SECONDS = 300;
-const INITIAL_DATA_CACHE_KEY = 'initial_data_v4';
+const INITIAL_DATA_CACHE_KEY = 'initial_data_v5';
 const DASHBOARD_CACHE_KEY = 'dashboard_data_v2';
 const DASHBOARD_CACHE_TTL = 90;
 const DASHBOARD_SCOPE_INDEX_KEY = 'dashboard_scope_cache_keys_v1';
