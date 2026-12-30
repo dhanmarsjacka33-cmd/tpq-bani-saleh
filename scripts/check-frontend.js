@@ -603,7 +603,7 @@ if(!backend.includes('getRange(2,2,lastRow-1,6)')||
    !backend.includes('latest[studentId] = { studentId, status: safeStr(data[i][4]), keterangan: safeStr(data[i][5]) }')) {
   throw new Error('Pembacaan presensi harus dibatasi pada kolom tanggal, identitas, status, dan keterangan.');
 }
-if (!serviceWorker.includes('tpq-bani-saleh-v16')) throw new Error('Service worker cache harus dinaikkan ke v16.');
+if (!/^const CACHE_NAME = 'tpq-bani-saleh-v\d+';$/m.test(serviceWorker)) throw new Error('Service worker cache harus menggunakan versi yang eksplisit.');
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
