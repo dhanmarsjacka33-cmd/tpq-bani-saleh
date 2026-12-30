@@ -1713,16 +1713,61 @@ const API_FUNCTIONS = {
   addSantri, updateSantri, archiveSantri, restoreSantri, getSantriArchive, getUsers, addUser, updateUser, deleteUser, addAturan, deleteAturan,
   getLogPoin, saveAttendanceGuru, getAttendanceGuru
 };
+function getIdempotentRecoveryForRequest_(functionName, args) {
+  const map = {
+    savePointsMulti: { action: 'points_multi', requestIdIndex: 3 },
+    saveCustomPoints: { action: 'points_custom', requestIdIndex: 4 },
+    savePointsBatch: { action: 'points_batch', requestIdIndex: 2 },
+    saveSetoranMassal: { action: 'setoran_massal', requestIdIndex: 2 },
+    saveSetoranBatch: { action: 'setoran_batch', requestIdIndex: 2 },
+    addSantri: { action: 'santri_add', requestIdIndex: 2 },
+    addUser: { action: 'user_add', requestIdIndex: 2 }
+  };
+  const config = map[safeStr(functionName)];
+  if (!config || !Array.isArray(args)) return null;
+  const requestId = safeStr(args[config.requestIdIndex]).trim();
+  if (!requestId) return null;
+  const propertyKey = 'txn_' + config.action + '_' + requestId;
+  const stored = PropertiesService.getScriptProperties().getProperty(propertyKey);
+  if (!stored) return null;
+  let record;
+  try { record = JSON.parse(stored); }
+  catch (e) { return { state: 'pending', error: 'Catatan transaksi tidak dapat dibaca.' }; }
+  if (record.state === 'pending') return { state: 'pending' };
+  if (record.state === 'completed' || Object.prototype.hasOwnProperty.call(record, 'result')) {
+    return { state: 'completed', result: record.result };
+  }
+  return null;
+}
+
 function doPost(e) {
+  let requestBody = null;
   try {
     if (!e || !e.postData || !e.postData.contents) throw new Error('Permintaan tidak valid.');
-    const body = JSON.parse(e.postData.contents);
-    if (!body || typeof body.fn !== 'string' || !Array.isArray(body.args)) throw new Error('Format permintaan tidak valid.');
-    const fn = API_FUNCTIONS[body.fn];
+    requestBody = JSON.parse(e.postData.contents);
+    if (!requestBody || typeof requestBody.fn !== 'string' || !Array.isArray(requestBody.args)) throw new Error('Format permintaan tidak valid.');
+    const fn = API_FUNCTIONS[requestBody.fn];
     if (typeof fn !== 'function') throw new Error('Fungsi tidak tersedia.');
-    return ContentService.createTextOutput(JSON.stringify({ ok: true, data: fn.apply(null, body.args) })).setMimeType(ContentService.MimeType.JSON);
+    const result = fn.apply(null, requestBody.args);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, data: result })).setMimeType(ContentService.MimeType.JSON);
   } catch (error) {
-    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: error && error.message ? error.message : 'Terjadi kesalahan server.' })).setMimeType(ContentService.MimeType.JSON);
+    let recoveryState = null;
+    try {
+      if (requestBody) recoveryState = getIdempotentRecoveryForRequest_(requestBody.fn, requestBody.args);
+    } catch (recoveryError) {}
+    if (recoveryState && recoveryState.state === 'completed') {
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, data: recoveryState.result, recovered: true })).setMimeType(ContentService.MimeType.JSON);
+    }
+    if (recoveryState && recoveryState.state === 'pending') {
+      return ContentService.createTextOutput(JSON.stringify({
+        ok: false, code: 'TRANSACTION_PENDING',
+        error: 'Transaksi belum memiliki konfirmasi akhir. Jangan kirim ulang atau ubah datanya dahulu. Periksa riwayat dan minta admin melakukan rekonsiliasi.'
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+    return ContentService.createTextOutput(JSON.stringify({
+      ok: false, code: 'SERVER_ERROR',
+      error: error && error.message ? error.message : 'Terjadi kesalahan server.'
+    })).setMimeType(ContentService.MimeType.JSON);
   }
 }
 function doOptions(e) { return ContentService.createTextOutput('').setMimeType(ContentService.MimeType.TEXT); }
