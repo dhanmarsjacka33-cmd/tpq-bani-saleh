@@ -1125,7 +1125,6 @@ function saveSetoranMassal(token, data, requestId) {
     const rows = ids.map(id => [new Date(), id, names[id], tipe, subTipe, detail, rating, safeStr(data.catatan), tanggal]);
     if (!rows.length) throw new Error('Santri yang dipilih tidak ditemukan.');
     markIdempotentActionPending(transaction);
-    markIdempotentActionPending(transaction);
     sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 9).setValues(rows);
     invalidateStudentDashboardCache_();
     const result = { success: true, jumlah: rows.length, tanggal };
@@ -1179,6 +1178,7 @@ function saveSetoranBatch(token, entries, requestId, sessionClass) {
       if (!['Lancar','Ada Koreksi','Perlu Ulang'].includes(rating)) throw new Error('Hasil penilaian setiap santri wajib dipilih.');
       return [new Date(), id, student.name, tipe, subTipe, detail, rating, safeStr(entry.catatan), tanggal];
     });
+    markIdempotentActionPending(transaction);
     sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 9).setValues(rows);
     invalidateStudentDashboardCache_();
     const result = { success: true, jumlah: rows.length };
