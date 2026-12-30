@@ -1404,7 +1404,8 @@ async function submitSetoranIndividualBatch() {
 }
 
 function getSetoranMassalEligibleStudents() {
-  const students=getFilteredStudents();
+  const classFilter=String(S.filterKelas||'').trim();
+  const students=S.students.filter(student=>!classFilter||String(student.kelas||'').trim()===classFilter);
   const data=S.setoranData||{};
   if(data.tipe==='Bacaan' && ['Iqra Hitam','Iqra Hijau'].includes(String(data.subTipe||''))) {
     return students.filter(student=>
@@ -1421,14 +1422,16 @@ function viewSetoran(fS) {
   if(S.setoranMode==='individual') return viewSetoranIndividual(fS);
   const d = S.setoranData;
   const eligibleStudents = getSetoranMassalEligibleStudents();
+  const visibleIds = new Set(fS.map(student=>Number(student.id)));
+  const eligibleVisible = eligibleStudents.filter(student=>visibleIds.has(Number(student.id)));
   let juzOpts = ''; for(let i=1; i<=30; i++) juzOpts += `<option value="${i}" ${d.juz==i?'selected':''}>Juz ${i}</option>`;
   let surahOpts = '<option value="">Pilih Surah</option>'; if(d.juz) JUZ_SURAH[d.juz].forEach(s=>surahOpts+=`<option value="${s}" ${d.surah===s?'selected':''}>${s}</option>`);
   const ayatMax = d.surah ? (SURAH_AYAT[d.surah] || 0) : 0;
 
   const pageSize = 30;
-  const pageCount = Math.max(1, Math.ceil(eligibleStudents.length / pageSize));
+  const pageCount = Math.max(1, Math.ceil(eligibleVisible.length / pageSize));
   S.setoranPage = Math.min(Math.max(0, Number(S.setoranPage) || 0), pageCount - 1);
-  const visible = eligibleStudents.slice(S.setoranPage * pageSize, (S.setoranPage + 1) * pageSize);
+  const visible = eligibleVisible.slice(S.setoranPage * pageSize, (S.setoranPage + 1) * pageSize);
   let pilihanSantri = visible.map(s=>{
     const isSel = d.studentIds.includes(s.id);
     const last = s.lastSetoran;
@@ -1438,8 +1441,8 @@ function viewSetoran(fS) {
     </div>`;
   }).join('');
 
-  const iqraCount = eligibleStudents.filter(isIqraStudent).length;
-  const quranCount = eligibleStudents.filter(isQuranStudent).length;
+  const iqraCount = eligibleVisible.filter(isIqraStudent).length;
+  const quranCount = eligibleVisible.filter(isQuranStudent).length;
   return `
     <div class="grid grid-cols-2 gap-2 mb-3"><button type="button" onclick="changeSetoranMode('massal')" class="flex-1 bg-blue-100 text-blue-700 p-3 rounded-lg text-xs font-bold">Satu materi untuk kelompok</button><button type="button" onclick="changeSetoranMode('individual')" class="flex-1 bg-gray-100 text-gray-600 p-3 rounded-lg text-xs font-bold">Detail berbeda per santri</button></div><p class="text-xs text-gray-600 dark:text-gray-300 mb-3">Pakai mode kelompok saat materi dan hasil sama untuk beberapa santri. Pilih detail per santri hanya bila berbeda.</p>
     <div class="bg-white dark:bg-gray-800 p-3 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mb-3">
@@ -1448,17 +1451,17 @@ function viewSetoran(fS) {
         <button onclick="S.setoranData.studentIds=[];renderMainOnly()" class="text-xs text-red-600 dark:text-red-400 font-bold">Reset</button>
       </div>
       <div class="flex flex-wrap gap-1 mb-2">
-        <button onclick="S.setoranData.studentIds=getSetoranMassalEligibleStudents().map(s=>s.id);renderMainOnly()" class="text-[10px] bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-1 rounded font-bold">Semua cocok (${eligibleStudents.length})</button>
-        <button onclick="S.setoranData.studentIds=getSetoranMassalEligibleStudents().filter(isIqraStudent).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Iqra cocok (${iqraCount})</button>
-        <button onclick="S.setoranData.studentIds=getSetoranMassalEligibleStudents().filter(isQuranStudent).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Quran (${quranCount})</button>
+        <button onclick="S.setoranData.studentIds=eligibleVisible.map(s=>s.id);renderMainOnly()" class="text-[10px] bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-1 rounded font-bold">Semua cocok (${eligibleStudents.length})</button>
+        <button onclick="S.setoranData.studentIds=eligibleVisible.filter(isIqraStudent).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Iqra cocok (${iqraCount})</button>
+        <button onclick="S.setoranData.studentIds=eligibleVisible.filter(isQuranStudent).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Quran (${quranCount})</button>
       </div>
       <div class="flex flex-wrap gap-1 mb-2">
-        <button onclick="const h=getHadirIds();S.setoranData.studentIds=getSetoranMassalEligibleStudents().filter(s=>h.includes(s.id)).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2 py-1 rounded font-bold">Hadir Semua</button>
-        <button onclick="const h=getHadirIds();S.setoranData.studentIds=getSetoranMassalEligibleStudents().filter(s=>h.includes(s.id)&&isIqraStudent(s)).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Hadir Iqra</button>
-        <button onclick="const h=getHadirIds();S.setoranData.studentIds=getSetoranMassalEligibleStudents().filter(s=>h.includes(s.id)&&isQuranStudent(s)).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Hadir Quran</button>
+        <button onclick="const h=getHadirIds();S.setoranData.studentIds=eligibleVisible.filter(s=>h.includes(s.id)).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 px-2 py-1 rounded font-bold">Hadir Semua</button>
+        <button onclick="const h=getHadirIds();S.setoranData.studentIds=eligibleVisible.filter(s=>h.includes(s.id)&&isIqraStudent(s)).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded font-bold">Hadir Iqra</button>
+        <button onclick="const h=getHadirIds();S.setoranData.studentIds=eligibleVisible.filter(s=>h.includes(s.id)&&isQuranStudent(s)).map(s=>s.id);renderMainOnly()" class="text-[10px] bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded font-bold">Hadir Quran</button>
       </div>
       ${d.tipe==='Bacaan' && d.subTipe.includes('Iqra') ? '<p class="text-xs text-gray-600 dark:text-gray-300">Daftar dibatasi otomatis ke '+esc(d.subTipe)+' Jilid '+esc(d.jilid)+'. Jenis buku dan jilid lain tidak dapat dipilih.</p>' : (d.tipe==='Bacaan' && d.subTipe==='Al-Quran' ? '<p class="text-xs text-gray-600 dark:text-gray-300">Daftar dibatasi ke santri berprogram Al-Qur&#39;an.</p>' : '')}
-      ${rosterPager(eligibleStudents.length,'setoranPage',pageSize)}
+      ${rosterPager(eligibleVisible.length,'setoranPage',pageSize)}
       <div class="overflow-y-auto grid grid-cols-2 gap-1" data-scroll="setoran-list">${pilihanSantri || '<div class="col-span-full text-center py-4 text-sm text-gray-500">Tidak ada santri</div>'}</div>
       ${rosterPager(fS.length,'setoranPage',pageSize)}
     </div>
