@@ -858,7 +858,7 @@ function writeSparseColumnUpdates_(sheet, column, updates, fullValues) {
     const start=rowNumbers[index];
     let next=index+1;
     while(next<rowNumbers.length&&rowNumbers[next]===rowNumbers[next-1]+1) next++;
-    ranges.push({start,end:next,values:rowNumbers.slice(index,next).map(row=>[updates[row]])});
+    ranges.push({start,count:next-index,values:rowNumbers.slice(index,next).map(row=>[updates[row]])});
     index=next;
   }
 
@@ -875,7 +875,7 @@ function writeSparseColumnUpdates_(sheet, column, updates, fullValues) {
   }
 
   ranges.forEach(range=>{
-    sheet.getRange(range.start,column,range.end-range.start,1).setValues(range.values);
+    sheet.getRange(range.start,column,range.count,1).setValues(range.values);
   });
   return rowNumbers.length;
 }
