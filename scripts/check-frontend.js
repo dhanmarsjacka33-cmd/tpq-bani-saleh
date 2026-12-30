@@ -1562,7 +1562,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
   const dashboardStart=appScript.indexOf('function viewDashboard(fS) {');
   const dashboardEnd=appScript.indexOf('\nfunction ',dashboardStart+20);
   const dashboardSource=appScript.slice(dashboardStart,dashboardEnd);
-  if(!dashboardSource.includes('openSantriQualityFilter(')||!dashboardSource.includes('qualityRows')||!dashboardSource.includes('JSON.stringify(item[0])')) throw new Error('Setiap temuan kualitas data pada dashboard admin harus menjadi pintasan dengan handler klik yang valid.');
+  if(!dashboardSource.includes('openSantriQualityFilter(')||!dashboardSource.includes('qualityRows')||!dashboardSource.includes('openSantriQualityFilter(&quot;')) throw new Error('Setiap temuan kualitas data pada dashboard admin harus menjadi pintasan dengan handler klik yang valid.');
   const santriStart=appScript.indexOf('function viewSantri() {');
   const santriEnd=appScript.indexOf('\nasync function saveSantri()',santriStart);
   const santriViewSource=appScript.slice(santriStart,santriEnd);
