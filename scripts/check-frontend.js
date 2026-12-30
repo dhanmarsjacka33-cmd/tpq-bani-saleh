@@ -314,7 +314,7 @@ if (!appScript.includes('localStorage.setItem(sessionDraftKey()') || !appScript.
   throw new Error('Draft sesi harus disimpan dan dipulihkan ketika aplikasi ditinggalkan atau disembunyikan.');
 }
 if (!appScript.includes('student&&student.jenisIqra') ||
-    !appScript.includes('student&&student.jilidIqra') ||
+    !appScript.includes('student?student.jilidIqra:d.jilid') ||
     !appScript.includes('return isIqraStudent(student)') ||
     !appScript.includes('sessionMaterialSubtypeControl()') ||
     !appScript.includes('S.sessionGroupProgram')) {
@@ -452,6 +452,9 @@ const materialDetail=new Function('S','SURAH_AYAT',
 if(materialDetail(sampleSessionStudents[0])!=='Jilid 2, Hal 8' ||
    materialDetail(sampleSessionStudents[2])!=='Jilid 3, Hal 8') {
   throw new Error('Jilid pada detail Iqra harus mengikuti penempatan setiap santri.');
+}
+if(materialDetail({jenisIqra:'Iqra Hitam'})!=='') {
+  throw new Error('Jilid Iqra yang belum diatur tidak boleh ditebak dari nilai default sesi.');
 }
 sessionState.sessionMaterial={tipe:'Bacaan',subTipe:'Al-Quran'};
 sessionState.sessionGroupProgram='';
