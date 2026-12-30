@@ -1865,7 +1865,7 @@ function clearIdempotencyKey(action) { try { localStorage.removeItem('tpq_pendin
 
 function renderSessionStudentCard(student) {
   const value=S.sessionEntries[student.id]||{
-    include:false,tipe:S.sessionMaterial.tipe,subTipe:S.sessionMaterial.subTipe,
+    include:false,tipe:S.sessionMaterial.tipe,subTipe:getSessionMaterialSubType(student),
     detail:'',status:'',catatan:'',editing:false
   };
   const ratingLabel=value.status||'Belum dinilai';
@@ -1981,10 +1981,10 @@ function setSessionRating(id,status) {
   if(!student) return;
   const old=S.sessionEntries[id]||{};
   let detail=String(old.detail||'').trim();
-  if(!detail && isSessionMaterialMatch(student)) detail=getSessionMaterialDetailValue();
+  if(!detail && isSessionMaterialMatch(student)) detail=getSessionMaterialDetailValue(student);
   S.sessionEntries[id]={
     ...old,include:true,tipe:old.tipe||S.sessionMaterial.tipe,
-    subTipe:old.subTipe||S.sessionMaterial.subTipe,detail,status,
+    subTipe:old.subTipe||getSessionMaterialSubType(student),detail,status,
     catatan:old.catatan||'',tanggal:S.absenTanggal,editing:false
   };
   markSessionDraftDirty();
@@ -2005,7 +2005,7 @@ function toggleSessionEntryEdit(id) {
   if(!S.sessionEntries[id]) {
     const student=getSessionStudents().find(item=>String(item.id)===String(id));
     const detail=student&&isSessionMaterialMatch(student)?getSessionMaterialDetailValue():'';
-    S.sessionEntries[id]={include:false,tipe:S.sessionMaterial.tipe,subTipe:S.sessionMaterial.subTipe,detail,status:'',catatan:'',tanggal:S.absenTanggal,editing:true};
+    S.sessionEntries[id]={include:false,tipe:S.sessionMaterial.tipe,subTipe:getSessionMaterialSubType(student),detail,status:'',catatan:'',tanggal:S.absenTanggal,editing:true};
   } else {
     S.sessionEntries[id].editing=!S.sessionEntries[id].editing;
   }
@@ -2247,20 +2247,21 @@ function sessionMaterialFields() {
   const d=S.setoranData;
   const busy=!!(S.submitting||S.sessionSaving);
   if (S.sessionMaterial.tipe==='Bacaan' && /Iqra/i.test(S.sessionMaterial.subTipe)) {
-    return '<div class="grid grid-cols-2 gap-2"><label class="app-field-label">Jilid<select onchange="S.setoranData.jilid=this.value;markSessionDraftDirty();renderMainOnly()" '+(busy?'disabled':'')+' class="app-select">'+[1,2,3,4,5,6].map(n=>'<option value="'+n+'" '+(Number(d.jilid)===n?'selected':'')+'>Jilid '+n+'</option>').join('')+'</select></label><label class="app-field-label">Halaman<input type="number" inputmode="numeric" min="1" value="'+esc(d.halaman||'')+'" oninput="S.setoranData.halaman=this.value;markSessionDraftDirty()" '+(busy?'disabled':'')+' placeholder="Contoh: 8" class="app-input"></label></div>';
+    return '<label class="app-field-label">Halaman yang disimak<input type="number" inputmode="numeric" min="1" value="'+esc(d.halaman||'')+'" oninput="S.setoranData.halaman=this.value;markSessionDraftDirty()" '+(busy?'disabled':'')+' placeholder="Contoh: 8" class="app-input"></label><p class="app-iqra-note">Jenis Iqra dan jilid mengikuti penempatan masing-masing santri.</p>';
   }
   if (S.sessionMaterial.tipe==='Bacaan' && S.sessionMaterial.subTipe==='Al-Quran') {
     const juz=Number(d.juz)||30, surahs=JUZ_SURAH[juz]||[], max=SURAH_AYAT[d.surah]||0;
     const juzOptions=Array.from({length:30},(_,i)=>i+1).map(n=>'<option value="'+n+'" '+(juz===n?'selected':'')+'>Juz '+n+'</option>').join('');
     const surahOptions='<option value="">Pilih surah</option>'+surahs.map(name=>'<option value="'+esc(name)+'" '+(d.surah===name?'selected':'')+'>'+esc(name)+'</option>').join('');
-    return '<div class="space-y-2"><label class="app-field-label">Juz<select onchange="S.setoranData.juz=this.value;S.setoranData.surah=\'\';S.setoranData.ayatStart=\'\';S.setoranData.ayatEnd=\'\';markSessionDraftDirty();renderMainOnly()" '+(busy?'disabled':'')+' class="app-select">'+juzOptions+'</select></label><label class="app-field-label">Surah<select onchange="S.setoranData.surah=this.value;S.setoranData.ayatStart=\'\';S.setoranData.ayatEnd=\'\';markSessionDraftDirty();renderMainOnly()" '+(busy?'disabled':'')+' class="app-select">'+surahOptions+'</select></label><div class="grid grid-cols-2 gap-2"><label class="app-field-label">Dari ayat<input type="number" inputmode="numeric" min="1" max="'+max+'" value="'+esc(d.ayatStart||'')+'" oninput="S.setoranData.ayatStart=this.value;markSessionDraftDirty()" '+(busy?'disabled':'')+' placeholder="1" class="app-input"></label><label class="app-field-label">Sampai ayat<input type="number" inputmode="numeric" min="1" max="'+max+'" value="'+esc(d.ayatEnd||'')+'" oninput="S.setoranData.ayatEnd=this.value;markSessionDraftDirty()" '+(busy?'disabled':'')+' placeholder="'+(max||'—')+'" class="app-input"></label></div><p class="app-iqra-note">Rentang ayat 1–'+(max||'—')+'.</p></div>';
+    return '<div class="space-y-2"><label class="app-field-label">Juz<select onchange="S.setoranData.juz=this.value;S.setoranData.surah=&quot;&quot;;S.setoranData.ayatStart=&quot;&quot;;S.setoranData.ayatEnd=&quot;&quot;;markSessionDraftDirty();renderMainOnly()" '+(busy?'disabled':'')+' class="app-select">'+juzOptions+'</select></label><label class="app-field-label">Surah<select onchange="S.setoranData.surah=this.value;S.setoranData.ayatStart=&quot;&quot;;S.setoranData.ayatEnd=&quot;&quot;;markSessionDraftDirty();renderMainOnly()" '+(busy?'disabled':'')+' class="app-select">'+surahOptions+'</select></label><div class="grid grid-cols-2 gap-2"><label class="app-field-label">Dari ayat<input type="number" inputmode="numeric" min="1" max="'+max+'" value="'+esc(d.ayatStart||'')+'" oninput="S.setoranData.ayatStart=this.value;markSessionDraftDirty()" '+(busy?'disabled':'')+' placeholder="1" class="app-input"></label><label class="app-field-label">Sampai ayat<input type="number" inputmode="numeric" min="1" max="'+max+'" value="'+esc(d.ayatEnd||'')+'" oninput="S.setoranData.ayatEnd=this.value;markSessionDraftDirty()" '+(busy?'disabled':'')+' placeholder="'+(max||'—')+'" class="app-input"></label></div><p class="app-iqra-note">Rentang ayat 1–'+(max||'—')+'.</p></div>';
   }
   return '<label class="app-field-label">Detail materi<input value="'+esc(S.sessionMaterial.detail||'')+'" oninput="S.sessionMaterial.detail=this.value;markSessionDraftDirty()" '+(busy?'disabled':'')+' placeholder="Contoh: Surah An-Nas ayat 1–6 / doa sebelum makan" class="app-input"></label>';
 }
-function getSessionMaterialDetailValue() {
+
+function getSessionMaterialDetailValue(student) {
   const d=S.setoranData;
   if(S.sessionMaterial.tipe==='Bacaan' && /Iqra/i.test(S.sessionMaterial.subTipe)) {
-    const jilid=Number(d.jilid),halaman=Number(d.halaman);
+    const jilid=Number(student&&student.jilidIqra||d.jilid),halaman=Number(d.halaman);
     if(!Number.isInteger(jilid)||jilid<1||jilid>6||!Number.isInteger(halaman)||halaman<1) return '';
     return 'Jilid '+jilid+', Hal '+halaman;
   }
@@ -2407,16 +2408,11 @@ function getSessionProgramOptions(students) {
     .sort((a,b)=>a.localeCompare(b,'id'));
 }
 function isSessionMaterialMatch(student) {
-  if (S.sessionMaterial.tipe==='Bacaan' && /Iqra/i.test(S.sessionMaterial.subTipe)) {
-    return isIqraStudent(student)
-      && String(student.jenisIqra||'').trim().toLocaleLowerCase('id')===String(S.sessionMaterial.subTipe||'').trim().toLocaleLowerCase('id')
-      && Number(student.jilidIqra)===Number(S.setoranData.jilid);
-  }
-  if (S.sessionMaterial.tipe==='Bacaan' && S.sessionMaterial.subTipe==='Al-Quran') {
-    return isQuranStudent(student) && canonicalStudentProgram(student)===S.sessionGroupProgram;
-  }
+  if (S.sessionMaterial.tipe==='Bacaan' && /Iqra/i.test(S.sessionMaterial.subTipe)) return isIqraStudent(student);
+  if (S.sessionMaterial.tipe==='Bacaan' && S.sessionMaterial.subTipe==='Al-Quran') return isQuranStudent(student) && canonicalStudentProgram(student)===S.sessionGroupProgram;
   return canonicalStudentProgram(student)===S.sessionGroupProgram;
 }
+
 function getSessionMaterialCandidates(present) {
   let source=present||[];
   if(S.sessionMaterial.tipe==='Bacaan'&&S.sessionMaterial.subTipe==='Al-Quran') source=source.filter(isQuranStudent);
@@ -2427,10 +2423,23 @@ function getSessionMaterialCandidates(present) {
   }
   return source.filter(isSessionMaterialMatch);
 }
+function getSessionMaterialSubType(student) {
+  if(S.sessionMaterial.tipe==='Bacaan' && /Iqra/i.test(S.sessionMaterial.subTipe)) {
+    const assigned=String(student&&student.jenisIqra||'').trim();
+    return ['Iqra Hitam','Iqra Hijau'].includes(assigned)?assigned:S.sessionMaterial.subTipe;
+  }
+  return S.sessionMaterial.subTipe;
+}
+function sessionMaterialSubtypeControl() {
+  const busy=!!(S.submitting||S.sessionSaving);
+  if(S.sessionMaterial.tipe==='Bacaan' && /Iqra/i.test(S.sessionMaterial.subTipe)) return '<p class="app-iqra-note">Jenis buku mengikuti penempatan santri.</p>';
+  const options=S.sessionMaterial.tipe==='Bacaan'?['Iqra Hitam','Iqra Hijau','Al-Quran']:['Hafalan Surah','Hafalan Doa'];
+  return '<label class="app-field-label">Subjenis materi<select onchange="changeSessionMaterialSubtype(this.value)" '+(busy?'disabled':'')+' class="app-select">'+options.map(item=>'<option value="'+item+'" '+(S.sessionMaterial.subTipe===item?'selected':'')+'>'+item+'</option>').join('')+'</select></label>';
+}
 function sessionMaterialGroupSelector(present) {
   const busy=!!(S.submitting||S.sessionSaving);
   if (S.sessionMaterial.tipe==='Bacaan' && /Iqra/i.test(S.sessionMaterial.subTipe)) {
-    return '<p class="app-iqra-note">Otomatis untuk santri '+esc(S.sessionMaterial.subTipe)+' · Jilid '+esc(S.setoranData.jilid)+'. Santri pada jilid lain tidak ikut.</p>';
+    return '<p class="app-iqra-note">Jilid dan jenis Iqra diambil otomatis dari penempatan tiap santri.</p>';
   }
   const options=getSessionProgramOptions(present);
   if (!options.includes(S.sessionGroupProgram)) S.sessionGroupProgram=options[0]||'';
@@ -2472,7 +2481,7 @@ function viewSession(fS) {
     const visible=present.slice(S.sessionPage*pageSize,(S.sessionPage+1)*pageSize);
     const cards=visible.map(renderSessionStudentCard).join('');
     const pager=pages>1?'<div class="flex justify-between items-center text-xs py-2"><button onclick="S.sessionPage=Math.max(0,S.sessionPage-1);render()" '+(S.sessionPage===0?'disabled':'')+' class="rounded-lg px-3 py-2 bg-gray-100 dark:bg-gray-700 disabled:opacity-40">← Sebelumnya</button><span>Halaman '+(S.sessionPage+1)+'/'+pages+' · '+present.length+' santri</span><button onclick="S.sessionPage=Math.min('+ (pages-1)+',S.sessionPage+1);render()" '+(S.sessionPage>=pages-1?'disabled':'')+' class="rounded-lg px-3 py-2 bg-gray-100 dark:bg-gray-700 disabled:opacity-40">Berikutnya →</button></div>':'';
-    return '<div class="space-y-3"><section class="app-session-head bg-white dark:bg-gray-800 rounded-2xl p-4 border"><div class="text-xs font-bold text-amber-700 mb-1">SESI · '+esc(S.filterKelas)+' · LANGKAH 2</div><h2 class="app-page-title">Catat hasil pembelajaran</h2><p class="app-page-subtitle">'+(S.searchTerm.trim()?'Menampilkan '+present.length+' dari '+allPresent.length+' santri hadir. ':' '+allPresent.length+' santri hadir pada ')+esc(S.absenTanggal)+'. Pilih materi sekali, lalu ketuk hasil setiap santri. Detail otomatis terisi jika sesuai dengan programnya.</p><div class="app-stepper"><span class="app-step">1 · Presensi ✓</span><span class="app-step active">2 · Catat belajar</span></div><button onclick="S.sessionStep=\'attendance\';S.sessionPage=0;render()" '+(S.submitting||S.sessionSaving?'disabled':'')+' class="w-full rounded-lg bg-gray-100 dark:bg-gray-700 p-2 mt-3 text-sm font-bold">← Kembali ke presensi</button>'+draftActions+'</section><section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border space-y-2"><b>Materi setoran hari ini</b><div class="grid grid-cols-2 gap-2"><select onchange="changeSessionMaterialType(this.value)" '+(S.submitting||S.sessionSaving?'disabled':'')+' class="border rounded-lg p-2 text-sm dark:bg-gray-700"><option value="Bacaan" '+(S.sessionMaterial.tipe==='Bacaan'?'selected':'')+'>Bacaan</option><option value="Hafalan" '+(S.sessionMaterial.tipe==='Hafalan'?'selected':'')+'>Hafalan</option></select><select onchange="changeSessionMaterialSubtype(this.value)" '+(S.submitting||S.sessionSaving?'disabled':'')+' class="border rounded-lg p-2 text-sm dark:bg-gray-700">'+(S.sessionMaterial.tipe==='Bacaan'?['Iqra Hitam','Iqra Hijau','Al-Quran']:['Hafalan Surah','Hafalan Doa']).map(item=>'<option value="'+item+'" '+(S.sessionMaterial.subTipe===item?'selected':'')+'>'+item+'</option>').join('')+'</select></div>'+sessionMaterialFields()+sessionMaterialGroupSelector(present)+'<p class="app-session-match-count">'+materialCandidates.length+' santri cocok dengan materi ini.</p><button onclick="applySessionMaterialToPresent()" '+(!materialCandidates.length||S.submitting||S.sessionSaving?'disabled':'')+' class="w-full bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 rounded-lg p-3 text-sm font-bold disabled:opacity-40">Siapkan materi untuk '+materialCandidates.length+' santri</button></section><section class="space-y-2"><div class="app-session-notes-heading"><div><b>Ketuk hasil tiap santri</b><p>'+allPresent.length+' hadir · '+selected.length+' sudah dinilai'+(S.searchTerm.trim()?' · daftar difilter':'')+'</p></div><span class="app-session-notes-count">'+selected.length+'/'+allPresent.length+'</span></div>'+pager+(cards||'<div class="bg-white dark:bg-gray-800 rounded-xl p-5 text-center text-sm text-gray-500">Belum ada santri yang hadir pada filter ini.</div>')+pager+'</section><div class="app-session-sticky-actions"><div data-session-save-hint aria-live="polite" class="app-session-save-hint '+(canSaveSessionNotes?'ready':'needs-work')+'">'+saveSessionHint+'</div><button data-session-save-button type="button" onclick="submitSessionSetoran()" '+(!canSaveSessionNotes||S.submitting||S.sessionSaving?'disabled':'')+' class="w-full bg-emerald-600 text-white rounded-xl p-4 font-black disabled:opacity-40">'+(S.sessionSaving?'Menyimpan…':!selected.length?'Pilih santri terlebih dahulu':selectedNeedsDetail.length?'Lengkapi '+selectedNeedsDetail.length+' materi':selectedNeedsRating.length?'Nilai '+selectedNeedsRating.length+' santri':'Simpan '+selected.length+' catatan pembelajaran')+'</button></div></div>';
+    return '<div class="space-y-3"><section class="app-session-head bg-white dark:bg-gray-800 rounded-2xl p-4 border"><div class="text-xs font-bold text-amber-700 mb-1">SESI · '+esc(S.filterKelas)+' · LANGKAH 2</div><h2 class="app-page-title">Catat hasil pembelajaran</h2><p class="app-page-subtitle">'+(S.searchTerm.trim()?'Menampilkan '+present.length+' dari '+allPresent.length+' santri hadir. ':' '+allPresent.length+' santri hadir pada ')+esc(S.absenTanggal)+'. Pilih materi sekali, lalu ketuk hasil setiap santri. Detail otomatis terisi jika sesuai dengan programnya.</p><div class="app-stepper"><span class="app-step">1 · Presensi ✓</span><span class="app-step active">2 · Catat belajar</span></div><button onclick="S.sessionStep=\'attendance\';S.sessionPage=0;render()" '+(S.submitting||S.sessionSaving?'disabled':'')+' class="w-full rounded-lg bg-gray-100 dark:bg-gray-700 p-2 mt-3 text-sm font-bold">← Kembali ke presensi</button>'+draftActions+'</section><section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border space-y-2"><b>Materi setoran hari ini</b><div class="grid grid-cols-2 gap-2"><select onchange="changeSessionMaterialType(this.value)" '+(S.submitting||S.sessionSaving?'disabled':'')+' class="border rounded-lg p-2 text-sm dark:bg-gray-700"><option value="Bacaan" '+(S.sessionMaterial.tipe==='Bacaan'?'selected':'')+'>Bacaan</option><option value="Hafalan" '+(S.sessionMaterial.tipe==='Hafalan'?'selected':'')+'>Hafalan</option></select>'+sessionMaterialSubtypeControl()+'</div>'+sessionMaterialFields()+sessionMaterialGroupSelector(present)+'<p class="app-session-match-count">'+materialCandidates.length+' santri cocok. Materi otomatis disalin saat hasil dipilih.</p></section><section class="space-y-2"><div class="app-session-notes-heading"><div><b>Ketuk hasil tiap santri</b><p>'+allPresent.length+' hadir · '+selected.length+' sudah dinilai'+(S.searchTerm.trim()?' · daftar difilter':'')+'</p></div><span class="app-session-notes-count">'+selected.length+'/'+allPresent.length+'</span></div>'+pager+(cards||'<div class="bg-white dark:bg-gray-800 rounded-xl p-5 text-center text-sm text-gray-500">Belum ada santri yang hadir pada filter ini.</div>')+pager+'</section><div class="app-session-sticky-actions"><div data-session-save-hint aria-live="polite" class="app-session-save-hint '+(canSaveSessionNotes?'ready':'needs-work')+'">'+saveSessionHint+'</div><button data-session-save-button type="button" onclick="submitSessionSetoran()" '+(!canSaveSessionNotes||S.submitting||S.sessionSaving?'disabled':'')+' class="w-full bg-emerald-600 text-white rounded-xl p-4 font-black disabled:opacity-40">'+(S.sessionSaving?'Menyimpan…':!selected.length?'Pilih santri terlebih dahulu':selectedNeedsDetail.length?'Lengkapi '+selectedNeedsDetail.length+' materi':selectedNeedsRating.length?'Nilai '+selectedNeedsRating.length+' santri':'Simpan '+selected.length+' catatan pembelajaran')+'</button></div></div>';
   }
   const pageSize=30,pages=Math.max(1,Math.ceil(fS.length/pageSize));
   S.sessionPage=Math.min(Math.max(0,Number(S.sessionPage)||0),pages-1);
