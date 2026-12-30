@@ -683,7 +683,9 @@ async function submitPoin() {
   S.submitting = true;
   renderMainOnly();
   try {
-    const requestId = await idempotencyKey(actionKey, transactionPayload);
+    const requestId = S.poinTab === 'aturan'
+      ? await idempotencyKey('points_multi', transactionPayload)
+      : await idempotencyKey('points_custom', transactionPayload);
     const result = await api(action, ...args, requestId);
     if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan poin.');
     clearIdempotencyKey(actionKey);
