@@ -1009,7 +1009,7 @@ if(fallbackCount!==15||fallbackWrites.length!==1||
 const pointWriteFunctions=['savePointsMulti','saveCustomPoints','savePointsBatch'];
 for(const functionName of pointWriteFunctions) {
   const start=backend.indexOf('function '+functionName+'(');
-  const end=backend.indexOf('\\nfunction ',start+20);
+  const end=backend.indexOf('\nfunction ',start+20);
   const source=backend.slice(start,end);
   if(start<0||!source.includes('readStudentCoreRows_(studentSheet)')||
      !source.includes('writeSparseColumnUpdates_(studentSheet,3,pointUpdates,fullPointValues)')||
@@ -1019,7 +1019,7 @@ for(const functionName of pointWriteFunctions) {
   }
 }
 const readCoreStart=backend.indexOf('function readStudentCoreRows_(sheet) {');
-const readCoreEnd=backend.indexOf('\\nfunction ',readCoreStart+20);
+const readCoreEnd=backend.indexOf('\nfunction ',readCoreStart+20);
 const readCoreSource=backend.slice(readCoreStart,readCoreEnd);
 const coreCalls=[];
 const fakeCoreSheet={
