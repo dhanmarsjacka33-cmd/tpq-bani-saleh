@@ -896,9 +896,42 @@ if(!setoranBatchSource.includes('invalidateStudentDashboardCache_()')||
   throw new Error('Penyimpanan setoran harus memakai invalidasi cache terarah, menolak rating kosong, dan menerima Perlu Ulang.');
 }
 
-if(!backend.includes('getRange(2,2,lastRow-1,6)')||
-   !backend.includes('latest[studentId] = { studentId, status: safeStr(data[i][4]), keterangan: safeStr(data[i][5]) }')) {
-  throw new Error('Pembacaan presensi harus dibatasi pada kolom tanggal, identitas, status, dan keterangan.');
+const attendanceReaderStart=backend.indexOf('function readAttendanceRowsForDate_(sheet, dateKey, dataStartColumn, dataWidth) {');
+const attendanceReaderEnd=backend.indexOf('\nfunction getAttendanceByDate(',attendanceReaderStart);
+const attendanceReaderSource=backend.slice(attendanceReaderStart,attendanceReaderEnd);
+if(attendanceReaderStart<0||
+   !attendanceReaderSource.includes('getRange(2,2,lastRow-1,1)')||
+   !attendanceReaderSource.includes('getRange(startRow,dataStartColumn,next-index,dataWidth)')||
+   !backend.includes('readAttendanceRowsForDate_(sheet,tanggal,3,5)')||
+   !backend.includes('readAttendanceRowsForDate_(attendanceSheet,dateKey,3,4)')) {
+  throw new Error('Pembacaan presensi harian harus mencari tanggal dahulu dan hanya membaca blok detail yang cocok.');
+}
+const attendanceReader=new Function('sheet','dateKey','dataStartColumn','dataWidth','safeStr','formatDateKey',attendanceReaderSource+'\nreturn readAttendanceRowsForDate_;');
+const attendanceRows=[
+  ['ts1','2026-12-29',11,'A','K1','Hadir','-','G1'],
+  ['ts2','2026-12-30',12,'B','K1','Izin','izin','G1'],
+  ['ts3','2026-12-30',13,'C','K1','Hadir','-','G1'],
+  ['ts4','2026-12-29',14,'D','K2','Alfa','-','G2'],
+  ['ts5','2026-12-30',15,'E','K2','Sakit','sakit','G2']
+];
+const readCalls=[];
+const fakeAttendanceSheet={
+  getLastRow:()=>attendanceRows.length+1,
+  getRange:(row,col,count,width)=>{
+    readCalls.push({row,col,count,width});
+    return {getValues:()=>{
+      const values=attendanceRows.slice(row-2,row-2+count);
+      return col===2&&width===1?values.map(item=>[item[1]]):values.map(item=>item.slice(col-1,col-1+width));
+    }};
+  }
+};
+const readMatchingAttendance=attendanceReader(fakeAttendanceSheet,'2026-12-30',3,5,value=>String(value==null?'':value),value=>value instanceof Date?value.toISOString().slice(0,10):String(value).slice(0,10));
+if(readMatchingAttendance.map(row=>row[0]).join(',')!=='12,13,15'||
+   readCalls.length!==3||
+   readCalls[0].col!==2||readCalls[0].width!==1||
+   readCalls[1].row!==3||readCalls[1].count!==2||
+   readCalls[2].row!==6||readCalls[2].count!==1) {
+  throw new Error('Fixture pembacaan presensi harus membaca satu kolom tanggal dan hanya blok baris yang cocok, tanpa mengubah urutan log.');
 }
 if (!/^const CACHE_NAME = 'tpq-bani-saleh-v\d+';$/m.test(serviceWorker)) throw new Error('Service worker cache harus menggunakan versi yang eksplisit.');
 
