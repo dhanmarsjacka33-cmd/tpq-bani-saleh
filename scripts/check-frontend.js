@@ -873,13 +873,12 @@ if(!appScript.includes("setoranMode: 'massal'")||
 const saveAttendanceStart=backend.indexOf('function saveAttendance(token, payload) {');
 const saveAttendanceEnd=backend.indexOf('\nfunction ',saveAttendanceStart+20);
 const saveAttendanceSource=backend.slice(saveAttendanceStart,saveAttendanceEnd);
-if(!saveAttendanceSource.includes("getHeaderIndexFromData_(studentRows, studentSheet, 'Status')")||
-   saveAttendanceSource.includes('santriColumns()')||
+if(!saveAttendanceSource.includes('readStudentCoreRows_(studentSheet)')||
+   saveAttendanceSource.includes('studentSheet.getDataRange()')||
    !saveAttendanceSource.includes('readAttendanceEntriesForDate_(attendanceSheet,payload.tanggal,3,4)')||
    saveAttendanceSource.includes('getRange(2, 2, lastRow - 1, 5)')||
-   !saveAttendanceSource.includes('writeSparseColumnUpdates_(studentSheet,3,pointUpdates)')||
-   saveAttendanceSource.includes('pointValues = studentSheet.getRange(')) {
-  throw new Error('Penyimpanan presensi harus membaca hanya data tanggal terkait dan memperbarui saldo yang berubah tanpa pembacaan kolom ulang.');
+   !saveAttendanceSource.includes('writeSparseColumnUpdates_(studentSheet,3,pointUpdates,fullPointValues)')) {
+  throw new Error('Penyimpanan presensi harus membaca kolom operasional yang diperlukan dan memperbarui saldo yang berubah saja.');
 }
 const pointMultiStart=backend.indexOf('function savePointsMulti(token, studentIds, rulesList, requestId) {');
 const pointMultiEnd=backend.indexOf('\nfunction ',pointMultiStart+20);
@@ -992,6 +991,33 @@ if(sparseUpdateCount!==5||sparseWrites.length!==3||
    sparseWrites.some(item=>item.column!==3||item.width!==1)) {
   throw new Error('Saldo poin harus ditulis hanya pada baris berubah dan dikelompokkan menjadi rentang berurutan.');
 }
+const fallbackWrites=[];
+const fallbackValues=Array.from({length:30},(_,index)=>[index+100]);
+const fallbackUpdates={};
+for(let row=2;row<=30;row+=2) fallbackUpdates[row]=900+row;
+const fallbackSheet={getRange:(row,column,count,width)=>({
+  setValues:values=>fallbackWrites.push({row,column,count,width,values})
+})};
+const fallbackCount=attendanceReaders.writeSparseColumnUpdates_(fallbackSheet,3,fallbackUpdates,fallbackValues);
+if(fallbackCount!==15||fallbackWrites.length!==1||
+   fallbackWrites[0].row!==2||fallbackWrites[0].count!==30||
+   fallbackWrites[0].values[0][0]!==902||
+   fallbackWrites[0].values[1][0]!==101||
+   fallbackWrites[0].values[14][0]!==930) {
+  throw new Error('Pembaruan poin yang tersebar harus beralih ke satu penulisan kolom berdasarkan snapshot yang sudah dibaca.');
+}
+const pointWriteFunctions=['savePointsMulti','saveCustomPoints','savePointsBatch'];
+for(const functionName of pointWriteFunctions) {
+  const start=backend.indexOf('function '+functionName+'(');
+  const end=backend.indexOf('\\nfunction ',start+20);
+  const source=backend.slice(start,end);
+  if(start<0||!source.includes('readStudentCoreRows_(studentSheet)')||
+     !source.includes('writeSparseColumnUpdates_(studentSheet,3,pointUpdates,fullPointValues)')||
+     source.includes('studentSheet.getDataRange()')||
+     !source.includes('markIdempotentActionPending(transaction)')) {
+    throw new Error(functionName+' harus membaca kolom inti dan memperbarui hanya saldo penerima dengan idempotensi tetap aktif.');
+  }
+}
 if (!/^const CACHE_NAME = 'tpq-bani-saleh-v\d+';$/m.test(serviceWorker)) throw new Error('Service worker cache harus menggunakan versi yang eksplisit.');
 
 {
@@ -1086,9 +1112,9 @@ if(!retryTransaction3.cacheHit||retryTransaction3.result.id!==901) throw new Err
 let mismatchRejected3=false; try{idempotencyFns3.beginIdempotentAction('santri_add','retry-create-001',{...idempotencyPayload3,name:'Nama Berbeda'});}catch(e){mismatchRejected3=true;}
 if(!mismatchRejected3) throw new Error('Request ID yang sama dengan payload berbeda harus ditolak backend.');
 const idempotentMutations3=[
- ['savePointsMulti','studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues)'],
- ['saveCustomPoints','studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues)'],
- ['savePointsBatch','studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues)'],
+ ['savePointsMulti','writeSparseColumnUpdates_(studentSheet,3,pointUpdates,fullPointValues)'],
+ ['saveCustomPoints','writeSparseColumnUpdates_(studentSheet,3,pointUpdates,fullPointValues)'],
+ ['savePointsBatch','writeSparseColumnUpdates_(studentSheet,3,pointUpdates,fullPointValues)'],
  ['saveSetoranMassal','sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 9).setValues(rows)'],
  ['saveSetoranBatch','sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 9).setValues(rows)'],
  ['addSantri','sheet.appendRow(row)'],
