@@ -333,13 +333,13 @@ const S = {
   sessionStep:'attendance', sessionPage:0, sessionAttendanceSaved:false, sessionResultCount:0, rekapSetoranPage:0,
   sessionMaterial:{tipe:'Bacaan',subTipe:'Iqra Hitam',detail:''}, sessionEntries:{}, sessionSaving:false,
   sessionGroupProgram:'', sessionDraftDirty:false, sessionDraftRestored:false,
-  progressStudent:'', progressData:null, progressStart:firstDayOfMonthLocalISO(), progressEnd:todayLocalISO(),
+  progressStudent:'', progressData:null, progressLoading:false, progressError:'', progressStart:firstDayOfMonthLocalISO(), progressEnd:todayLocalISO(),
   santriTab:'aktif', santriArchive:[], archiveLoading:false, archiveError:'', createdSantriPin:'', santriProgramFilter:'Semua', santriBookFilter:'Semua', santriJilidFilter:'Semua', settingsTab:'points', users:[], usersLoading:false, usersError:'', editingUser:null, reportLoading:false, reportError:'',
   poinTab: 'aturan', poinMode: 'individual', poinDrafts: {}, selectedStudents: [], selectedRules: {}, customAmount: '', customNote: '',
   setoranMode: 'massal', setoranDrafts: {},
   setoranData: { studentIds: [], tipe: 'Bacaan', subTipe: 'Iqra Hitam', jilid: '1', halaman: '', juz: '30', surah: '', ayatStart: '', ayatEnd: '', detailManual: '', status: '', catatan: '' },
   rekapTab: 'kehadiran', rekapView: 'tabel', rekapStart: firstDayOfMonthLocalISO(), rekapEnd: todayLocalISO(), rekapData: [], rekapCalendar: {}, rekapSetoranData: [], rekapTanggal: todayLocalISO(),
-  raporStudent: '', raporStart: firstDayOfMonthLocalISO(), raporEnd: todayLocalISO(), raporData: null,
+  raporStudent: '', raporStart: firstDayOfMonthLocalISO(), raporEnd: todayLocalISO(), raporData: null, raporLoading:false, raporError:'',
   editingSantri: null, newAturan: { name: '', points: 1 },
   submitting: false,
   moreSheetOpen: false
@@ -571,18 +571,19 @@ async function loadRapor() {
   const studentId=String(S.raporStudent||''), start=S.raporStart, end=S.raporEnd;
   if(!studentId) return showToast('Pilih santri terlebih dahulu.','warn');
   if(!start||!end||start>end) return showToast('Rentang tanggal rapor tidak valid.','warn');
-  S.reportLoading=true; render();
+  S.raporLoading=true; S.raporError=''; render();
   try {
     const result=await api('getRaporSantri',studentId,start,end);
     if(requestVersion!==raporLoadVersion||studentId!==String(S.raporStudent||'')||start!==S.raporStart||end!==S.raporEnd) return;
     S.raporData=result;
   } catch(e) {
     if(requestVersion===raporLoadVersion) {
-      showToast('Rapor gagal dimuat: '+(e.message||'kesalahan server'),'error');
+      S.raporError=e.message||'Rapor gagal dimuat.';
+      showToast('Rapor gagal dimuat: '+S.raporError,'error');
       S.raporData=null;
     }
   } finally {
-    if(requestVersion===raporLoadVersion) { S.reportLoading=false; render(); }
+    if(requestVersion===raporLoadVersion) { S.raporLoading=false; render(); }
   }
 }
 
@@ -1674,7 +1675,7 @@ function viewRekap() {
     }
     return `
       <div class="grid grid-cols-7 gap-1 mb-2 text-center text-[10px] font-bold text-gray-500">
-        <div>S</div><div>S</div><div>R</div><div>K</div><div>J</div><div>S</div><div>M</div>
+        <div>M</div><div>S</div><div>S</div><div>R</div><div>K</div><div>J</div><div>S</div>
       </div>
       <div class="grid grid-cols-7 gap-1">${days}</div>
       <div class="flex gap-2 text-[10px] mt-2 justify-center flex-wrap">
@@ -1812,7 +1813,7 @@ function viewRapor() {
       calendarHtml = `
         <div class="font-bold text-sm mb-1 border-b dark:border-gray-600 pb-1 mt-3">Kalender Kehadiran:</div>
         <div class="grid grid-cols-7 gap-1 mb-4 text-center text-[10px] font-bold text-gray-500">
-          <div>S</div><div>S</div><div>R</div><div>K</div><div>J</div><div>S</div><div>M</div>
+          <div>M</div><div>S</div><div>S</div><div>R</div><div>K</div><div>J</div><div>S</div>
         </div>
         <div class="grid grid-cols-7 gap-1 mb-4">${daysHtml}</div>
       `;
@@ -1863,7 +1864,8 @@ function viewRapor() {
     <div class="app-report-period"><span class="app-field-label">Periode laporan</span>${raporQuickRanges}
       <div class="grid grid-cols-2 gap-2"><label class="app-field-label">Dari<input type="date" aria-label="Tanggal awal rapor" value="${S.raporStart}" onchange="changeRaporPeriod('start',this.value)" class="app-input"></label><label class="app-field-label">Sampai<input type="date" aria-label="Tanggal akhir rapor" value="${S.raporEnd}" onchange="changeRaporPeriod('end',this.value)" class="app-input"></label></div>
     </div>
-    <button type="button" onclick="loadRapor()" ${(!S.raporStudent&&!isStudentSession())||S.reportLoading?'disabled':''} class="app-primary-action app-report-submit">${S.reportLoading?'Memuat rapor…':'Tampilkan rapor'}</button>
+    ${S.raporError?'<div class="app-error-state"><span>'+esc(S.raporError)+'</span><button type="button" onclick="loadRapor()">Coba lagi</button></div>':''}
+    <button type="button" onclick="loadRapor()" ${(!S.raporStudent&&!isStudentSession())||S.raporLoading?'disabled':''} class="app-primary-action app-report-submit">${S.raporLoading?'Memuat rapor…':'Tampilkan rapor'}</button>
     ${!isStudentSession()&&!S.raporStudent?'<p class="app-inline-hint">Pilih kelas di filter atas untuk mempersempit daftar santri, atau pilih langsung dari daftar.</p>':''}
   </section>${h}`;
 }
@@ -2364,7 +2366,8 @@ function selectProgressStudent(value,loadNow) {
   progressLoadVersion++;
   S.progressStudent=String(value||'');
   S.progressData=null;
-  S.reportLoading=false;
+  S.progressError='';
+  S.progressLoading=false;
   if(loadNow&&S.progressStudent) return loadStudentProgress();
   renderMainOnly();
 }
@@ -2383,18 +2386,19 @@ async function loadStudentProgress() {
   const start=String(S.progressStart||''), end=String(S.progressEnd||'');
   if(!id) return showToast('Pilih santri terlebih dahulu.','warn');
   if(!start||!end||start>end) return showToast('Periode progres tidak valid.','warn');
-  S.reportLoading=true; render();
+  S.progressLoading=true; S.progressError=''; render();
   try {
     const result=await api('getStudentProgress',id,start,end);
     if(requestVersion!==progressLoadVersion || id!==(isStudentSession()?String(currentStudentId()||''):String(S.progressStudent||'')) || start!==String(S.progressStart||'') || end!==String(S.progressEnd||'')) return;
     S.progressData=result;
   } catch(e) {
     if(requestVersion!==progressLoadVersion) return;
-    showToast(e.message||'Progres santri gagal dimuat.','error');
+    S.progressError=e.message||'Progres santri gagal dimuat.';
+    showToast(S.progressError,'error');
     S.progressData=null;
   } finally {
     if(requestVersion===progressLoadVersion) {
-      S.reportLoading=false;
+      S.progressLoading=false;
       render();
     }
   }
@@ -2821,7 +2825,7 @@ function viewProgress(fS) {
   const history=timeline.slice(0,60).map(item=>'<article class="app-history-card"><div class="flex justify-between gap-2"><b class="text-sm">'+esc(item.subTipe||item.tipe)+'</b><span class="text-xs text-gray-500">'+esc(item.tanggal)+'</span></div><div class="text-sm mt-1">'+esc(item.detail)+'</div><div class="flex items-center justify-between mt-2"><span class="text-xs font-bold '+(item.status==='Lancar'?'text-emerald-600':item.status==='Perlu Ulang'?'text-red-600':'text-amber-600')+'">'+esc(item.status)+'</span><span class="text-xs text-gray-500">'+esc(item.catatan||'')+'</span></div></article>').join('');
   const selectableStudents=isStudentSession()?[]:(S.filterKelas?S.students.filter(item=>String(item.kelas||'').trim()===String(S.filterKelas).trim()):S.students);
   const options=isStudentSession()?'<option value="'+esc(id)+'">'+esc(S.user.data.name||'Rapor Saya')+'</option>':'<option value="">Pilih santri</option>'+selectableStudents.map(item=>'<option value="'+item.id+'" '+(String(S.progressStudent)===String(item.id)?'selected':'')+'>'+esc(item.name)+' · '+esc(item.kelas)+'</option>').join('');
-  return '<div class="space-y-3"><section class="app-panel"><h2 class="app-page-title">'+(isStudentSession()?'Progres belajar saya':'Santri dan perkembangan')+'</h2><p class="app-page-subtitle">Cari santri, lihat riwayat belajarnya, atau berikan poin langsung dari daftar.</p>'+(isStudentSession()?'':'<div class="mt-2"><select aria-label="Pilih santri" onchange="selectProgressStudent(this.value,false)">'+options+'</select><div class="grid grid-cols-2 gap-2 mt-2"><input type="date" aria-label="Tanggal mulai" value="'+esc(S.progressStart)+'" onchange="changeProgressPeriod(\'start\',this.value)" class="app-input"><input type="date" aria-label="Tanggal akhir" value="'+esc(S.progressEnd)+'" onchange="changeProgressPeriod(\'end\',this.value)" class="app-input"></div><button onclick="loadStudentProgress()" '+(!id||S.reportLoading?'disabled':'')+' class="app-primary-action w-full mt-2 disabled:opacity-40">'+(S.reportLoading?'Memuat…':'Tampilkan perkembangan santri terpilih')+'</button></div>')+'</section>'+(!isStudentSession()?'<section class="app-panel"><div class="app-section-heading"><div><h3>Daftar santri</h3><p>'+rows.length+' santri pada filter saat ini</p></div></div>'+rosterPager(rows.length,'progressPage',pageSize)+'<div class="app-directory-list">'+(directory||'<div class="app-empty-state">Tidak ada santri pada filter ini.</div>')+'</div>'+rosterPager(rows.length,'progressPage',pageSize)+'</section>':'')+profile+(data?'<section class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+[['Total catatan',data.totalSetoran],['Lancar',status.Lancar||0],['Ada koreksi',status['Ada Koreksi']||0],['Perlu ulang',status['Perlu Ulang']||0],['Tidak lancar',status['Tidak Lancar']||0]].map(pair=>'<div class="app-stat-card"><div><div class="app-stat-number">'+pair[1]+'</div><div class="app-stat-label">'+pair[0]+'</div></div></div>').join('')+'</section><section class="space-y-2"><h3 class="font-bold">Riwayat pembelajaran · '+esc(data.student.name)+'</h3>'+(history||'<div class="app-empty-state">Belum ada riwayat pada periode ini.</div>')+'</section>':'')+'</div>';
+  return '<div class="space-y-3"><section class="app-panel"><h2 class="app-page-title">'+(isStudentSession()?'Progres belajar saya':'Santri dan perkembangan')+'</h2><p class="app-page-subtitle">Cari santri, lihat riwayat belajarnya, atau berikan poin langsung dari daftar.</p>'+(isStudentSession()?'':'<div class="mt-2"><select aria-label="Pilih santri" onchange="selectProgressStudent(this.value,false)">'+options+'</select><div class="grid grid-cols-2 gap-2 mt-2"><input type="date" aria-label="Tanggal mulai" value="'+esc(S.progressStart)+'" onchange="changeProgressPeriod(\'start\',this.value)" class="app-input"><input type="date" aria-label="Tanggal akhir" value="'+esc(S.progressEnd)+'" onchange="changeProgressPeriod(\'end\',this.value)" class="app-input"></div><button onclick="loadStudentProgress()" '+(!id||S.progressLoading?'disabled':'')+' class="app-primary-action w-full mt-2 disabled:opacity-40">'+(S.progressLoading?'Memuat…':'Tampilkan perkembangan santri terpilih')+'</button></div>')+'</section>'+(S.progressError?'<div class="app-error-state"><span>'+esc(S.progressError)+'</span><button type="button" onclick="loadStudentProgress()">Coba lagi</button></div>':'')+(!isStudentSession()?'<section class="app-panel"><div class="app-section-heading"><div><h3>Daftar santri</h3><p>'+rows.length+' santri pada filter saat ini</p></div></div>'+rosterPager(rows.length,'progressPage',pageSize)+'<div class="app-directory-list">'+(directory||'<div class="app-empty-state">Tidak ada santri pada filter ini.</div>')+'</div>'+rosterPager(rows.length,'progressPage',pageSize)+'</section>':'')+profile+(data?'<section class="grid grid-cols-2 sm:grid-cols-4 gap-2">'+[['Total catatan',data.totalSetoran],['Lancar',status.Lancar||0],['Ada koreksi',status['Ada Koreksi']||0],['Perlu ulang',status['Perlu Ulang']||0],['Tidak lancar',status['Tidak Lancar']||0]].map(pair=>'<div class="app-stat-card"><div><div class="app-stat-number">'+pair[1]+'</div><div class="app-stat-label">'+pair[0]+'</div></div></div>').join('')+'</section><section class="space-y-2"><h3 class="font-bold">Riwayat pembelajaran · '+esc(data.student.name)+'</h3>'+(history||'<div class="app-empty-state">Belum ada riwayat pada periode ini.</div>')+'</section>':'')+'</div>';
 }
 async function loadReportData() {
   if (!S.rekapStart||!S.rekapEnd||S.rekapStart>S.rekapEnd) return showToast('Rentang tanggal laporan tidak valid.','warn');
