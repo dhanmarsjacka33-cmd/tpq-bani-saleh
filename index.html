@@ -2323,32 +2323,80 @@ async function loadStudentProgress() {
   }
 }
 async function loadSantriArchive() {
-  if(!isAdminSession()) return;
-  try { S.santriArchive=await api('getSantriArchive'); }
-  catch(e) { showToast(e.message||'Arsip santri gagal dimuat.','error'); }
-  render();
+  if(!isAdminSession()||S.archiveLoading) return false;
+  S.archiveLoading=true; S.archiveError='';
+  renderMainOnly();
+  try {
+    const rows=await api('getSantriArchive');
+    if(!Array.isArray(rows)) throw new Error('Respons arsip tidak valid. Coba muat ulang.');
+    S.santriArchive=rows;
+    return true;
+  } catch(e) {
+    S.archiveError=e.message||'Arsip santri gagal dimuat.';
+    showToast(S.archiveError,'error');
+    return false;
+  } finally {
+    S.archiveLoading=false;
+    render();
+  }
 }
 async function archiveStudent(id) {
-  if(!isAdminSession()) return;
-  const student=S.students.find(item=>Number(item.id)===Number(id)); if(!student) return;
+  if(!isAdminSession()||S.submitting) return;
+  const student=S.students.find(item=>Number(item.id)===Number(id));
+  if(!student) return;
   const reason=prompt('Alasan menonaktifkan '+student.name+' (opsional):','Tidak aktif');
   if(reason===null) return;
   if(!confirm('Arsipkan '+student.name+'? Riwayat belajar tetap tersimpan.')) return;
-  try { await api('archiveSantri',id,reason,todayLocalISO()); await loadData(); showToast('Santri diarsipkan tanpa menghapus riwayat.','success'); render(); }
-  catch(e) { showToast(e.message||'Santri gagal diarsipkan.','error'); }
+  S.submitting=true; renderMainOnly();
+  try {
+    const result=await api('archiveSantri',id,reason,todayLocalISO());
+    if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi pengarsipan santri.');
+    await loadData();
+    S.santriArchive=[];
+    showToast('Santri diarsipkan tanpa menghapus riwayat.','success');
+  } catch(e) {
+    showToast(e.message||'Santri gagal diarsipkan.','error');
+  } finally {
+    S.submitting=false;
+    render();
+  }
 }
 async function restoreStudent(id) {
-  if(!isAdminSession()) return;
-  try { await api('restoreSantri',id); await Promise.all([loadData(),loadSantriArchive()]); showToast('Santri diaktifkan kembali.','success'); }
-  catch(e) { showToast(e.message||'Santri gagal dipulihkan.','error'); }
+  if(!isAdminSession()||S.submitting) return;
+  S.submitting=true; renderMainOnly();
+  try {
+    const result=await api('restoreSantri',id);
+    if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi pemulihan santri.');
+    await loadData();
+    S.santriArchive=[];
+    showToast('Santri diaktifkan kembali.','success');
+  } catch(e) {
+    showToast(e.message||'Santri gagal dipulihkan.','error');
+  } finally {
+    S.submitting=false;
+    render();
+  }
 }
 async function loadUsers() {
-  if(!isAdminSession()) return;
-  try { S.users=await api('getUsers'); } catch(e) { showToast(e.message||'Daftar akun gagal dimuat.','error'); }
-  render();
+  if(!isAdminSession()||S.usersLoading) return false;
+  S.usersLoading=true; S.usersError='';
+  renderMainOnly();
+  try {
+    const rows=await api('getUsers');
+    if(!Array.isArray(rows)) throw new Error('Respons daftar akun tidak valid.');
+    S.users=rows;
+    return true;
+  } catch(e) {
+    S.usersError=e.message||'Daftar akun gagal dimuat.';
+    showToast(S.usersError,'error');
+    return false;
+  } finally {
+    S.usersLoading=false;
+    render();
+  }
 }
 async function saveUserAccount() {
-  if(!isAdminSession()||!S.editingUser) return;
+  if(!isAdminSession()||!S.editingUser||S.submitting) return;
   const payload={...S.editingUser};
   payload.username=String(payload.username||'').trim(); payload.name=String(payload.name||'').trim();
   payload.password=String(payload.password||''); payload.role=String(payload.role||'guru').toLowerCase();
@@ -2364,22 +2412,42 @@ async function saveUserAccount() {
   if(!payload.username||!payload.name) return showToast('Username dan nama harus diisi.','warn');
   if(!payload.originalUsername&&payload.password.length<8) return showToast('Password akun baru minimal 8 karakter.','warn');
   if(payload.role==='guru'&&!payload.kelas) return showToast('Isi kelas tugas untuk akun guru.','warn');
+  S.submitting=true; renderMainOnly();
   try {
+    let result;
     if(payload.originalUsername) {
       const old=payload.originalUsername; delete payload.originalUsername;
       if(!payload.password) delete payload.password;
-      await api('updateUser',old,payload);
-    } else await api('addUser',payload);
-    S.editingUser=null; await loadUsers(); showToast('Akun berhasil disimpan.','success');
-  } catch(e) { showToast(e.message||'Akun gagal disimpan.','error'); }
+      result=await api('updateUser',old,payload);
+    } else {
+      result=await api('addUser',payload);
+    }
+    if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan akun.');
+    S.editingUser=null;
+    await loadUsers();
+    showToast('Akun berhasil disimpan.','success');
+  } catch(e) {
+    showToast(e.message||'Akun gagal disimpan.','error');
+  } finally {
+    S.submitting=false;
+    render();
+  }
 }
 async function deleteUserAccount(username) {
-  if(!isAdminSession()||!confirm('Hapus akun '+username+'? Sesi aktifnya juga dicabut.')) return;
-  try { await api('deleteUser',username); await loadUsers(); showToast('Akun dihapus.','success'); }
-  catch(e) { showToast(e.message||'Akun gagal dihapus.','error'); }
+  if(!isAdminSession()||S.submitting||!confirm('Hapus akun '+username+'? Sesi aktifnya juga dicabut.')) return;
+  S.submitting=true; renderMainOnly();
+  try {
+    const result=await api('deleteUser',username);
+    if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penghapusan akun.');
+    await loadUsers();
+    showToast('Akun dihapus.','success');
+  } catch(e) {
+    showToast(e.message||'Akun gagal dihapus.','error');
+  } finally {
+    S.submitting=false;
+    render();
+  }
 }
-
-
 
 function resetSessionMaterialRange() {
   S.setoranData.halaman='';
