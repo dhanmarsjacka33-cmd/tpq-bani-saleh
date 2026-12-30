@@ -18,7 +18,7 @@ const requiredFunctions = [
   'saveUserAccount', 'deleteUserAccount', 'openStudentEditor',
   'openUserEditor', 'loadReportData',
   'canonicalStudentProgram', 'isIqraStudent', 'isQuranStudent',
-  'getFilteredSantriManagementRows', 'renderIqraDistribution', 'markAttendanceForProgram',
+  'getFilteredSantriManagementRows', 'openSantriQualityFilter', 'clearSantriQualityFilter', 'renderIqraDistribution', 'markAttendanceForProgram',
   'sessionDraftKey', 'persistSessionDraft', 'restoreSessionDraft', 'changeClassFilter',
   'changeSessionDate', 'isSessionMaterialMatch', 'getSessionMaterialCandidates',
   'applySessionMaterialToPresent', 'discardSessionDraft',
@@ -1111,7 +1111,7 @@ const reportViewStart2=appScript.indexOf('function viewRekap() {');
 const reportViewEnd2=appScript.indexOf('\nfunction viewKlasemen()',reportViewStart2);
 const reportViewSource2=appScript.slice(reportViewStart2,reportViewEnd2);
 if(!reportLoadSource2.includes('S.reportError=') || !reportViewSource2.includes('S.reportError?') || !reportViewSource2.includes('onclick="loadReportData()"')) throw new Error('Laporan harus menunjukkan error dan menyediakan coba lagi.');
-if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v25'") || !html.includes('href="./styles.css?v=25"') || !serviceWorker.includes("'./styles.css?v=25'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
+if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v26'") || !html.includes('href="./styles.css?v=26"') || !serviceWorker.includes("'./styles.css?v=25'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
 if(!css.includes('.app-error-state{')) throw new Error('Komponen error state belum mendapat style.');
 }
 
@@ -1524,7 +1524,69 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
     ['.app-error-state button{min-height:44px','aksi coba ulang']
   ];
   for(const [marker,label] of touchTargets) if(!css.includes(marker)) throw new Error('Target sentuh minimal 44px belum terpenuhi untuk '+label+'.');
-  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v25'")||!html.includes('href="./styles.css?v=25"')||!serviceWorker.includes("'./styles.css?v=25'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v25 yang sama.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v26'")||!html.includes('href="./styles.css?v=25"')||!serviceWorker.includes("'./styles.css?v=25'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v26 yang sama.');
+}
+
+
+{
+  const getManagementStart=appScript.indexOf('function getFilteredSantriManagementRows() {');
+  const getManagementEnd=appScript.indexOf('\nfunction ',getManagementStart+20);
+  const openIssueStart=appScript.indexOf('function openSantriQualityFilter(issue) {');
+  const openIssueEnd=appScript.indexOf('\nfunction ',openIssueStart+20);
+  const clearIssueStart=appScript.indexOf('function clearSantriQualityFilter() {');
+  const clearIssueEnd=appScript.indexOf('\nfunction ',clearIssueStart+20);
+  if(getManagementStart<0||getManagementEnd<0||openIssueStart<0||openIssueEnd<0||clearIssueStart<0||clearIssueEnd<0) throw new Error('Aksi tindak lanjut kualitas data belum tersedia.');
+  const students=[
+    {id:1,name:'Santri tanpa kelas dan program',kelas:'',program:''},
+    {id:2,name:'Iqra lengkap',kelas:'A',program:'Iqra',jenisIqra:'Iqra Hitam',jilidIqra:'2'},
+    {id:3,name:'Iqra belum lengkap',kelas:'A',program:'Iqra',jenisIqra:'Iqra Hijau',jilidIqra:''},
+    {id:4,name:'Tahsin lengkap',kelas:'B',program:'Tahsin'}
+  ];
+  const state={santriProgramFilter:'Semua',santriBookFilter:'Semua',santriJilidFilter:'Semua',santriIssueFilter:'',filterKelas:'',searchTerm:''};
+  const filterFn=new Function('S','getFilteredStudents','canonicalStudentProgram','isIqraStudent',appScript.slice(getManagementStart,getManagementEnd)+'\nreturn getFilteredSantriManagementRows;')(
+    state,()=>students,student=>String(student.program||'').toLowerCase()==='iqra'?'Iqra':(student.program?'Tahsin':'Belum diatur'),student=>String(student.program||'').toLowerCase()==='iqra'
+  );
+  state.santriIssueFilter='kelas';
+  if(filterFn().map(row=>row.id).join(',')!=='1') throw new Error('Filter dashboard Tanpa kelas harus hanya menampilkan santri tanpa kelas.');
+  state.santriIssueFilter='program';
+  if(filterFn().map(row=>row.id).join(',')!=='1') throw new Error('Filter dashboard Tanpa program harus hanya menampilkan santri tanpa program.');
+  state.santriIssueFilter='iqra';
+  if(filterFn().map(row=>row.id).join(',')!=='3') throw new Error('Filter dashboard Iqra harus hanya menampilkan penempatan yang belum lengkap.');
+  let rendered=0,mainRendered=0;
+  const openIssue=new Function('S','isAdminSession','render',appScript.slice(openIssueStart,openIssueEnd)+'\nreturn openSantriQualityFilter;')(state,()=>true,()=>rendered++);
+  openIssue('iqra');
+  if(state.view!=='santri'||state.santriIssueFilter!=='iqra'||state.searchTerm!==''||state.filterKelas!==''||state.santriPage!==0||rendered!==1) throw new Error('Pintasan kualitas data harus membuka direktori aktif dengan filter bersih yang tepat.');
+  const clearIssue=new Function('S','renderMainOnly',appScript.slice(clearIssueStart,clearIssueEnd)+'\nreturn clearSantriQualityFilter;')(state,()=>mainRendered++);
+  clearIssue();
+  if(state.santriIssueFilter!==''||state.santriPage!==0||mainRendered!==1) throw new Error('Filter tindak lanjut harus dapat dihapus tanpa memuat ulang data.');
+  const dashboardStart=appScript.indexOf('function viewDashboard(fS) {');
+  const dashboardEnd=appScript.indexOf('\nfunction ',dashboardStart+20);
+  const dashboardSource=appScript.slice(dashboardStart,dashboardEnd);
+  if(!dashboardSource.includes('openSantriQualityFilter(')||!dashboardSource.includes('qualityRows')) throw new Error('Setiap temuan kualitas data pada dashboard admin harus menjadi pintasan yang dapat dibuka.');
+  const santriStart=appScript.indexOf('function viewSantri() {');
+  const santriEnd=appScript.indexOf('\nasync function saveSantri()',santriStart);
+  const santriViewSource=appScript.slice(santriStart,santriEnd);
+  if(!santriViewSource.includes('issueFilterNotice')||!santriViewSource.includes('clearSantriQualityFilter()')) throw new Error('Direktori santri harus menjelaskan filter tindak lanjut yang sedang aktif dan menyediakan reset.');
+}
+{
+  const summaryStart=backend.indexOf('function buildAdminRosterSummary_(allStudents) {');
+  const summaryEnd=backend.indexOf('\nfunction getInitialData(',summaryStart);
+  if(summaryStart<0||summaryEnd<0) throw new Error('Ringkasan kualitas data admin tidak ditemukan.');
+  const buildSummary=new Function('safeStr',backend.slice(summaryStart,summaryEnd)+'\nreturn buildAdminRosterSummary_;')(value=>String(value==null?'':value));
+  const summary=buildSummary([
+    {id:1,status:'Aktif',kelas:'',program:''},
+    {id:2,status:'Aktif',kelas:'A',program:'Iqra',jenisIqra:'Iqra Hijau',jilidIqra:''},
+    {id:3,status:'Aktif',kelas:'B',program:'Tahsin'},
+    {id:4,status:'Nonaktif',kelas:'',program:'Iqra',jenisIqra:'',jilidIqra:''}
+  ]);
+  const q=summary.kualitasData||{};
+  if(q.tanpaKelas!==1||q.tanpaProgram!==1||q.iqraBelumLengkap!==1||q.perluDitindaklanjuti!==2) {
+    throw new Error('Jumlah santri terdampak pada ringkasan kualitas harus unik dan tidak menghitung santri nonaktif.');
+  }
+}
+{
+  if(!/\.app-admin-quality-list button\s*\{[^}]*min-height:\s*44px/.test(css)||!css.includes('.app-quality-filter-note button{')||!css.includes('.app-admin-quality-list button:focus-visible')) throw new Error('Tindak lanjut kualitas data harus aksesibel dan memiliki target sentuh 44px.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v26'")||!html.includes('href="./styles.css?v=26"')||!serviceWorker.includes("'./styles.css?v=26'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v26 yang sama.');
 }
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
