@@ -1455,10 +1455,11 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
   const lookupSource=backend.slice(findStudentRowStart,findStudentRowEnd);
   const readSource=backend.slice(readStudentRowStart,readStudentRowEnd);
   const countSource=backend.slice(countActiveStart,countActiveEnd);
-  const helpers=new Function('safeInt','safeStr','ensureColumn',lookupSource+'\n'+readSource+'\n'+countSource+'\nreturn {findStudentRowNumberById_,readStudentRowById_,countActiveStudents_};')(
+  const helpers=new Function('safeInt','safeStr','ensureColumn','getSheetOrThrow',lookupSource+'\n'+readSource+'\n'+countSource+'\nreturn {findStudentRowNumberById_,readStudentRowById_,countActiveStudents_};')(
     value=>{const n=Number.parseInt(value,10);return Number.isFinite(n)?n:0;},
     value=>String(value==null?'':value),
-    ()=>9
+    ()=>9,
+    ()=>fakeSheet
   );
   const calls=[];
   const rows=[
@@ -1473,6 +1474,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
       getValues:()=>{
         calls.push({row,column,numRows,numColumns,method:'values'});
         if(row===2&&column===1&&numColumns===1) return rows.map(item=>[item[0]]);
+        if(row===2&&column===7&&numRows===3&&numColumns===1) return [['Aktif'],['Aktif'],['Nonaktif']];
         if(row>=2&&row<=4&&numRows===1) return [rows[row-2].slice(0,numColumns)];
         return [];
       },
