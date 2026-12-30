@@ -83,6 +83,8 @@ Source backend `Code.gs` tersedia di repository tanpa ID spreadsheet. Perubahan 
 
 ## Penerapan
 
+Sebelum menyalin backend ke Google Apps Script, ikuti checklist staging, matriks uji penerimaan, dan rollback pada [GAS_DEPLOYMENT_HANDOFF.md](./GAS_DEPLOYMENT_HANDOFF.md). Panduan tersebut memisahkan pengujian spreadsheet salinan dari deployment produksi dan merinci perubahan Code.gs yang perlu ikut diterapkan.
+
 1. Buat salinan spreadsheet terlebih dahulu.
 2. Buka project Apps Script yang menjadi target `API_URL` di aplikasi.
 3. Salin source `Code.gs` dari repository ke project Apps Script tersebut.
