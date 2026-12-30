@@ -1111,7 +1111,7 @@ const reportViewStart2=appScript.indexOf('function viewRekap() {');
 const reportViewEnd2=appScript.indexOf('\nfunction viewKlasemen()',reportViewStart2);
 const reportViewSource2=appScript.slice(reportViewStart2,reportViewEnd2);
 if(!reportLoadSource2.includes('S.reportError=') || !reportViewSource2.includes('S.reportError?') || !reportViewSource2.includes('onclick="loadReportData()"')) throw new Error('Laporan harus menunjukkan error dan menyediakan coba lagi.');
-if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v26'") || !html.includes('href="./styles.css?v=26"') || !serviceWorker.includes("'./styles.css?v=25'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
+if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v26'") || !html.includes('href="./styles.css?v=26"') || !serviceWorker.includes("'./styles.css?v=26'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
 if(!css.includes('.app-error-state{')) throw new Error('Komponen error state belum mendapat style.');
 }
 
@@ -1524,7 +1524,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
     ['.app-error-state button{min-height:44px','aksi coba ulang']
   ];
   for(const [marker,label] of touchTargets) if(!css.includes(marker)) throw new Error('Target sentuh minimal 44px belum terpenuhi untuk '+label+'.');
-  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v26'")||!html.includes('href="./styles.css?v=25"')||!serviceWorker.includes("'./styles.css?v=25'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v26 yang sama.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v26'")||!html.includes('href="./styles.css?v=26"')||!serviceWorker.includes("'./styles.css?v=26'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v26 yang sama.');
 }
 
 
