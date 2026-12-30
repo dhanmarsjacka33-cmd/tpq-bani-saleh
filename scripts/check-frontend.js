@@ -906,23 +906,35 @@ if(!setoranBatchSource.includes('invalidateStudentDashboardCache_()')||
 }
 
 const attendanceReaderStart=backend.indexOf('function readAttendanceRowsForDate_(sheet, dateKey, dataStartColumn, dataWidth) {');
-const attendanceReaderEnd=backend.indexOf('\nfunction getAttendanceByDate(',attendanceReaderStart);
+const attendanceReaderEnd=backend.indexOf('\\nfunction getAttendanceByDate(',attendanceReaderStart);
 const attendanceReaderSource=backend.slice(attendanceReaderStart,attendanceReaderEnd);
 if(attendanceReaderStart<0||
-   !attendanceReaderSource.includes('getRange(2,2,lastRow-1,1)')||
+   !attendanceReaderSource.includes('getRange(2,1,lastRow-1,2)')||
+   !attendanceReaderSource.includes('sessionDateKey(dateValues[i][1],dateValues[i][0])')||
    !attendanceReaderSource.includes('getRange(startRow,dataStartColumn,next-index,dataWidth)')||
    !backend.includes('readAttendanceRowsForDate_(sheet,tanggal,3,5)')||
    !backend.includes('readAttendanceRowsForDate_(attendanceSheet,dateKey,3,4)')) {
-  throw new Error('Pembacaan presensi harian harus mencari tanggal dahulu dan hanya membaca blok detail yang cocok.');
+  throw new Error('Pembacaan presensi harus memakai tanggal dengan fallback timestamp dan tetap membaca hanya blok detail yang cocok.');
 }
-const attendanceReaderFactory=new Function('safeStr','formatDateKey',attendanceReaderSource+'\nreturn readAttendanceRowsForDate_;');
-const attendanceReader=attendanceReaderFactory(value=>String(value==null?'':value),value=>value instanceof Date?value.toISOString().slice(0,10):String(value).slice(0,10));
+const attendanceReaderFactory=new Function('safeStr','formatDateKey','sessionDateKey',attendanceReaderSource+'\\nreturn readAttendanceRowsForDate_;');
+const testSessionDateKey=(value,fallback)=>{
+  if(value instanceof Date&&!isNaN(value.getTime())) return value.toISOString().slice(0,10);
+  const text=String(value==null?'':value).trim();
+  if(/^\\d{4}-\\d{2}-\\d{2}$/.test(text)) return text;
+  if(fallback instanceof Date&&!isNaN(fallback.getTime())) return fallback.toISOString().slice(0,10);
+  return '';
+};
+const attendanceReader=attendanceReaderFactory(
+  value=>String(value==null?'':value),
+  value=>value instanceof Date?value.toISOString().slice(0,10):String(value).slice(0,10),
+  testSessionDateKey
+);
 const attendanceRows=[
-  ['ts1','2026-12-29',11,'A','K1','Hadir','-','G1'],
-  ['ts2','2026-12-30',12,'B','K1','Izin','izin','G1'],
-  ['ts3','2026-12-30',13,'C','K1','Hadir','-','G1'],
-  ['ts4','2026-12-29',14,'D','K2','Alfa','-','G2'],
-  ['ts5','2026-12-30',15,'E','K2','Sakit','sakit','G2']
+  [new Date('2026-12-29T10:00:00Z'),'2026-12-29',11,'A','K1','Hadir','-','G1'],
+  [new Date('2026-12-30T10:00:00Z'),'2026-12-30',12,'B','K1','Izin','izin','G1'],
+  [new Date('2026-12-29T10:00:00Z'),'2026-12-29',13,'C','K1','Hadir','-','G1'],
+  [new Date('2026-12-30T10:00:00Z'),'invalid-date',14,'D','K2','Alfa','-','G2'],
+  [new Date('2026-12-30T10:00:00Z'),'2026-12-30',15,'E','K2','Sakit','sakit','G2']
 ];
 const readCalls=[];
 const fakeAttendanceSheet={
@@ -931,17 +943,18 @@ const fakeAttendanceSheet={
     readCalls.push({row,col,count,width});
     return {getValues:()=>{
       const values=attendanceRows.slice(row-2,row-2+count);
-      return col===2&&width===1?values.map(item=>[item[1]]):values.map(item=>item.slice(col-1,col-1+width));
+      if(col===1&&width===2) return values.map(item=>[item[0],item[1]]);
+      return values.map(item=>item.slice(col-1,col-1+width));
     }};
   }
 };
 const readMatchingAttendance=attendanceReader(fakeAttendanceSheet,'2026-12-30',3,5);
-if(readMatchingAttendance.map(row=>row[0]).join(',')!=='12,13,15'||
+if(readMatchingAttendance.map(row=>row[0]).join(',')!=='12,14,15'||
    readCalls.length!==3||
-   readCalls[0].col!==2||readCalls[0].width!==1||
-   readCalls[1].row!==3||readCalls[1].count!==2||
-   readCalls[2].row!==6||readCalls[2].count!==1) {
-  throw new Error('Fixture pembacaan presensi harus membaca satu kolom tanggal dan hanya blok baris yang cocok, tanpa mengubah urutan log.');
+   readCalls[0].col!==1||readCalls[0].width!==2||
+   readCalls[1].row!==3||readCalls[1].count!==1||
+   readCalls[2].row!==5||readCalls[2].count!==2) {
+  throw new Error('Fixture presensi harus memasukkan baris bertanggal rusak dari timestamp Waktu, tanpa membaca seluruh log.');
 }
 if (!/^const CACHE_NAME = 'tpq-bani-saleh-v\d+';$/m.test(serviceWorker)) throw new Error('Service worker cache harus menggunakan versi yang eksplisit.');
 
@@ -1092,6 +1105,119 @@ const sundayHeader6='<div>M</div><div>S</div><div>S</div><div>R</div><div>K</div
 if((appScript.split(sundayHeader6).length-1)<2) throw new Error('Header kalender rekap dan rapor harus konsisten dengan kolom Minggu–Sabtu.');
 if(!appScript.includes('await loadSantriArchive();\n    showToast(\'Santri diarsipkan')||!appScript.includes('await loadSantriArchive();\n    showToast(\'Santri diaktifkan')) throw new Error('Daftar arsip harus dimuat ulang setelah santri diarsipkan atau dipulihkan.');
 if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("api('deleteAturan',id)")||!appScript.includes('Server belum mengonfirmasi penghapusan aturan.')) throw new Error('Penghapusan aturan poin harus memiliki pengunci dan konfirmasi server.');
+}
+
+{
+  const draftStart=appScript.indexOf('function getSetoranDraft(student) {');
+  const draftEnd=appScript.indexOf('\\nfunction changeIndividualSetoranType(',draftStart);
+  const draftSource=appScript.slice(draftStart,draftEnd);
+  if(draftStart<0||draftEnd<0||
+     !draftSource.includes('hasValidLastSubType')||
+     !draftSource.includes("isQuranStudent(student)?'Bacaan':'Hafalan'")||
+     !draftSource.includes("defaultType==='Bacaan'?'Al-Quran':'Hafalan Surah'")) {
+    throw new Error('Default setoran non-Iqra harus memakai jenis bacaan yang tidak ditolak validator.');
+  }
+  const draftState={setoranDrafts:{}};
+  const makeDraft=new Function('S','isIqraStudent','isQuranStudent',draftSource+'\\nreturn getSetoranDraft;')(draftState,()=>false,()=>false);
+  const hafalanDraft=makeDraft({id:1,lastSetoran:null});
+  if(hafalanDraft.tipe!=='Hafalan'||hafalanDraft.subTipe!=='Hafalan Surah') throw new Error('Santri non-Iqra tanpa riwayat harus mendapat default Hafalan Surah.');
+  const quranDraft=makeDraft({id:2,lastSetoran:{tipe:'Bacaan',subTipe:'Iqra Hitam'}});
+  if(quranDraft.tipe!=='Bacaan'||quranDraft.subTipe!=='Al-Quran') throw new Error('Riwayat Iqra lama tidak boleh menjadi default untuk santri non-Iqra.');
+
+  const individualChangeStart=appScript.indexOf('function syncIndividualSetoranSubmitState() {');
+  const individualChangeEnd=appScript.indexOf('\\nfunction changeIndividualSetoranRating(',individualChangeStart);
+  const individualChangeSource=appScript.slice(individualChangeStart,individualChangeEnd);
+  if(individualChangeStart<0||individualChangeEnd<0||
+     !individualChangeSource.includes("draft.status=''")||
+     !individualChangeSource.includes("rating.value=''")||
+     !individualChangeSource.includes('button.disabled=!selected.length||invalid||unrated||placementIncomplete')) {
+    throw new Error('Perubahan detail harus mengosongkan penilaian yang terlihat dan mengunci tombol simpan sampai dinilai ulang.');
+  }
+  const student={id:7};
+  const draft={include:true,saved:false,detail:'Halaman 2',status:'Lancar',tipe:'Hafalan'};
+  const ratingControl={value:'Lancar'};
+  const saveControl={disabled:false};
+  const card={querySelector:()=>ratingControl};
+  const mockDocument={querySelector:selector=>selector.includes('data-setoran-individual-submit')?saveControl:card};
+  const individualState={submitting:false};
+  const individualChange=new Function('S','document','getSetoranEligibleStudents','getSetoranDraft','isIqraStudent','hasCompleteIqraPlacement',individualChangeSource+'\\nreturn changeIndividualSetoranDetail;')(
+    individualState,mockDocument,()=>[student],()=>draft,()=>false,()=>true
+  );
+  individualChange(7,'Halaman 3');
+  if(draft.status!==''||ratingControl.value!==''||saveControl.disabled!==true) throw new Error('Tes perilaku: detail baru harus membatalkan rating lama dan menonaktifkan simpan.');
+  
+  if(!appScript.includes('data-setoran-student-card=')||
+     !appScript.includes('data-setoran-rating ')||
+     !appScript.includes('data-setoran-individual-submit')) throw new Error('Kontrol setoran individual harus memiliki selector stabil untuk sinkronisasi UI.');
+}
+
+{
+  const massalStart=appScript.indexOf('function changeMassalSetoranRating(value) {');
+  const massalEnd=appScript.indexOf('\\nfunction viewSetoran(fS)',massalStart);
+  const massalSource=appScript.slice(massalStart,massalEnd);
+  if(massalStart<0||massalEnd<0||!massalSource.includes("S.setoranData.status=value")||!massalSource.includes('button.disabled=!!S.submitting||!S.setoranData.studentIds.length')) {
+    throw new Error('Rating setoran massal harus memperbarui status tombol simpan langsung.');
+  }
+  const button={disabled:true};
+  const state={submitting:false,setoranData:{studentIds:[1],status:''}};
+  const handler=new Function('S','document',massalSource+'\\nreturn changeMassalSetoranRating;')(state,{querySelector:()=>button});
+  handler('Lancar');
+  if(button.disabled||state.setoranData.status!=='Lancar') throw new Error('Tes perilaku: rating setelah memilih santri harus langsung mengaktifkan tombol simpan.');
+  state.setoranData.studentIds=[];
+  handler('Ada Koreksi');
+  if(!button.disabled) throw new Error('Tombol simpan massal harus tetap nonaktif tanpa penerima.');
+
+  const progress=appScript.slice(appScript.indexOf('function changeProgressPeriod(which,value)'),appScript.indexOf('\\nasync function loadStudentProgress()',appScript.indexOf('function changeProgressPeriod(which,value)')));
+  const rapor=appScript.slice(appScript.indexOf('function changeRaporPeriod(which,value)'),appScript.indexOf('\\nfunction setQuickDateRange',appScript.indexOf('function changeRaporPeriod(which,value)')));
+  if(!progress.includes('S.progressLoading=false')||progress.includes('S.reportLoading=false')||!rapor.includes('S.raporLoading=false')||rapor.includes('S.reportLoading=false')) {
+    throw new Error('Perubahan periode harus menghapus flag loading Progress dan Rapor yang sesuai.');
+  }
+}
+
+{
+  const applyStart=appScript.indexOf('function applySessionMaterialToPresent() {');
+  const applyEnd=appScript.indexOf('\\nasync function submitSessionSetoran()',applyStart);
+  const applySource=appScript.slice(applyStart,applyEnd);
+  if(applyStart<0||applyEnd<0||
+     !applySource.includes('getSessionMaterialDetailValue(student)')||
+     !applySource.includes('subTipe:getSessionMaterialSubType(student)')||
+     !applySource.includes('details[String(student.id)]')) {
+    throw new Error('Materi sesi Iqra harus menghasilkan detail berdasarkan jilid dan buku masing-masing santri.');
+  }
+  const detailStart=appScript.indexOf('function getSessionMaterialDetailValue(student) {');
+  const detailEnd=appScript.indexOf('\\nfunction buildSessionMaterialDetail()',detailStart);
+  const detailSource=appScript.slice(detailStart,detailEnd);
+  const getDetail=new Function('S','SURAH_AYAT',detailSource+'\\nreturn getSessionMaterialDetailValue;')(
+    {sessionMaterial:{tipe:'Bacaan',subTipe:'Iqra Hitam'},setoranData:{jilid:'1',halaman:'12'}},{}
+  );
+  if(getDetail({jilidIqra:4})!=='Jilid 4, Hal 12') throw new Error('Tes perilaku: santri jilid 4 harus menerima detail Jilid 4 walau kontrol halaman dipakai bersama.');
+}
+
+{
+  const recoveryStart=backend.indexOf('function getIdempotentRecoveryForRequest_(functionName, args) {');
+  const recoveryEnd=backend.indexOf('\\nfunction doPost(e)',recoveryStart);
+  const recoverySource=backend.slice(recoveryStart,recoveryEnd);
+  if(recoveryStart<0||recoveryEnd<0||
+     !recoverySource.includes('makeIdempotencyFingerprint(payload)')||
+     !recoverySource.includes('record.fingerprint !== fingerprint')||
+     !recoverySource.includes('case \'saveSetoranBatch\'')) {
+    throw new Error('Recovery transaksi harus membandingkan fingerprint payload sebelum mengembalikan hasil tersimpan.');
+  }
+  const recoveryProps={};
+  const recoveryFn=new Function('safeStr','verifySession','verifyStaffSession','makeIdempotencyFingerprint','PropertiesService','normalizeStudentProgram_',recoverySource+'\\nreturn getIdempotentRecoveryForRequest_;')(
+    value=>String(value==null?'':value),()=>true,()=>true,value=>JSON.stringify(value),
+    {getScriptProperties:()=>({getProperty:key=>recoveryProps[key]||null})},
+    value=>String(value==null?'':value).trim()
+  );
+  const entries=[{studentId:22,tipe:'Bacaan',subTipe:'Al-Quran',detail:'Juz 30',status:'Lancar'}];
+  const fingerprintPayload={entries,sessionClass:'Kelas A'};
+  recoveryProps['txn_setoran_batch_recovery-1']=JSON.stringify({
+    state:'completed',fingerprint:JSON.stringify(fingerprintPayload),result:{success:true,jumlah:1}
+  });
+  const valid=recoveryFn('saveSetoranBatch',['token',entries,'recovery-1','Kelas A']);
+  if(!valid||valid.state!=='completed'||valid.result.jumlah!==1) throw new Error('Retry dengan fingerprint yang sama harus dapat memulihkan hasil selesai.');
+  const changed=recoveryFn('saveSetoranBatch',['token',[{...entries[0],detail:'Juz 29'}],'recovery-1','Kelas A']);
+  if(changed!==null) throw new Error('Request ID yang sama dengan payload berbeda tidak boleh menerima hasil lama.');
 }
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
