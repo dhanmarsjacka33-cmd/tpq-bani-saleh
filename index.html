@@ -1135,6 +1135,28 @@ function viewDashboard(fS) {
   const follow=fS.filter(student=>student.lastSetoran&&/perlu ulang|tidak lancar|ada koreksi/i.test(student.lastSetoran.status||''))
     .sort((a,b)=>String(b.lastSetoran.tanggal||'').localeCompare(String(a.lastSetoran.tanggal||'')))
     .slice(0,4);
+
+  if (isAdminSession()) {
+    const overview = d.adminOverview || {};
+    const quality = overview.kualitasData || {};
+    const attendance = d.statusCounts || {};
+    const programs = overview.distribusiProgram || [];
+    const iqra = overview.distribusiIqra || [];
+    const activeCount = Number(overview.totalAktif) || S.students.length;
+    const inactiveCount = Number.isFinite(Number(overview.totalNonaktif)) ? Number(overview.totalNonaktif) : '—';
+    const programRows = programs.map(item => '<div class="app-admin-breakdown-row"><span>' + esc(item.program) + '</span><b>' + (Number(item.jumlah) || 0) + '</b></div>').join('');
+    const iqraRows = iqra.map(item => '<div class="app-admin-iqra-row"><span>' + esc(item.jenisIqra) + ' · ' + esc(item.jilid === '—' ? 'Jilid belum diatur' : 'Jilid ' + item.jilid) + '</span><b>' + (Number(item.jumlah) || 0) + '</b></div>').join('');
+    const attendanceRows = [['Hadir',attendance.Hadir],['Sakit',attendance.Sakit],['Izin',attendance.Izin],['Alfa',attendance.Alfa],['Belum',attendance.Belum]].map(item => '<div class="app-admin-attendance-item"><span>' + item[0] + '</span><b>' + (d.statusCounts ? (Number(item[1]) || 0) : '—') + '</b></div>').join('');
+    const missing = (Number(quality.tanpaKelas) || 0) + (Number(quality.tanpaProgram) || 0) + (Number(quality.iqraBelumLengkap) || 0);
+    return '<div class="space-y-3">' +
+      '<section class="app-panel app-admin-hero"><div class="app-eyebrow">TPQ BANI SALEH · ADMINISTRASI</div><h2 class="app-page-title">Ringkasan operasional</h2><p class="app-page-subtitle">Keadaan lembaga, pembelajaran, dan data yang perlu ditindaklanjuti.</p><div class="app-admin-actions"><button onclick="goto(&#39;santri&#39;)" class="app-primary-action">Kelola santri</button><button onclick="goto(&#39;laporan&#39;)" class="app-secondary-action">Buka laporan</button></div></section>' +
+      '<section class="app-admin-metric-grid"><div class="app-admin-metric"><span>Santri aktif</span><b>' + activeCount + '</b></div><div class="app-admin-metric"><span>Santri nonaktif</span><b>' + inactiveCount + '</b></div><div class="app-admin-metric"><span>Kelompok aktif</span><b>' + (Number(overview.totalKelompok) || 0) + '</b></div></section>' +
+      '<section class="app-panel"><div class="app-section-heading"><div><h3>Kehadiran hari ini</h3><p>Status dari presensi tanggal hari ini</p></div><button onclick="goto(&#39;laporan&#39;)" class="app-section-link">Laporan</button></div><div class="app-admin-attendance-grid">' + attendanceRows + '</div></section>' +
+      '<section class="app-panel"><div class="app-section-heading"><div><h3>Distribusi program</h3><p>Jumlah santri aktif per program</p></div></div>' + (programRows || '<div class="app-empty-state">Data program belum tersedia.</div>') + '</section>' +
+      '<section class="app-panel"><div class="app-section-heading"><div><h3>Penempatan Iqra</h3><p>Jenis buku dan jilid pada profil santri</p></div><button onclick="goto(&#39;santri&#39;)" class="app-section-link">Kelola</button></div>' + (iqraRows || '<div class="app-empty-state">Belum ada santri berprogram Iqra.</div>') + '</section>' +
+      '<section class="app-panel"><div class="app-section-heading"><div><h3>Kelengkapan data</h3><p>Agar distribusi dan progres dapat dibaca dengan tepat</p></div><span class="app-admin-quality-count">' + missing + '</span></div><div class="app-admin-quality-list"><span>Tanpa kelas <b>' + (Number(quality.tanpaKelas) || 0) + '</b></span><span>Tanpa program <b>' + (Number(quality.tanpaProgram) || 0) + '</b></span><span>Penempatan Iqra belum lengkap <b>' + (Number(quality.iqraBelumLengkap) || 0) + '</b></span></div><button onclick="goto(&#39;santri&#39;)" class="app-secondary-action" style="width:100%;margin-top:12px">Periksa direktori santri</button></section>' +
+    '</div>';
+  }
   const ready=!!S.dashboard;
   const chosen=String(S.filterKelas||'').trim();
   const groupLabel=chosen||'Pilih kelas sebelum memulai sesi';
