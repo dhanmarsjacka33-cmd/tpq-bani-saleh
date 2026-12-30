@@ -1029,7 +1029,7 @@ const fakeCoreSheet={
     return {getValues:()=>[['ID','Nama','Poin','Gelar','PIN','Kelas','Status'],[1,'A',3,'B','1234','K1','Aktif'],[2,'B',5,'B','1234','K1','Aktif'],[3,'C',7,'B','1234','K1','Nonaktif']]};
   }
 };
-const readCore=new Function('ensureColumn',readCoreSource+'\\nreturn readStudentCoreRows_;')(()=>7);
+const readCore=new Function('ensureColumn',readCoreSource+'\nreturn readStudentCoreRows_;')(()=>7);
 const coreResult=readCore(fakeCoreSheet);
 if(coreCalls.length!==1||coreCalls[0].row!==1||coreCalls[0].column!==1||coreCalls[0].count!==4||coreCalls[0].width!==7||coreResult.statusCol!==6) {
   throw new Error('Transaksi poin/absensi harus membaca hanya kolom A sampai Status, bukan seluruh kolom profil.');
