@@ -12,7 +12,7 @@ if (!scripts.length) throw new Error('Tidak ditemukan script inline di index.htm
 const appScript = scripts[scripts.length - 1][1];
 new Function(appScript);
 const requiredFunctions = [
-  'viewSession', 'viewProgress', 'loadStudentProgress', 'isProgressFollowUpStudent', 'openProgressFollowUpFilter', 'clearProgressFollowUpFilter',
+  'viewSession', 'viewDashboard', 'loadStudentHomeSummary', 'viewProgress', 'loadStudentProgress', 'isProgressFollowUpStudent', 'openProgressFollowUpFilter', 'clearProgressFollowUpFilter',
   'submitSessionAttendance', 'submitSessionSetoran',
   'archiveStudent', 'restoreStudent', 'loadUsers',
   'saveUserAccount', 'deleteUserAccount', 'openStudentEditor',
@@ -1112,7 +1112,7 @@ const reportViewStart2=appScript.indexOf('function viewRekap() {');
 const reportViewEnd2=appScript.indexOf('\nfunction viewKlasemen()',reportViewStart2);
 const reportViewSource2=appScript.slice(reportViewStart2,reportViewEnd2);
 if(!reportLoadSource2.includes('S.reportError=') || !reportViewSource2.includes('S.reportError?') || !reportViewSource2.includes('onclick="loadReportData()"')) throw new Error('Laporan harus menunjukkan error dan menyediakan coba lagi.');
-if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v27'") || !html.includes('href="./styles.css?v=27"') || !serviceWorker.includes("'./styles.css?v=27'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
+if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v28'") || !html.includes('href="./styles.css?v=28"') || !serviceWorker.includes("'./styles.css?v=28'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
 if(!css.includes('.app-error-state{')) throw new Error('Komponen error state belum mendapat style.');
 }
 
@@ -1525,7 +1525,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
     ['.app-error-state button{min-height:44px','aksi coba ulang']
   ];
   for(const [marker,label] of touchTargets) if(!css.includes(marker)) throw new Error('Target sentuh minimal 44px belum terpenuhi untuk '+label+'.');
-  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v27'")||!html.includes('href="./styles.css?v=27"')||!serviceWorker.includes("'./styles.css?v=27'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v27 yang sama.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v28'")||!html.includes('href="./styles.css?v=28"')||!serviceWorker.includes("'./styles.css?v=28'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v28 yang sama.');
 }
 
 
@@ -1587,7 +1587,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!/\.app-admin-quality-list button\s*\{[^}]*min-height:\s*44px/.test(css)||!css.includes('.app-quality-filter-note button{')||!css.includes('.app-admin-quality-list button:focus-visible')) throw new Error('Tindak lanjut kualitas data harus aksesibel dan memiliki target sentuh 44px.');
-  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v27'")||!html.includes('href="./styles.css?v=27"')||!serviceWorker.includes("'./styles.css?v=27'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v27 yang sama.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v28'")||!html.includes('href="./styles.css?v=28"')||!serviceWorker.includes("'./styles.css?v=28'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v28 yang sama.');
 }
 
 {
@@ -1625,6 +1625,41 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
   const openIndividualStart=appScript.indexOf('function openStudentProgress(id) {');
   const openIndividualEnd=appScript.indexOf('\nfunction ',openIndividualStart+20);
   if(!appScript.slice(openIndividualStart,openIndividualEnd).includes('S.progressFollowUpFilter=false')) throw new Error('Pintasan santri individual harus menghapus filter tindak lanjut global.');
+}
+
+
+{
+  const loaderStart=appScript.indexOf('async function loadStudentHomeSummary(force) {');
+  const loaderEnd=appScript.indexOf('\nasync function doLogin()',loaderStart);
+  if(loaderStart<0||loaderEnd<0) throw new Error('Loader ringkasan dashboard santri belum tersedia.');
+  const loader=appScript.slice(loaderStart,loaderEnd);
+  if(!loader.includes("if (!isStudentSession()) return;")||
+     !loader.includes("api('getRaporSantri',studentId,firstDayOfMonthLocalISO(),todayLocalISO())")||
+     !loader.includes('requestVersion!==S.studentHomeRequestVersion')||
+     !loader.includes("studentId!==String(currentStudentId()||'')")) {
+    throw new Error('Ringkasan santri harus memakai endpoint rapor yang terotorisasi dan mengabaikan respons yang sudah kedaluwarsa.');
+  }
+  const dashboardStart=appScript.indexOf('function viewDashboard(fS) {');
+  const dashboardEnd=appScript.indexOf('\nfunction ',dashboardStart+20);
+  const dashboard=appScript.slice(dashboardStart,dashboardEnd);
+  for(const marker of ['studentHomeStudentId','data.hadir','data.sakit','data.izin','data.alfa','data.totalPoinBulan','setoranTerakhir','Catatan guru','Riwayat belajar','Rapor saya','bukan persentase jadwal']) {
+    if(!dashboard.includes(marker)) throw new Error('Dashboard santri belum menampilkan informasi pribadi: '+marker);
+  }
+  if(!dashboard.includes('loadStudentHomeSummary(true)')||!dashboard.includes("String(S.studentHomeStudentId||'')===String(currentStudentId()||'')")) {
+    throw new Error('Dashboard santri harus menyediakan retry dan memisahkan data berdasarkan ID akun aktif.');
+  }
+  const loginStart=appScript.indexOf('async function doLogin() {');
+  const loginEnd=appScript.indexOf('\nasync function doLogout()',loginStart);
+  if(!appScript.slice(loginStart,loginEnd).includes('await loadStudentHomeSummary(true)')) throw new Error('Login santri harus memuat ringkasan pribadinya.');
+  const gotoStart=appScript.indexOf('async function goto(v) {');
+  const gotoEnd=appScript.indexOf('\nfunction renderLogin()',gotoStart);
+  if(!appScript.slice(gotoStart,gotoEnd).includes('await loadStudentHomeSummary(false)')) throw new Error('Kembali ke dashboard santri harus memakai cache pendek dan memuat ulang saat kedaluwarsa.');
+  if(!appScript.includes("else if (S.user && token() && isStudentSession())")||!appScript.includes("await loadStudentHomeSummary(true);")) throw new Error('Sesi santri yang dipulihkan saat reload harus memuat dashboard pribadinya.');
+  if(!appScript.includes("S.studentHomeRequestVersion=(S.studentHomeRequestVersion||0)+1")) throw new Error('Logout harus membatalkan respons ringkasan santri yang masih berjalan.');
+}
+{
+  if(!css.includes('.app-student-home-stat{min-height:76px}')||!css.includes('.app-student-teacher-note{')) throw new Error('Kartu ringkasan dan catatan guru harus memiliki styling khusus yang mudah dibaca.');
+  if(!html.includes('href="./styles.css?v=28"')||!serviceWorker.includes("'./styles.css?v=28'")||!serviceWorker.includes("tpq-bani-saleh-v28")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v28 yang sama.');
 }
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
