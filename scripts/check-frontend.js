@@ -1027,5 +1027,33 @@ const setoranMassalView5=appScript.slice(setoranMassalViewStart5,setoranMassalVi
 if(!setoranMassalView5.includes('rosterPager(eligibleVisible.length') || setoranMassalView5.includes('rosterPager(fS.length') || !setoranMassalView5.includes('Semua cocok (${eligibleVisible.length})') || !setoranMassalView5.includes('role="checkbox" tabindex="0" aria-checked="${isSel}"')) throw new Error('Setoran massal harus memakai pager/aksi sesuai jumlah materi yang cocok dan kartu pilihan aksesibel.');
 if(!appScript.includes('function toggleSetoranMassalStudent(studentId)') || !appScript.includes('function resetSetoranMassalDetail()') || !setoranMassalView5.includes('resetSetoranMassalDetail()')) throw new Error('Perubahan materi Setoran massal harus menghapus detail lama dan pilihan santri yang tidak cocok.');
 }
+{
+const attendanceSaveStart6=appScript.indexOf('async function submitAbsen() {');
+const attendanceSaveEnd6=appScript.indexOf('\nasync function submitPoin()',attendanceSaveStart6);
+const attendanceSaveSource6=appScript.slice(attendanceSaveStart6,attendanceSaveEnd6);
+if(attendanceSaveSource6.includes('if (!confirm(`Simpan presensi')||!attendanceSaveSource6.includes('result.success!==true')||!appScript.includes('Simpan presensi · '+ 'fS.length')) throw new Error('Presensi harus mengurangi konfirmasi ekstra dan hanya berhasil setelah konfirmasi server.');
+const pointViewStart6=appScript.indexOf('function viewPoin(fS) {');
+const pointViewEnd6=appScript.indexOf('\nfunction viewProgress(fS)',pointViewStart6);
+const pointViewSource6=appScript.slice(pointViewStart6,pointViewEnd6);
+if(!pointViewSource6.includes("(S.submitting?'disabled':'')+' onclick=\"selectPointRule")||!pointViewSource6.includes("(S.submitting?'disabled':'')+' onclick=\"selectPointStudents")||!pointViewSource6.includes("aria-label=\"Pilih '+esc(student.name)+' untuk poin\"")||!pointViewSource6.includes("(S.submitting?'disabled':'')+' oninput=\"updateCustomPointPreview")) throw new Error('Seluruh kontrol Poin harus terkunci saat penyimpanan berlangsung.');
+const progressLoadStart6=appScript.indexOf('async function loadStudentProgress() {');
+const progressLoadEnd6=appScript.indexOf('\nasync function loadSantriArchive()',progressLoadStart6);
+const progressLoadSource6=appScript.slice(progressLoadStart6,progressLoadEnd6);
+const progressViewStart6=appScript.indexOf('function viewProgress(fS) {');
+const progressViewEnd6=appScript.indexOf('\nasync function loadReportData()',progressViewStart6);
+const progressViewSource6=appScript.slice(progressViewStart6,progressViewEnd6);
+if(!progressLoadSource6.includes('S.progressLoading=true')||!progressLoadSource6.includes('S.progressError=')||progressLoadSource6.includes('S.reportLoading')||!progressViewSource6.includes('S.progressLoading')||!progressViewSource6.includes('S.progressError?')||!progressViewSource6.includes('onclick=\"loadStudentProgress()\"')) throw new Error('Progres harus memiliki state loading/error/retry sendiri, terpisah dari laporan.');
+const raporLoadStart6=appScript.indexOf('async function loadRapor() {');
+const raporLoadEnd6=appScript.indexOf('\nasync function doLogin()',raporLoadStart6);
+const raporLoadSource6=appScript.slice(raporLoadStart6,raporLoadEnd6);
+const raporViewStart6=appScript.indexOf('function viewRapor() {');
+const raporViewEnd6=appScript.indexOf('\nasync function shareWA()',raporViewStart6);
+const raporViewSource6=appScript.slice(raporViewStart6,raporViewEnd6);
+if(!raporLoadSource6.includes('S.raporLoading=true')||!raporLoadSource6.includes('S.raporError=')||raporLoadSource6.includes('S.reportLoading')||!raporViewSource6.includes('S.raporLoading')||!raporViewSource6.includes('S.raporError?')||!raporViewSource6.includes('onclick=\"loadRapor()\"')) throw new Error('Rapor harus memiliki state loading/error/retry sendiri, terpisah dari laporan.');
+const sundayHeader6='<div>M</div><div>S</div><div>S</div><div>R</div><div>K</div><div>J</div><div>S</div>';
+if((appScript.split(sundayHeader6).length-1)<2) throw new Error('Header kalender rekap dan rapor harus konsisten dengan kolom Minggu–Sabtu.');
+if(!appScript.includes('await loadSantriArchive();\n    showToast(\'Santri diarsipkan')||!appScript.includes('await loadSantriArchive();\n    showToast(\'Santri diaktifkan')) throw new Error('Daftar arsip harus dimuat ulang setelah santri diarsipkan atau dipulihkan.');
+if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("api('deleteAturan',id)")||!appScript.includes('Server belum mengonfirmasi penghapusan aturan.')) throw new Error('Penghapusan aturan poin harus memiliki pengunci dan konfirmasi server.');
+}
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
