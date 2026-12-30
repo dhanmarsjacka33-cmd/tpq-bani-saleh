@@ -370,6 +370,83 @@ for (const token of ['--tpq-page:', '--tpq-surface:', '--tpq-text-strong:', '--t
 }
 new Function(backend);
 
+new Function(backend);
+const updateSantriStart=backend.indexOf('function updateSantri(token, id, p) {');
+const updateSantriEnd=backend.indexOf('\nfunction deleteSantri(',updateSantriStart);
+const updateSantriSource=backend.slice(updateSantriStart,updateSantriEnd);
+if(updateSantriStart<0||updateSantriEnd<0 ||
+   updateSantriSource.indexOf('validateIqraPlacement_(nextProgram, nextBook, nextLevel, nextPage)')<0 ||
+   updateSantriSource.indexOf('birthDate && !/')<0 ||
+   updateSantriSource.indexOf('writeRowUpdates_(sheet, i + 1, updates)') <
+     Math.max(updateSantriSource.indexOf('validateIqraPlacement_(nextProgram, nextBook, nextLevel, nextPage)'),updateSantriSource.indexOf('birthDate && !/'))) {
+  throw new Error('Profil santri harus divalidasi penuh sebelum satu pun sel ditulis.');
+}
+const updateUserStart=backend.indexOf('function updateUser(token, username, payload) {');
+const updateUserEnd=backend.indexOf('\nfunction deleteUser(',updateUserStart);
+const updateUserSource=backend.slice(updateUserStart,updateUserEnd);
+if(updateUserStart<0||updateUserEnd<0 ||
+   updateUserSource.indexOf('password.length < 8')<0 ||
+   updateUserSource.indexOf('password.length < 8') > updateUserSource.indexOf('writeRowUpdates_(sheet, i + 1, updates)')) {
+  throw new Error('Password dan role akun harus divalidasi sebelum mutasi spreadsheet.');
+}
+const rowWriterStart=backend.indexOf('function writeRowUpdates_(sheet, rowNumber, updates) {');
+const rowWriterEnd=backend.indexOf('\nfunction updateSantri(',rowWriterStart);
+if(rowWriterStart<0||rowWriterEnd<0) throw new Error('Helper batch penulisan profil tidak tersedia.');
+const rowWriter=new Function('sheet',backend.slice(rowWriterStart,rowWriterEnd)+'\nreturn writeRowUpdates_;');
+const rangeCalls=[];
+const fakeSheet={getRange:(row,col,rowCount,colCount)=>({
+  setValues:values=>rangeCalls.push({row,col,rowCount,colCount,values})
+})};
+const writeCount=rowWriter(fakeSheet)(7,{2:'Nama',4:'PIN',5:'Kelas',11:'Program',12:'Buku',13:'Jilid'});
+if(writeCount!==3||rangeCalls.length!==3||
+   rangeCalls.map(call=>call.col+':'+call.colCount).join(',')!=='2:1,4:2,11:3'||
+   rangeCalls.some(call=>call.row!==7||call.rowCount!==1)) {
+  throw new Error('Penulisan profil tidak menggabungkan kolom yang berdekatan dengan benar.');
+}
+const summaryStart=backend.indexOf('function buildAdminRosterSummary_(allStudents) {');
+const summaryEnd=backend.indexOf('\nfunction getInitialData(',summaryStart);
+if(summaryStart<0||summaryEnd<0) throw new Error('Pembentuk ringkasan operasional admin tidak tersedia.');
+const buildAdminSummary=new Function('safeStr',backend.slice(summaryStart,summaryEnd)+'\nreturn buildAdminRosterSummary_;')(value=>String(value==null?'':value));
+const overview=buildAdminSummary([
+  {id:1,status:'Aktif',kelas:'Iqra Pagi',program:'Iqra',jenisIqra:'Iqra Hitam',jilidIqra:'2'},
+  {id:2,status:'Aktif',kelas:'Iqra Pagi',program:'Iqra',jenisIqra:'Iqra Hijau',jilidIqra:'3'},
+  {id:3,status:'Aktif',kelas:'Tahsin A',program:'Tahsin'},
+  {id:4,status:'Nonaktif',kelas:'Tahsin A',program:'Tahsin'},
+  {id:5,status:'Aktif',kelas:'',program:''}
+]);
+if(overview.totalAktif!==4||overview.totalNonaktif!==1||overview.totalKelompok!==2||
+   overview.distribusiProgram.find(item=>item.program==='Iqra')?.jumlah!==2||
+   overview.distribusiIqra.length!==2||overview.kualitasData.tanpaKelas!==1||
+   overview.kualitasData.tanpaProgram!==1||overview.kualitasData.iqraBelumLengkap!==0) {
+  throw new Error('Ringkasan admin harus menghitung status, program, kelompok, dan penempatan Iqra dari data terstruktur.');
+}
+const adminInitialStart=backend.indexOf('function getInitialData(token) {');
+const adminInitialEnd=backend.indexOf('\nfunction getDashboardData(',adminInitialStart);
+const adminInitialSource=backend.slice(adminInitialStart,adminInitialEnd);
+if(!adminInitialSource.includes("if (session.role === 'admin') return base;") ||
+   adminInitialSource.includes('return { students, pointRules: base.pointRules, adminOverview: base.adminOverview }')) {
+  throw new Error('Ringkasan lembaga tidak boleh diberikan kepada sesi guru.');
+}
+if(!appScript.includes("if (e && /^Sesi (?:hilang|habis)$/i.test(String(e.message || '').trim()))") ||
+   appScript.includes("if (e && /sesi|session/i.test(e.message || ''))")) {
+  throw new Error('Hanya error sesi yang benar-benar hilang/kedaluwarsa boleh mengakhiri login.');
+}
+if(!appScript.includes("if (isAdminSession()) {")||
+   !appScript.includes('const overview = d.adminOverview || {};')||
+   !appScript.includes('Ringkasan operasional')||
+   !appScript.includes('Distribusi program')||
+   !appScript.includes('Penempatan Iqra')) {
+  throw new Error('Dashboard admin harus menampilkan ringkasan operasional berbasis data aktual.');
+}
+if(!appScript.includes('Server belum mengonfirmasi penyimpanan setoran.')||
+   !appScript.includes('student.lastSetoran={tipo:saved.tipe,subTipe:saved.subTipe,detail:saved.detail,status:saved.status,tanggal:saved.tanggal}')||
+   appScript.includes("S.sessionStep='done'; await loadData()")) {
+  throw new Error('Setoran harus memperbarui ringkasan lokal hanya setelah konfirmasi server tanpa memuat ulang seluruh roster.');
+}
+if(appScript.includes("if(!confirm('Simpan presensi seluruh kelas ")) {
+  throw new Error('Presensi upsert tidak boleh menambah konfirmasi yang tidak diperlukan sebelum penyimpanan.');
+}
+
 if (!html.includes('S.santriProgramFilter') || !html.includes('S.santriJilidFilter') ||
     !html.includes('jenisIqra:student.jenisIqra') || !html.includes('jilidIqra:student.jilidIqra')) {
   throw new Error('Filter program/jilid dan penempatan Iqra pada form santri belum lengkap.');
