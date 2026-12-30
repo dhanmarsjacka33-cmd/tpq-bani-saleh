@@ -384,10 +384,16 @@ if(updateSantriStart<0||updateSantriEnd<0 ||
 const updateUserStart=backend.indexOf('function updateUser(token, username, payload) {');
 const updateUserEnd=backend.indexOf('\nfunction deleteUser(',updateUserStart);
 const updateUserSource=backend.slice(updateUserStart,updateUserEnd);
-if(updateUserStart<0||updateUserEnd<0 ||
-   updateUserSource.indexOf('password.length < 8')<0 ||
-   updateUserSource.indexOf('password.length < 8') > updateUserSource.indexOf('writeRowUpdates_(sheet, i + 1, updates, data[i])')) {
-  throw new Error('Password dan role akun harus divalidasi sebelum mutasi spreadsheet.');
+const updateUserWriter=updateUserSource.indexOf('writeRowUpdates_(sheet, i + 1, updates, data[i], formulas[i])');
+const userValidationMarkers=[
+  'nextRole !== \'admin\' && nextRole !== \'guru\'',
+  'nextRole === \'guru\' && !nextClass',
+  'password && password.length < 8'
+];
+if(updateUserStart<0||updateUserEnd<0||updateUserWriter<0||
+   userValidationMarkers.some(marker=>updateUserSource.indexOf(marker)<0||updateUserSource.indexOf(marker)>updateUserWriter)||
+   updateUserSource.indexOf('const formulas = dataRange.getFormulas();')<0) {
+  throw new Error('Password, role, dan kelas akun harus divalidasi sebelum mutasi serta rumus sela harus dipertahankan.');
 }
 const rowWriterStart=backend.indexOf('function writeRowUpdates_(sheet, rowNumber, updates, existingRow, existingFormulas) {');
 const rowWriterEnd=backend.indexOf('\nfunction updateSantri(',rowWriterStart);
