@@ -1139,7 +1139,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
   const saveControl={disabled:false};
   const card={querySelector:()=>ratingControl};
   const mockDocument={querySelector:selector=>selector.includes('data-setoran-individual-submit')?saveControl:card};
-  const individualState={submitting:false};
+  const individualState={submitting:false,students:[student]};
   const individualChange=new Function('S','document','getSetoranEligibleStudents','getSetoranDraft','isIqraStudent','hasCompleteIqraPlacement',individualChangeSource+'\nreturn changeIndividualSetoranDetail;')(
     individualState,mockDocument,()=>[student],()=>draft,()=>false,()=>true
   );
