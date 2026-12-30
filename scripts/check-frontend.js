@@ -349,6 +349,10 @@ if (!html.includes('class="app-session-attendance-card"') || !css.includes('.app
 if (!css.includes('font-size:12px !important') || !css.includes('min-height:44px')) {
   throw new Error('Ukuran teks dan target sentuh sesi perlu memenuhi batas minimum.');
 }
+const clearButtonRule=css.match(/\.app-entry-clear\s*\{([^}]*)\}/);
+if(!clearButtonRule||!/min-height:\s*44px/.test(clearButtonRule[1])) {
+  throw new Error('Tombol Batalkan catatan santri harus memiliki target sentuh minimal 44 px.');
+}
 if (!appScript.includes("programOptions=[['','Belum diatur']") ||
     !appScript.includes("const showIqra=programValue==='Iqra'") ||
     !appScript.includes("const iqraForm=showIqra?") ||
