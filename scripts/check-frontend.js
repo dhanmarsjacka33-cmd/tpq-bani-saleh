@@ -207,7 +207,8 @@ if (!appScript.includes("if (S.progressStudent) await loadStudentProgress();") |
     !appScript.includes('function selectProgressStudent(value,loadNow)') ||
     !appScript.includes('function changeProgressPeriod(which,value)') ||
     !appScript.includes('S.progressPage=Math.min(Math.max(0,Number(S.progressPage)||0),pageCount-1)') ||
-    !appScript.includes('const selectableStudents=isStudentSession()?[]:')) {
+    !appScript.includes('const selectableBase=isStudentSession()?[]:') ||
+    !appScript.includes('const selectableStudents=S.progressFollowUpFilter?selectableBase.filter(isProgressFollowUpStudent):selectableBase;')) {
   throw new Error('Navigasi dan pemuatan progres harus aman untuk pilihan santri, periode, dan filter kelas.');
 }
 // Dashboard follow-ups should prioritize the most recent learning notes and explain active search scope.
