@@ -446,6 +446,42 @@ if(!appScript.includes('Server belum mengonfirmasi penyimpanan setoran.')||
 if(appScript.includes("if(!confirm('Simpan presensi seluruh kelas ")) {
   throw new Error('Presensi upsert tidak boleh menambah konfirmasi yang tidak diperlukan sebelum penyimpanan.');
 }
+if(!css.includes('.app-admin-hero{') ||
+   !css.includes('.app-admin-metric-grid{') ||
+   !css.includes('.app-admin-attendance-grid{') ||
+   !css.includes('.app-admin-quality-list{')) {
+  throw new Error('Dashboard Admin harus memiliki komponen desain yang responsif dan konsisten.');
+}
+const setoranSubmitStart=appScript.indexOf('async function submitSessionSetoran() {');
+const setoranSubmitEnd=appScript.indexOf('\nlet progressLoadVersion',setoranSubmitStart);
+const setoranSubmitSource=appScript.slice(setoranSubmitStart,setoranSubmitEnd);
+const serverGuard=setoranSubmitSource.indexOf("if(!result||result.success!==true)");
+if(setoranSubmitStart<0||setoranSubmitEnd<0||serverGuard<0||
+   serverGuard>setoranSubmitSource.indexOf("clearIdempotencyKey('session_setoran')")||
+   serverGuard>setoranSubmitSource.indexOf('clearSessionDraft()')) {
+  throw new Error('Draft/idempotency key hanya boleh dibersihkan setelah server mengonfirmasi penyimpanan setoran.');
+}
+const homeStart=backend.indexOf('function getHomeData(token) {');
+const homeEnd=backend.indexOf('\nfunction saveAttendance(',homeStart);
+const homeSource=backend.slice(homeStart,homeEnd);
+if(homeStart<0||homeEnd<0||
+   !homeSource.includes('const initial = getInitialData(token);')||
+   !homeSource.includes('getDashboardData_(session, token, initial)')||
+   homeSource.includes('getDashboardData(token, initial)')) {
+  throw new Error('getHomeData harus menggunakan hasil initial data yang sama dan helper internal dashboard.');
+}
+const dashboardStart=backend.indexOf('function getDashboardData(token) {');
+const dashboardEnd=backend.indexOf('\nfunction getDashboardData_(',dashboardStart);
+if(dashboardStart<0||dashboardEnd<0||
+   !backend.slice(dashboardStart,dashboardEnd).includes('getDashboardData_(session, token, null)')||
+   !backend.includes('function getDashboardData_(session, token, initialData) {')) {
+  throw new Error('Data dashboard tambahan hanya boleh diteruskan melalui helper internal, bukan argumen API publik.');
+}
+const apiMapStart=backend.indexOf('const API_FUNCTIONS = {');
+const apiMapEnd=backend.indexOf('\n};',apiMapStart);
+if(apiMapStart<0||apiMapEnd<0||backend.slice(apiMapStart,apiMapEnd).includes('getDashboardData_')) {
+  throw new Error('Helper dashboard internal tidak boleh ditambahkan ke whitelist API.');
+}
 
 if (!html.includes('S.santriProgramFilter') || !html.includes('S.santriJilidFilter') ||
     !html.includes('jenisIqra:student.jenisIqra') || !html.includes('jilidIqra:student.jilidIqra')) {
