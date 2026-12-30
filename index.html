@@ -652,7 +652,7 @@ async function submitPoin() {
     pointsPerStudent = Number(rule.points) * multiplier;
     activityLabel = rule.name + (multiplier > 1 ? ' (x' + multiplier + ')' : '');
     const rulesList = [{ ruleId, multiplier }];
-    const requestId = idempotencyKey('points_multi', { studentIds, rulesList });
+    const requestId = await idempotencyKey('points_multi', { studentIds, rulesList });
     action = 'savePointsMulti';
     actionKey = 'points_multi';
     args = [studentIds, rulesList, requestId];
@@ -663,7 +663,7 @@ async function submitPoin() {
     }
     activityLabel = String(S.customNote || '').trim() || 'Poin khusus';
     const payload = { studentIds, amount: pointsPerStudent, note: activityLabel };
-    const requestId = idempotencyKey('points_custom', payload);
+    const requestId = await idempotencyKey('points_custom', payload);
     action = 'saveCustomPoints';
     actionKey = 'points_custom';
     args = [studentIds, pointsPerStudent, activityLabel, requestId];
@@ -727,7 +727,7 @@ async function submitSetoran(e) {
   S.submitting = true; renderMainOnly();
   try {
     const massPayload={studentIds,tipe:S.setoranData.tipe,subTipe:S.setoranData.subTipe,detail,status:S.setoranData.status,catatan:S.setoranData.catatan || ''};
-    const requestId=idempotencyKey('setoran_massal',massPayload);
+    const requestId=await idempotencyKey('setoran_massal',massPayload);
     const result=await api('saveSetoranMassal', massPayload, requestId);
     if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan setoran.');
     clearIdempotencyKey('setoran_massal');
@@ -1494,7 +1494,7 @@ async function submitSetoranIndividualBatch() {
   const entries=selected.map(s=>{const d=getSetoranDraft(s);return {studentId:Number(s.id),tipe:d.tipe,subTipe:d.subTipe,detail:String(d.detail).trim(),status:d.status,catatan:d.catatan||''};});
   S.submitting=true;renderMainOnly();
   try{
-    const requestId=idempotencyKey('setoran_individual',entries);
+    const requestId=await idempotencyKey('setoran_individual',entries);
     const result=await api('saveSetoranBatch',entries,requestId);
     if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan setoran.');
     clearIdempotencyKey('setoran_individual');
@@ -1934,7 +1934,7 @@ async function saveSantri() {
       S.createdSantriPin='';
       showToast('Profil santri diperbarui.','success');
     } else {
-      const requestId=idempotencyKey('santri_add',p);
+      const requestId=await idempotencyKey('santri_add',p);
       const result=await api('addSantri',p,requestId);
       if(!result||result.success!==true||!result.id) throw new Error('Server belum mengonfirmasi penambahan santri.');
       clearIdempotencyKey('santri_add');
@@ -2049,24 +2049,36 @@ async function saveAturan() {
 }
 
 
-function clientPayloadFingerprint(payload) {
-  const source=JSON.stringify(payload);
-  let hashA=2166136261, hashB=2246822519;
-  for(let i=0;i<source.length;i++) {
-    const code=source.charCodeAt(i);
-    hashA=Math.imul(hashA^code,16777619)>>>0;
-    hashB=Math.imul(hashB^(code+i),3266489917)>>>0;
+async function clientPayloadFingerprint(payload) {
+  const serialized=JSON.stringify(payload);
+  if(!window.crypto||!window.crypto.subtle||typeof TextEncoder==='undefined') {
+    throw new Error('Browser tidak mendukung penyimpanan transaksi yang aman. Perbarui Chrome untuk melanjutkan.');
   }
-  return hashA.toString(36)+'-'+hashB.toString(36);
+  const digest=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(serialized));
+  return Array.from(new Uint8Array(digest)).map(value=>value.toString(16).padStart(2,'0')).join('');
 }
-function idempotencyKey(action, payload) {
-  const key='tpq_pending_'+action, fingerprint=clientPayloadFingerprint(payload);
-  let saved=null; try { saved=JSON.parse(localStorage.getItem(key)||'null'); } catch(e) {}
-  if(saved && saved.fingerprint===fingerprint && saved.id) return saved.id;
+async function idempotencyKey(action, payload) {
+  const key='tpq_pending_'+action;
+  const serialized=JSON.stringify(payload);
+  const fingerprint=await clientPayloadFingerprint(payload);
+  let saved=null;
+  try { saved=JSON.parse(localStorage.getItem(key)||'null'); }
+  catch(e) { throw new Error('Penyimpanan lokal browser tidak tersedia. Izinkan penyimpanan situs agar transaksi aman dari duplikasi.'); }
+  if(saved&&saved.id) {
+    if(saved.fingerprint===fingerprint) return saved.id;
+    // Migrate an older release's raw JSON fingerprint in place for an identical retry.
+    if(saved.fingerprint===serialized) {
+      try { localStorage.setItem(key,JSON.stringify({id:saved.id,fingerprint,createdAt:saved.createdAt||Date.now()})); }
+      catch(e) { throw new Error('Kunci transaksi lama tidak dapat diperbarui dengan aman. Periksa izin penyimpanan browser.'); }
+      return saved.id;
+    }
+  }
   const id=action+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);
-  try { localStorage.setItem(key,JSON.stringify({id,fingerprint,createdAt:Date.now()})); } catch(e) {}
+  try { localStorage.setItem(key,JSON.stringify({id,fingerprint,createdAt:Date.now()})); }
+  catch(e) { throw new Error('Tidak dapat menyimpan kunci transaksi. Izinkan penyimpanan situs sebelum mencoba kembali.'); }
   return id;
 }
+
 function clearIdempotencyKey(action) { try { localStorage.removeItem('tpq_pending_'+action); } catch(e) {} }
 
 function renderSessionStudentCard(student) {
@@ -2309,7 +2321,7 @@ async function submitSessionSetoran() {
     const value=S.sessionEntries[student.id];
     return {studentId:Number(student.id),tipe:value.tipe||S.sessionMaterial.tipe,subTipe:value.subTipe||S.sessionMaterial.subTipe,detail:String(value.detail).trim(),status:value.status,catatan:value.catatan||'',tanggal:S.absenTanggal};
   });
-  const requestId=idempotencyKey('session_setoran',entries);
+  const requestId=await idempotencyKey('session_setoran',entries);
   S.sessionSaving=true; S.submitting=true; render();
   try {
     const result=await api('saveSetoranBatch',entries,requestId,S.filterKelas);
@@ -2468,7 +2480,7 @@ async function saveUserAccount() {
       if(!payload.password) delete payload.password;
       result=await api('updateUser',old,payload);
     } else {
-      const requestId=idempotencyKey('user_add',payload);
+      const requestId=await idempotencyKey('user_add',payload);
       result=await api('addUser',payload,requestId);
       if(result&&result.success===true) clearIdempotencyKey('user_add');
     }
