@@ -914,12 +914,12 @@ if(!setoranBatchSource.includes('readStudentSetoranRows_(studentSheet,studentCol
 }
 {
   const readerStart=backend.indexOf('function readStudentSetoranRows_(sheet, columns) {');
-  const readerEnd=backend.indexOf('\\nfunction ',readerStart+20);
+  const readerEnd=backend.indexOf('\nfunction ',readerStart+20);
   const readerSource=backend.slice(readerStart,readerEnd);
   if(readerStart<0||readerEnd<0||!readerSource.includes('Math.max(6,safeInt(columns.status),safeInt(columns.program),safeInt(columns.iqraType),safeInt(columns.iqraLevel))')) {
     throw new Error('Pembaca roster setoran harus menghitung lebar berdasarkan kolom yang benar-benar diperlukan.');
   }
-  const reader=new Function('safeInt',readerSource+'\\nreturn readStudentSetoranRows_;')(value=>Number(value)||0);
+  const reader=new Function('safeInt',readerSource+'\nreturn readStudentSetoranRows_;')(value=>Number(value)||0);
   let requested=null;
   const fakeSheet={getLastRow:()=>8,getRange:(...args)=>{requested=args;return {getValues:()=>[['header'],['row']]};}};
   const rows=reader(fakeSheet,{status:9,program:13,iqraType:17,iqraLevel:18});
