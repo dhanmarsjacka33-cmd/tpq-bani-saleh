@@ -112,3 +112,19 @@ addSantri dan addUser menerima request ID tambahan. Jika ID dan fingerprint payl
 Fingerprint backend dibuat dengan SHA-256. Untuk pembuatan santri, hasil yang disimpan pada Script Properties hanya berisi success dan ID; PIN sementara tidak disimpan dalam hasil idempotensi. PIN hanya dikembalikan pada respons pertama. Pada retry cache-hit yang tidak memiliki PIN, frontend membuka Edit Profil untuk admin menetapkan PIN baru.
 
 Frontend menyimpan request ID dan fingerprint SHA-256 saja pada localStorage. Payload berisi PIN/password tidak ditulis mentah ke key idempotensi. Request ID lama dengan fingerprint JSON yang masih tersimpan dimigrasikan ketika payload yang sama dikirim ulang.
+
+## Rekonsiliasi transaksi pending
+
+Sebelum mutasi Sheets, endpoint idempotent menulis record `state: pending` berisi fingerprint dan timestamp. Setelah operasi berhasil, `completeIdempotentAction` menggantinya menjadi `state: completed` dengan hasil. Retry atas record pending melempar pesan bahwa hasil belum pasti; tidak ada mutasi ulang.
+
+Housekeeping TTL menghapus record selesai yang kedaluwarsa, tetapi tidak pernah menghapus record `pending`. Ini mencegah transaksi yang mungkin sudah menulis data dijalankan ulang karena penandanya habis masa simpan.
+
+### Runbook bila pesan pending muncul
+
+1. Jangan mengulang transaksi atau membuat request ID baru untuk pekerjaan yang sama.
+2. Catat jenis transaksi, akun pelaksana, tanggal, kelas, dan santri yang terlibat dari pesan/aktivitas.
+3. Periksa data akhir di SANTRI/USERS, LOG_POIN, atau LOG_SETORAN yang relevan. Cocokkan seluruh item, bukan hanya sebagian.
+4. Bila semua perubahan ada, tandai/rekonsiliasi transaksi sebagai completed dengan hasil yang sesuai. Bila tidak ada perubahan, pastikan tidak ada penulisan parsial sebelum menghapus record pending agar user dapat mencoba kembali.
+5. Bila ditemukan hasil parsial atau tidak pasti, jangan menghapus record pending. Lakukan koreksi manual yang terdokumentasi terlebih dahulu.
+
+Record disimpan pada Script Properties dengan key `txn_<action>_<requestId>`. Hanya pengelola Apps Script yang berwenang boleh melakukan rekonsiliasi. Jangan menghapus record pending secara massal.
