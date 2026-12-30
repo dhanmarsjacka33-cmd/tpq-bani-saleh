@@ -1686,3 +1686,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .app-setoran-selection-summary small{display:block;margin-top:6px;color:var(--tpq-text-secondary);font-size:11px}
 .app-setoran-save-sticky{min-height:52px}
 @media(max-width:360px){.app-setoran-selection-actions{grid-template-columns:1fr}}
+
+.app-point-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.app-point-shortcuts button{min-height:44px;padding:9px 10px;border:1px solid var(--tpq-border);border-radius:10px;background:var(--tpq-surface-soft);color:var(--tpq-text-strong);font-size:12px;font-weight:800}
+.app-point-selected-preview{margin-top:10px;padding:10px 12px;border:1px solid var(--tpq-border);border-radius:11px;background:var(--tpq-surface-soft)}
+.app-point-selected-preview b{display:block;font-size:13px;color:var(--tpq-text-strong)}
+.app-point-selected-preview p{margin-top:4px;font-size:12px;line-height:1.45;color:var(--tpq-text-secondary);overflow-wrap:anywhere}
+.app-point-sticky{padding-bottom:env(safe-area-inset-bottom)}
+@media(max-width:360px){.app-point-shortcuts{grid-template-columns:1fr}}
