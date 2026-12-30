@@ -349,6 +349,10 @@ if (!html.includes('class="app-session-attendance-card"') || !css.includes('.app
 if (!css.includes('font-size:12px !important') || !css.includes('min-height:44px')) {
   throw new Error('Ukuran teks dan target sentuh sesi perlu memenuhi batas minimum.');
 }
+const clearButtonRule=css.match(/\.app-entry-clear\s*\{([^}]*)\}/);
+if(!clearButtonRule||!/min-height:\s*44px/.test(clearButtonRule[1])) {
+  throw new Error('Tombol Batalkan catatan santri harus memiliki target sentuh minimal 44 px.');
+}
 if (!appScript.includes("programOptions=[['','Belum diatur']") ||
     !appScript.includes("const showIqra=programValue==='Iqra'") ||
     !appScript.includes("const iqraForm=showIqra?") ||
@@ -1106,7 +1110,7 @@ const reportViewStart2=appScript.indexOf('function viewRekap() {');
 const reportViewEnd2=appScript.indexOf('\nfunction viewKlasemen()',reportViewStart2);
 const reportViewSource2=appScript.slice(reportViewStart2,reportViewEnd2);
 if(!reportLoadSource2.includes('S.reportError=') || !reportViewSource2.includes('S.reportError?') || !reportViewSource2.includes('onclick="loadReportData()"')) throw new Error('Laporan harus menunjukkan error dan menyediakan coba lagi.');
-if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v23'") || !html.includes('href="./styles.css?v=23"') || !serviceWorker.includes("'./styles.css?v=23'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
+if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v24'") || !html.includes('href="./styles.css?v=24"') || !serviceWorker.includes("'./styles.css?v=24'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
 if(!css.includes('.app-error-state{')) throw new Error('Komponen error state belum mendapat style.');
 }
 
