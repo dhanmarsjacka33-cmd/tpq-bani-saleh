@@ -1050,8 +1050,8 @@ function validateIqraSetoranTarget_(student, tipe, subTipe, detail) {
     throw new Error('Jenis buku tidak sesuai dengan penempatan santri: ' + safeStr(student && student.name) + '.');
   }
   const match = safeStr(detail).trim().match(/^Jilid\s*([1-6])\s*,\s*Hal(?:aman)?\.?\s*(\d+)$/i);
-  if (!match || Number(match[1]) !== Number(student && student.jilidIqra)) {
-    throw new Error('Jilid pada detail setoran tidak sesuai dengan penempatan santri: ' + safeStr(student && student.name) + '.');
+  if (!match || Number(match[1]) !== Number(student && student.jilidIqra) || Number(match[2]) < 1) {
+    throw new Error('Jilid atau halaman pada detail setoran tidak sesuai dengan penempatan santri: ' + safeStr(student && student.name) + '.');
   }
   return true;
 }
