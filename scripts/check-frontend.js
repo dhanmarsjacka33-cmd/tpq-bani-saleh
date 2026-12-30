@@ -992,15 +992,38 @@ const props3={}; const cacheValues3={};
 const scriptProperties3={getProperties:()=>({...props3}),getProperty:key=>props3[key]||null,setProperty:(key,value)=>{props3[key]=value;},deleteProperty:key=>{delete props3[key];}};
 const scriptCache3={get:key=>cacheValues3[key]||null,put:(key,value)=>{cacheValues3[key]=value;}};
 const idempotencyParts3=backend.slice(backend.indexOf('function beginIdempotentAction('),backend.indexOf('\nfunction ',backend.indexOf('function completeIdempotentAction(')+20));
-const idempotencyFns3=new Function('PropertiesService','CacheService','formatDateKey','makeIdempotencyFingerprint','safeStr','IDEMPOTENCY_TTL_MS',idempotencyParts3+'\nreturn {beginIdempotentAction,completeIdempotentAction};')( {getScriptProperties:()=>scriptProperties3}, {getScriptCache:()=>scriptCache3}, ()=> '2026-12-30', value=>JSON.stringify(value), value=>String(value==null?'':value), 30*24*60*60*1000);
+const idempotencyFns3=new Function('PropertiesService','CacheService','formatDateKey','makeIdempotencyFingerprint','safeStr','IDEMPOTENCY_TTL_MS',idempotencyParts3+'\nreturn {beginIdempotentAction,markIdempotentActionPending,completeIdempotentAction};')( {getScriptProperties:()=>scriptProperties3}, {getScriptCache:()=>scriptCache3}, ()=> '2026-12-30', value=>JSON.stringify(value), value=>String(value==null?'':value), 30*24*60*60*1000);
 const idempotencyPayload3={name:'Santri Retry',kelas:'Kelompok A',program:'Iqra'};
 const firstTransaction3=idempotencyFns3.beginIdempotentAction('santri_add','retry-create-001',idempotencyPayload3);
 if(firstTransaction3.cacheHit) throw new Error('Transaksi pembuatan pertama tidak boleh menjadi cache hit.');
+idempotencyFns3.markIdempotentActionPending(firstTransaction3);
+let pendingRetryRejected3=false; try{idempotencyFns3.beginIdempotentAction('santri_add','retry-create-001',idempotencyPayload3);}catch(e){pendingRetryRejected3=String(e.message||e).includes('belum memiliki konfirmasi akhir');}
+if(!pendingRetryRejected3) throw new Error('Retry transaksi yang masih pending harus ditolak untuk mencegah mutasi ganda.');
 idempotencyFns3.completeIdempotentAction(firstTransaction3,{success:true,id:901});
 const retryTransaction3=idempotencyFns3.beginIdempotentAction('santri_add','retry-create-001',idempotencyPayload3);
-if(!retryTransaction3.cacheHit||retryTransaction3.result.id!==901) throw new Error('Retry identik harus mengembalikan hasil pembuatan pertama tanpa membuat santri baru.');
+if(!retryTransaction3.cacheHit||retryTransaction3.result.id!==901) throw new Error('Retry identik pada transaksi completed harus mengembalikan hasil pertama.');
 let mismatchRejected3=false; try{idempotencyFns3.beginIdempotentAction('santri_add','retry-create-001',{...idempotencyPayload3,name:'Nama Berbeda'});}catch(e){mismatchRejected3=true;}
 if(!mismatchRejected3) throw new Error('Request ID yang sama dengan payload berbeda harus ditolak backend.');
+const idempotentMutations3=[
+ ['savePointsMulti','studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues)'],
+ ['saveCustomPoints','studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues)'],
+ ['savePointsBatch','studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues)'],
+ ['saveSetoranMassal','sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 9).setValues(rows)'],
+ ['saveSetoranBatch','sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 9).setValues(rows)'],
+ ['addSantri','sheet.appendRow(row)'],
+ ['addUser','sheet.appendRow(row)']
+];
+for(const [functionName,writeMarker] of idempotentMutations3) {
+ const functionStart=backend.indexOf('function '+functionName+'(');
+ const functionEnd=backend.indexOf('\nfunction ',functionStart+20);
+ const functionSource=backend.slice(functionStart,functionEnd);
+ const pendingAt=functionSource.indexOf('markIdempotentActionPending(transaction)');
+ const writeAt=functionSource.indexOf(writeMarker);
+ if(functionStart<0||pendingAt<0||writeAt<0||pendingAt>writeAt||
+    (functionSource.match(/markIdempotentActionPending\(transaction\)/g)||[]).length!==1) {
+   throw new Error(functionName+' harus menulis satu marker pending sebelum mutasi spreadsheet.');
+ }
+}
 }
 {
 const clientIdemStart4=appScript.indexOf('async function clientPayloadFingerprint(payload) {');
