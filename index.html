@@ -686,7 +686,8 @@ async function submitPoin() {
     const requestId = S.poinTab === 'aturan'
       ? await idempotencyKey('points_multi', transactionPayload)
       : await idempotencyKey('points_custom', transactionPayload);
-    const result = await api(action, ...args, requestId);
+    args.push(requestId);
+    const result = await api(action, ...args);
     if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan poin.');
     clearIdempotencyKey(actionKey);
     const selectedSet = new Set(studentIds.map(String));
