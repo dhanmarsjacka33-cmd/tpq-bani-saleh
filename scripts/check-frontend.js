@@ -482,6 +482,60 @@ if(apiMapStart<0||apiMapEnd<0||backend.slice(apiMapStart,apiMapEnd).includes('ge
   throw new Error('Helper dashboard internal tidak boleh ditambahkan ke whitelist API.');
 }
 
+
+const setoranDraftStart=appScript.indexOf('function getSetoranDraft(student) {');
+const setoranDraftEnd=appScript.indexOf('\nfunction getSetoranEligibleStudents()',setoranDraftStart);
+const setoranDraftSource=appScript.slice(setoranDraftStart,setoranDraftEnd);
+if(setoranDraftStart<0||setoranDraftEnd<0||
+   !setoranDraftSource.includes("status:''")||
+   setoranDraftSource.includes("status:validRatings.includes(last.status)?last.status:'Lancar'")) {
+  throw new Error('Draft setoran individual harus dimulai dengan Belum Dinilai, bukan menyalin Lancar dari setoran lama.');
+}
+const massalSetoranStart=appScript.indexOf('async function submitSetoran(e) {');
+const massalSetoranEnd=appScript.indexOf('\nfunction renderMainView',massalSetoranStart);
+const massalSetoranSource=appScript.slice(massalSetoranStart,massalSetoranEnd);
+if(massalSetoranStart<0||massalSetoranEnd<0||
+   !massalSetoranSource.includes("!['Lancar','Ada Koreksi','Perlu Ulang'].includes(S.setoranData.status)")||
+   !massalSetoranSource.includes("if(!result||result.success!==true)")||
+   massalSetoranSource.indexOf("if(!result||result.success!==true)")>massalSetoranSource.indexOf("clearIdempotencyKey('setoran_massal')")) {
+  throw new Error('Setoran massal harus menolak hasil kosong dan memeriksa konfirmasi server sebelum membersihkan idempotency.');
+}
+const individualBatchStart=appScript.indexOf('async function submitSetoranIndividualBatch() {');
+const individualBatchEnd=appScript.indexOf('\nfunction viewSetoran(fS)',individualBatchStart);
+const individualBatchSource=appScript.slice(individualBatchStart,individualBatchEnd);
+if(individualBatchStart<0||individualBatchEnd<0||
+   !individualBatchSource.includes("!['Lancar','Ada Koreksi','Perlu Ulang'].includes(getSetoranDraft(s).status)")||
+   !individualBatchSource.includes("if(!result||result.success!==true)")||
+   individualBatchSource.indexOf("if(!result||result.success!==true)")>individualBatchSource.indexOf("clearIdempotencyKey('setoran_individual')")) {
+  throw new Error('Setoran individual harus meminta penilaian eksplisit dan konfirmasi server.');
+}
+const individualViewStart=appScript.indexOf('function viewSetoranIndividual(fS) {');
+const individualViewEnd=appScript.indexOf('\nasync function submitSetoranIndividualBatch()',individualViewStart);
+const individualView=appScript.slice(individualViewStart,individualViewEnd);
+if(!individualView.includes('Belum dinilai')||
+   !individualView.includes('const unrated=selected.filter')||
+   !individualView.includes('invalid||unrated||S.submitting')) {
+  throw new Error('UI setoran individual harus menampilkan penilaian Belum Dinilai dan mencegah simpan jika kosong.');
+}
+const massalViewStart=appScript.indexOf('function viewSetoran(fS) {');
+const massalViewEnd=appScript.indexOf('\nfunction viewRekap()',massalViewStart);
+const massalView=appScript.slice(massalViewStart,massalViewEnd);
+if(!massalView.includes('const ayatMax = d.surah')||
+   massalView.includes('ayatOptsStart')||
+   !massalView.includes('max=')||
+   !massalView.includes('Belum dinilai')||
+   !massalView.includes("!['Lancar','Ada Koreksi','Perlu Ulang'].includes(d.status)")) {
+  throw new Error('Form massal Al-Quran tidak boleh membangun ratusan opsi ayat dan harus meminta hasil penilaian eksplisit.');
+}
+const setoranMassalStart=backend.indexOf('function saveSetoranMassal(token, data, requestId) {');
+const setoranMassalEnd=backend.indexOf('\nfunction saveSetoranBatch(',setoranMassalStart);
+const setoranMassalSource=backend.slice(setoranMassalStart,setoranMassalEnd);
+if(setoranMassalStart<0||setoranMassalEnd<0||
+   setoranMassalSource.includes("safeStr(data.status).trim()||'Lancar'")||
+   !setoranMassalSource.includes("const rating=safeStr(data.status).trim()")||
+   !setoranMassalSource.includes("'Perlu Ulang'")) {
+  throw new Error('Backend setoran massal harus menolak rating kosong dan menerima Perlu Ulang.');
+}
 if (!html.includes('S.santriProgramFilter') || !html.includes('S.santriJilidFilter') ||
     !html.includes('jenisIqra:student.jenisIqra') || !html.includes('jilidIqra:student.jilidIqra')) {
   throw new Error('Filter program/jilid dan penempatan Iqra pada form santri belum lengkap.');
