@@ -1042,7 +1042,7 @@ const reportViewStart2=appScript.indexOf('function viewRekap() {');
 const reportViewEnd2=appScript.indexOf('\nfunction viewKlasemen()',reportViewStart2);
 const reportViewSource2=appScript.slice(reportViewStart2,reportViewEnd2);
 if(!reportLoadSource2.includes('S.reportError=') || !reportViewSource2.includes('S.reportError?') || !reportViewSource2.includes('onclick="loadReportData()"')) throw new Error('Laporan harus menunjukkan error dan menyediakan coba lagi.');
-if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v23'") || !html.includes('href="./styles.css?v=22"') || !serviceWorker.includes("'./styles.css?v=22'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
+if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v23'") || !html.includes('href="./styles.css?v=23"') || !serviceWorker.includes("'./styles.css?v=23'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
 if(!css.includes('.app-error-state{')) throw new Error('Komponen error state belum mendapat style.');
 }
 
