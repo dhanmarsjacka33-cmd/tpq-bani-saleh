@@ -640,6 +640,67 @@ if(quranCandidatesScoped.length!==1||quranCandidatesScoped[0].id!==21) {
   throw new Error('Materi Al-Quran massal harus dibatasi ke program yang dipilih.');
 }
 
+const iqraSetoranStart=backend.indexOf('function validateIqraSetoranTarget_(student, tipe, subTipe, detail) {');
+const iqraSetoranEnd=backend.indexOf('\nfunction saveSetoranMassal(',iqraSetoranStart);
+if(iqraSetoranStart<0||iqraSetoranEnd<0) throw new Error('Validasi penempatan pada catatan setoran tidak tersedia.');
+const validateIqraSetoran=new Function('safeStr',backend.slice(iqraSetoranStart,iqraSetoranEnd)+'\nreturn validateIqraSetoranTarget_;')(value=>String(value==null?'':value));
+const correctIqra={name:'Santri A',program:'Iqra',jenisIqra:'Iqra Hitam',jilidIqra:'2'};
+validateIqraSetoran(correctIqra,'Bacaan','Iqra Hitam','Jilid 2, Hal 12');
+for(const invalid of [
+  [{name:'Santri B',program:'Iqra',jenisIqra:'Iqra Hijau',jilidIqra:'2'},'Bacaan','Iqra Hitam','Jilid 2, Hal 12'],
+  [{name:'Santri C',program:'Iqra',jenisIqra:'Iqra Hitam',jilidIqra:'3'},'Bacaan','Iqra Hitam','Jilid 2, Hal 12'],
+  [{name:'Santri D',program:'Tahsin',jenisIqra:'',jilidIqra:''},'Bacaan','Iqra Hitam','Jilid 2, Hal 12'],
+  [correctIqra,'Bacaan','Iqra Hitam','Jilid 3, Hal 12'],
+  [correctIqra,'Hafalan','Iqra Hitam','Jilid 2, Hal 12']
+]) {
+  let rejected=false;
+  try{validateIqraSetoran(...invalid);}catch(error){rejected=true;}
+  if(!rejected) throw new Error('Backend harus menolak buku, jilid, program, atau jenis materi Iqra yang tidak cocok.');
+}
+const massalSaveStart=backend.indexOf('function saveSetoranMassal(token, data, requestId) {');
+const massalSaveEnd=backend.indexOf('\nfunction saveSetoranBatch(',massalSaveStart);
+const massalSaveSource=backend.slice(massalSaveStart,massalSaveEnd);
+const batchSaveStart=backend.indexOf('function saveSetoranBatch(token, entries, requestId, sessionClass) {');
+const batchSaveEnd=backend.indexOf('\nfunction getSetoranHistory(',batchSaveStart);
+const batchSaveSource=backend.slice(batchSaveStart,batchSaveEnd);
+if(!massalSaveSource.includes('validateIqraSetoranTarget_(studentMap[id],tipe,subTipe,detail)')||
+   !batchSaveSource.includes('validateIqraSetoranTarget_(student,tipe,subTipe,detail)')) {
+  throw new Error('Setoran massal dan batch individual/sesi harus sama-sama memvalidasi profil Iqra dari server.');
+}
+const massalEligibilityStart=appScript.indexOf('function getSetoranMassalEligibleStudents() {');
+const massalEligibilityEnd=appScript.indexOf('\nfunction viewSetoran(fS)',massalEligibilityStart);
+if(massalEligibilityStart<0||massalEligibilityEnd<0) throw new Error('Filter kelompok Setoran massal tidak tersedia.');
+const eligibilitySource=appScript.slice(massalEligibilityStart,massalEligibilityEnd);
+const eligibilityState={
+  filterKelas:'Kelompok A',
+  students:[
+    {id:1,kelas:'Kelompok A',program:'Iqra',jenisIqra:'Iqra Hitam',jilidIqra:'2'},
+    {id:2,kelas:'Kelompok A',program:'Iqra',jenisIqra:'Iqra Hijau',jilidIqra:'2'},
+    {id:3,kelas:'Kelompok A',program:'Iqra',jenisIqra:'Iqra Hitam',jilidIqra:'3'},
+    {id:4,kelas:'Kelompok A',program:'Tahsin'},
+    {id:5,kelas:'Kelompok B',program:'Iqra',jenisIqra:'Iqra Hitam',jilidIqra:'2'}
+  ],
+  setoranData:{tipe:'Bacaan',subTipe:'Iqra Hitam',jilid:'2'}
+};
+const eligibleHelper=new Function('S','isIqraStudent','isQuranStudent',eligibilitySource+'\nreturn getSetoranMassalEligibleStudents;')(
+  eligibilityState,student=>String(student.program||'').toLowerCase()==='iqra',student=>String(student.program||'').toLowerCase()==='tahsin'
+);
+if(eligibleHelper().map(student=>student.id).join(',')!=='1') {
+  throw new Error('Pilihan Setoran Iqra Hitam Jilid 2 harus mengecualikan buku, jilid, dan kelompok yang berbeda.');
+}
+eligibilityState.setoranData.subTipe='Iqra Hijau';
+if(eligibleHelper().map(student=>student.id).join(',')!=='2') {
+  throw new Error('Mengganti jenis buku harus menghasilkan kelompok santri yang sesuai.');
+}
+eligibilityState.setoranData.subTipe='Iqra Hitam';
+eligibilityState.setoranData.jilid='3';
+if(eligibleHelper().map(student=>student.id).join(',')!=='3') {
+  throw new Error('Mengganti jilid harus menghasilkan kelompok santri yang sesuai.');
+}
+eligibilityState.setoranData={tipe:'Bacaan',subTipe:'Al-Quran',jilid:'3'};
+if(eligibleHelper().map(student=>student.id).join(',')!=='4') {
+  throw new Error('Materi Al-Quran harus membatasi pilihan ke program Al-Quran/Tahsin.');
+}
 const validatorStart = backend.indexOf('function validateIqraPlacement_(');
 const validatorEnd = backend.indexOf('\nfunction addSantri(', validatorStart);
 if (validatorStart < 0 || validatorEnd < 0) throw new Error('Validasi penempatan Iqra backend tidak ditemukan.');
