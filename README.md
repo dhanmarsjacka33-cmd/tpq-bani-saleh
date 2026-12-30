@@ -15,7 +15,7 @@ Aplikasi pengelolaan pembelajaran TPQ Bani Saleh Cicadas. GitHub Pages menyajika
 ## Alur kerja utama
 
 ### Sesi pembelajaran
-Guru membuka **Sesi**, wajib memilih satu kelas/halaqah, mengisi presensi, lalu melanjutkan ke catatan pembelajaran untuk santri yang hadir. Materi massal hanya diterapkan pada kelompok yang cocok dengan program; untuk Iqra, jenis buku dan jilid juga harus sama. Hasil penilaian terpisah dari materi dan wajib dipilih per santri. Draft presensi, materi, dan catatan disimpan lokal per akun–kelas–tanggal agar dapat dipulihkan ketika halaman ditinggalkan atau koneksi terputus.
+Guru membuka **Sesi**, wajib memilih satu kelas/halaqah, mengisi presensi, lalu mencatat hasil pembelajaran santri yang hadir. Materi umum dibagikan kepada kelompok program yang sesuai. Untuk Iqra, guru mengisi halaman satu kali; jenis buku dan jilid diambil dari penempatan masing-masing santri, sehingga satu kelompok dapat memuat level berbeda tanpa salah menyalin jilid. Detail khusus tetap dapat diedit per santri. Hasil Lancar/Koreksi/Ulangi selalu dipilih guru dan tidak pernah diisi otomatis. Draft presensi, materi, dan catatan disimpan lokal per akun–kelas–tanggal.
 
 Jenis materi terstruktur:
 - Iqra: jilid dan halaman.
@@ -41,6 +41,13 @@ Setoran dibuka dengan mode **Satu materi untuk kelompok** agar satu catatan dapa
 - Santri dapat diarsipkan/dipulihkan tanpa menghapus riwayat.
 - Admin dapat mengelola akun guru/admin dan menetapkan kelas tugas. Pembatasan kelas tetap ditegakkan di backend.
 
+## Dashboard dan administrasi
+
+- Beranda Guru menekankan pekerjaan yang perlu diselesaikan, sesi berikutnya, dan santri yang perlu ditindaklanjuti.
+- Beranda Admin memisahkan ringkasan operasional lembaga: santri aktif/nonaktif, kelompok, kehadiran hari ini, distribusi program/Iqra, dan kualitas kelengkapan profil.
+- Ringkasan admin hanya diberikan oleh backend kepada peran admin; roster guru tetap dibatasi pada kelas tugas dan tidak menerima data wali.
+- Edit profil dan akun memvalidasi seluruh input sebelum menulis. Kolom yang berdekatan digabung menjadi satu operasi `setValues` untuk mengurangi pemanggilan Spreadsheet service.
+
 ## Prinsip tampilan dan pengalaman guru
 
 Antarmuka memakai pola aplikasi kelas yang mudah dipindai: identitas kelas jelas, daftar santri mudah ditemukan, satu tindakan utama menonjol, dan detail lanjutan hanya dibuka saat diperlukan. ClassDojo menjadi referensi pendekatan pengelolaan kelas dan penghematan langkah guru, bukan salinan merek atau aset.
@@ -48,7 +55,7 @@ Antarmuka memakai pola aplikasi kelas yang mudah dipindai: identitas kelas jelas
 ## Kecepatan dan keamanan
 
 - Tailwind Play CDN runtime dihapus; utilitas CSS dipaketkan lokal di `styles.css`.
-- Service worker mem-cache `styles.css` bersama app shell (cache v10), sehingga perangkat menerima sistem tampilan terbaru setelah pembaruan.
+- Service worker mem-cache stylesheet `styles.css?v=20` bersama app shell `tpq-bani-saleh-v20`; versi dinaikkan setiap kali aset shell berubah.
 - Navigasi utama guru menampilkan Beranda, Sesi, Progres, Poin, dan Laporan; Poin dapat dibuka langsung dari menu bawah serta dari pintasan beranda.
 - Ikon navigasi memakai ikon garis yang konsisten, hierarki kartu diringkas, dan tombol utama dibuat lebih jelas pada layar HP.
 - Pencarian hanya memperbarui konten utama; header, filter kelas, dan navigasi tidak dibangun ulang saat mengetik.
@@ -72,7 +79,7 @@ Jalankan:
 node scripts/check-frontend.js
 ```
 
-Source backend `Code.gs` tersedia di repository tanpa ID spreadsheet. Uji runtime Apps Script dan spreadsheet produksi tetap harus dilakukan di project GAS yang digunakan aplikasi.
+Source backend `Code.gs` tersedia di repository tanpa ID spreadsheet. Perubahan pada branch ini sudah diperiksa sintaks dan diuji dengan fixture JavaScript untuk logika murni, tetapi belum dijalankan terhadap Apps Script/Google Sheets produksi. Deployment GAS tetap perlu diuji pada salinan spreadsheet.
 
 ## Penerapan
 
@@ -93,7 +100,7 @@ PWA hanya menyimpan kerangka aplikasi. Login, data, dan penyimpanan tetap memerl
 - Halaqah/kelas tetap menjadi kelompok formal dan dasar pembatasan akses guru. Program belajar dan level Iqra merupakan atribut terpisah.
 - Sheet `SANTRI` memakai tiga kolom tambahan: `Jenis_Iqra`, `Jilid_Iqra`, dan `Halaman_Iqra`. Backend menambahkannya di ujung sheet bila belum ada, tanpa mengganti kolom atau riwayat lama.
 - Standarkan kolom Program menjadi `Iqra` untuk pengelompokan Iqra. Program lain seperti Tahsin dan Tahfidz tidak diklasifikasikan dari nama kelas.
-- Daftar santri menyediakan filter Program, jenis buku, Jilid 1–6, serta kelompok cepat termasuk data yang belum diatur. Dashboard menampilkan distribusi Iqra dalam lingkup kelas yang sedang dipilih.
+- Daftar santri menyediakan filter Program, jenis buku, Jilid 1–6, serta kelompok cepat termasuk data yang belum diatur. Dashboard Admin menampilkan distribusi Iqra dan kualitas data seluruh lembaga; dashboard Guru tetap mengikuti lingkup kelas tugasnya.
 - Kenaikan jilid tidak dilakukan otomatis. Admin memperbarui penempatan setelah menerima keputusan/penilaian guru.
 - Status Aktif/Nonaktif tetap menggunakan mekanisme arsip dan pemulihan yang ada. Nonaktif tidak masuk roster sesi dan tidak dapat login; riwayat belajar tetap tersimpan dan ID tetap sama saat diaktifkan kembali.
 
@@ -160,3 +167,25 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 - Beranda menonjolkan tindakan utama dan tindak lanjut guru, bukan papan peringkat atau angka yang tidak membantu keputusan belajar.
 - Ukuran target sentuh, fokus keyboard, kontras tema gelap, dan tata letak layar kecil diperjelas.
 - Perubahan ini hanya pada lapisan presentasi; endpoint GAS, model data, dan riwayat santri tidak diubah.
+
+
+## Integritas materi setoran Iqra (Desember 2026)
+
+- Pada Setoran massal, daftar santri dibatasi berdasarkan Program Iqra, jenis buku, dan jilid yang dipilih. Pilihan yang tidak terlihat karena pencarian tetap dapat disimpan selama masih cocok dengan kelas dan materi aktif.
+- Pada Setoran individual, jenis buku dan jilid Iqra berasal dari profil santri; guru cukup mengisi detail halaman. Penempatan yang belum lengkap ditandai dan tidak dapat disimpan sebagai setoran Iqra.
+- Backend memvalidasi jenis buku dan jilid terhadap profil SANTRI pada endpoint Setoran massal maupun batch. Validasi ini tidak mengubah format log, sheet, atau ID santri.
+- Semua mode Setoran dimulai dengan status **Belum dinilai**. Setiap santri harus memiliki hasil eksplisit Lancar, Ada Koreksi, atau Perlu Ulang sebelum disimpan.
+- PWA shell diperbarui ke tpq-bani-saleh-v21 agar frontend dan stylesheet berversi tetap sinkron.
+
+## Keamanan retry transaksi dan status operasional (Desember 2026)
+
+- Simpan presensi memeriksa success: true dari server sebelum menampilkan konfirmasi berhasil. Presensi bersifat upsert per tanggal–santri sehingga retry tidak menambah baris kehadiran baru.
+- Penyimpanan Poin dan Setoran tetap memakai request ID idempotensi; kunci baru dibersihkan hanya setelah server mengonfirmasi keberhasilan.
+- Pembuatan santri dan akun sekarang juga memakai request ID idempotensi di backend. Retry payload identik mengembalikan ID hasil pertama, bukan membuat baris baru.
+- Browser menghitung fingerprint payload transaksi menggunakan Web Crypto SHA-256. localStorage hanya menyimpan request ID dan hash, bukan JSON berisi PIN/password. Fingerprint versi lama yang masih berupa JSON dimigrasikan ketika request identik dicoba ulang.
+- Respons idempotensi pembuatan santri hanya menyimpan status dan ID di Script Properties. PIN sementara hanya dikirim pada respons pertama. Bila respons pertama hilang dan retry memakai hasil cache, aplikasi membuka Edit Profil agar admin dapat menetapkan PIN baru.
+- Direktori, akun, dan laporan kini memiliki indikator loading/error serta aksi coba lagi; mutasi mengunci tombol terkait dan menunggu konfirmasi server.
+
+- Sebelum setiap penulisan Poin/Setoran/pembuatan, backend menyimpan penanda `pending`; setelah semua penulisan berhasil penanda berubah menjadi `completed`.
+- Retry terhadap transaksi `pending` ditolak untuk mencegah transaksi ganda. Penanda pending tidak dihapus otomatis oleh housekeeping TTL, karena hasil mutasi yang belum pasti harus direkonsiliasi dahulu.
+- Bila muncul pesan transaksi belum memiliki konfirmasi akhir, jangan menekan simpan berulang. Admin perlu memeriksa log/roster terkait dan meminta bantuan pengelola Apps Script untuk rekonsiliasi sebelum penanda transaksi dibersihkan.

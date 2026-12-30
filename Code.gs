@@ -47,8 +47,8 @@ function configureSpreadsheetIdFromActive() {
 const SESSION_TTL_SECONDS = 2592000; // 30 hari
 const LOCK_TIMEOUT_MS = 15000;
 const CACHE_TTL_SECONDS = 300;
-const INITIAL_DATA_CACHE_KEY = 'initial_data_v3';
-const DASHBOARD_CACHE_KEY = 'dashboard_data_v1';
+const INITIAL_DATA_CACHE_KEY = 'initial_data_v4';
+const DASHBOARD_CACHE_KEY = 'dashboard_data_v2';
 const DASHBOARD_CACHE_TTL = 90;
 const DASHBOARD_SCOPE_INDEX_KEY = 'dashboard_scope_cache_keys_v1';
 const ATTENDANCE_DATE_CACHE_INDEX_KEY = 'attendance_date_cache_keys_v1';
@@ -380,6 +380,7 @@ function beginIdempotentAction(action, requestId, payload) {
       if (!key.startsWith('txn_')) return;
       try {
         const record = JSON.parse(all[key]);
+        if (record.state === 'pending') return;
         if (!record.ts || record.ts < cutoff) props.deleteProperty(key);
       } catch (e) { props.deleteProperty(key); }
     });
@@ -391,18 +392,28 @@ function beginIdempotentAction(action, requestId, payload) {
   if (stored) {
     let record;
     try { record = JSON.parse(stored); } catch (e) { throw new Error('Catatan transaksi sebelumnya tidak dapat dibaca. Hubungi admin.'); }
-    if (record.ts && Date.now() - record.ts > IDEMPOTENCY_TTL_MS) {
+    if (record.state !== 'pending' && record.ts && Date.now() - record.ts > IDEMPOTENCY_TTL_MS) {
       props.deleteProperty(propertyKey);
     } else {
       if (record.fingerprint !== fingerprint) throw new Error('ID transaksi ini pernah dipakai untuk data berbeda. Periksa riwayat sebelum mengirim ulang.');
+      if (record.state === 'pending') throw new Error('Transaksi sebelumnya belum memiliki konfirmasi akhir. Jangan kirim ulang dahulu. Periksa riwayat pada menu terkait atau hubungi admin untuk rekonsiliasi.');
       return { enabled: true, cacheHit: true, result: record.result };
     }
   }
   return { enabled: true, cacheHit: false, propertyKey, fingerprint };
 }
+function markIdempotentActionPending(transaction) {
+  if (!transaction || !transaction.enabled || transaction.cacheHit) return;
+  PropertiesService.getScriptProperties().setProperty(transaction.propertyKey, JSON.stringify({
+    fingerprint: transaction.fingerprint, state: 'pending', ts: Date.now()
+  }));
+}
+
 function completeIdempotentAction(transaction, result) {
   if (!transaction || !transaction.enabled || transaction.cacheHit) return;
-  PropertiesService.getScriptProperties().setProperty(transaction.propertyKey, JSON.stringify({ fingerprint: transaction.fingerprint, result, ts: Date.now() }));
+  PropertiesService.getScriptProperties().setProperty(transaction.propertyKey, JSON.stringify({
+    fingerprint: transaction.fingerprint, state: 'completed', result, ts: Date.now()
+  }));
 }
 
 function formatDateKey(d) { return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
@@ -500,6 +511,44 @@ function loginSantri(id, pin) {
 }
 function logoutUser(token) { destroySession(token); return {success:true}; }
 
+function buildAdminRosterSummary_(allStudents) {
+  const active = (allStudents || []).filter(student => safeStr(student.status).trim().toLowerCase() !== 'nonaktif');
+  const classes = {};
+  const programs = {};
+  const iqra = {};
+  let withoutClass = 0;
+  let withoutProgram = 0;
+  let incompleteIqra = 0;
+
+  active.forEach(student => {
+    const className = safeStr(student.kelas).trim();
+    const program = safeStr(student.program).trim();
+    const programKey = program || 'Belum diatur';
+    programs[programKey] = (programs[programKey] || 0) + 1;
+    if (className) classes[className.toLowerCase()] = className;
+    else withoutClass++;
+
+    if (!program) withoutProgram++;
+    if (program.toLowerCase() === 'iqra') {
+      const book = safeStr(student.jenisIqra).trim();
+      const level = safeStr(student.jilidIqra).trim();
+      if (!book || !/^[1-6]$/.test(level)) incompleteIqra++;
+      const key = (book || 'Belum ditempatkan') + '|' + (level || '—');
+      if (!iqra[key]) iqra[key] = { jenisIqra: book || 'Belum ditempatkan', jilid: level || '—', jumlah: 0 };
+      iqra[key].jumlah++;
+    }
+  });
+
+  return {
+    totalAktif: active.length,
+    totalNonaktif: (allStudents || []).length - active.length,
+    totalKelompok: Object.keys(classes).length,
+    distribusiProgram: Object.keys(programs).map(program => ({ program, jumlah: programs[program] })).sort((a,b) => b.jumlah - a.jumlah || a.program.localeCompare(b.program, 'id')),
+    distribusiIqra: Object.values(iqra).sort((a,b) => a.jenisIqra.localeCompare(b.jenisIqra, 'id') || String(a.jilid).localeCompare(String(b.jilid), 'id', { numeric: true })),
+    kualitasData: { tanpaKelas: withoutClass, tanpaProgram: withoutProgram, iqraBelumLengkap: incompleteIqra }
+  };
+}
+
 function getInitialData(token) {
   const session = verifyStaffSession(token);
   ensureAppSchema();
@@ -508,7 +557,8 @@ function getInitialData(token) {
   let base;
   if (cached) base = JSON.parse(cached);
   else {
-    const students = getActiveStudentRecords();
+    const allStudents = getAllStudentRecords();
+    const students = allStudents.filter(student => safeStr(student.status).trim().toLowerCase() !== 'nonaktif');
     const studentIds = {};
     students.forEach(student => studentIds[student.id] = true);
     const logSheet = getSheetOrThrow('LOG_SETORAN');
@@ -529,7 +579,7 @@ function getInitialData(token) {
       if (!rd[i][0]) continue;
       rules.push({ id: safeInt(rd[i][0]), name: safeStr(rd[i][1]), points: safeInt(rd[i][2]), type: safeStr(rd[i][3]) || 'positive', isMultiplier: rd[i][4] === true || rd[i][4] === 'TRUE' });
     }
-    base = { students, pointRules: rules };
+    base = { students, pointRules: rules, adminOverview: buildAdminRosterSummary_(allStudents) };
     try { cache.put(INITIAL_DATA_CACHE_KEY, JSON.stringify(base), CACHE_TTL_SECONDS); } catch (e) {}
   }
   if (session.role === 'admin') return base;
@@ -545,22 +595,24 @@ function getInitialData(token) {
 
 function getDashboardData(token) {
   const session = verifyStaffSession(token);
+  return getDashboardData_(session, token, null);
+}
+
+function getDashboardData_(session, token, initialData) {
   const cache = CacheService.getScriptCache();
   const cacheKey = getDashboardScopeCacheKey_(session);
   const cached = cache.get(cacheKey);
   if (cached) return JSON.parse(cached);
 
+  const initial = initialData || getInitialData(token);
+  const students = initial.students || [];
   const dateKey = formatDateKey(new Date());
-  const students = getInitialData(token).students;
   const attendanceSheet=getSheetOrThrow('LOG_KEHADIRAN');
-  const attendanceLastRow=attendanceSheet.getLastRow();
-  const log=attendanceLastRow>1?attendanceSheet.getRange(2,1,attendanceLastRow-1,8).getValues():[];
+  const log=readAttendanceRowsForDate_(attendanceSheet,dateKey,3,4);
   const latest = {};
   for (let i = 0; i < log.length; i++) {
-    const key = sessionDateKey(log[i][1], log[i][0]);
-    if (key !== dateKey) continue;
-    const id = safeInt(log[i][2]);
-    if (id) latest[id] = safeStr(log[i][5]); // Baris terakhir menjadi status yang berlaku.
+    const id = safeInt(log[i][0]);
+    if (id) latest[id] = safeStr(log[i][3]);
   }
 
   const counts = { Hadir: 0, Sakit: 0, Izin: 0, Alfa: 0, Belum: 0 };
@@ -580,7 +632,6 @@ function getDashboardData(token) {
     else if (status === 'Alfa') kelasBreakdown[kelas].alfa++;
     else kelasBreakdown[kelas].belum++;
   });
-  const top5 = students.slice().sort((a,b) => b.points - a.points).slice(0,5);
   const result = {
     totalSantri: students.length,
     totalHadir: counts.Hadir,
@@ -591,9 +642,9 @@ function getDashboardData(token) {
     statusCounts: counts,
     belumHadir,
     belumDicatat: belumHadir,
-    top5: top5.map(student => ({ id: student.id, name: student.name, points: student.points, kelas: student.kelas })),
     breakdown: Object.values(kelasBreakdown).sort((a,b) => a.kelas.localeCompare(b.kelas, 'id', { sensitivity: 'base' }))
   };
+  if (session.role === 'admin') result.adminOverview = initial.adminOverview || null;
 
   try {
     cache.put(cacheKey, JSON.stringify(result), DASHBOARD_CACHE_TTL);
@@ -604,10 +655,11 @@ function getDashboardData(token) {
   return result;
 }
 
+
 function getHomeData(token) {
-  verifyStaffSession(token);
   const initial = getInitialData(token);
-  const dashboard = getDashboardData(token);
+  const session = verifyStaffSession(token);
+  const dashboard = getDashboardData_(session, token, initial);
   return { initial, dashboard };
 }
 
@@ -753,6 +805,30 @@ function getAttendanceGuru(token) {
   }
 }
 
+function readAttendanceRowsForDate_(sheet, dateKey, dataStartColumn, dataWidth) {
+  const lastRow=sheet.getLastRow();
+  if(lastRow<=1) return [];
+  // Read only timestamp + date columns so legacy rows with an empty/invalid date
+  // can still be matched using the original Waktu timestamp.
+  const dateValues=sheet.getRange(2,1,lastRow-1,2).getValues();
+  const matchingRows=[];
+  for(let i=0;i<dateValues.length;i++) {
+    const key=sessionDateKey(dateValues[i][1],dateValues[i][0]);
+    if(key===dateKey) matchingRows.push(i+2);
+  }
+  const result=[];
+  let index=0;
+  while(index<matchingRows.length) {
+    const startRow=matchingRows[index];
+    let next=index+1;
+    while(next<matchingRows.length&&matchingRows[next]===matchingRows[next-1]+1) next++;
+    const block=sheet.getRange(startRow,dataStartColumn,next-index,dataWidth).getValues();
+    block.forEach(row=>result.push(row));
+    index=next;
+  }
+  return result;
+}
+
 function getAttendanceByDate(token, tanggal) {
   const session = verifyStaffSession(token);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(tanggal || ''))) throw new Error('Tanggal presensi tidak valid.');
@@ -764,16 +840,12 @@ function getAttendanceByDate(token, tanggal) {
   }
   const allowedStudents = getInitialData(token).students.reduce((map, student) => { map[student.id] = true; return map; }, {});
   const sheet=getSheetOrThrow('LOG_KEHADIRAN');
-  const lastRow=sheet.getLastRow();
-  const data=lastRow>1?sheet.getRange(2,2,lastRow-1,6).getValues():[];
+  const data=readAttendanceRowsForDate_(sheet,tanggal,3,5);
   const latest = {};
   for (let i = 0; i < data.length; i++) {
-    const rawDate = data[i][0];
-    const dateKey = rawDate instanceof Date ? formatDateKey(rawDate) : String(rawDate).slice(0, 10);
-    if (dateKey !== tanggal) continue;
-    const studentId = safeInt(data[i][1]);
+    const studentId = safeInt(data[i][0]);
     if (!studentId || !allowedStudents[studentId]) continue;
-    latest[studentId] = { studentId, status: safeStr(data[i][4]), keterangan: safeStr(data[i][5]) };
+    latest[studentId] = { studentId, status: safeStr(data[i][3]), keterangan: safeStr(data[i][4]) };
   }
   const result=Object.values(latest);
   try {
@@ -907,6 +979,7 @@ function savePointsMulti(token, studentIds, rulesList, requestId) {
       });
     }
     if (!updated) throw new Error('Santri yang dipilih tidak ditemukan.');
+    markIdempotentActionPending(transaction);
     studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues);
     if (logs.length) logSheet.getRange(logSheet.getLastRow() + 1, 1, logs.length, 5).setValues(logs);
     invalidateStudentDashboardCache_();
@@ -948,6 +1021,7 @@ function saveCustomPoints(token, ids, amt, note, requestId) {
       updated++;
     }
     if (!updated) throw new Error('Santri yang dipilih tidak ditemukan.');
+    markIdempotentActionPending(transaction);
     studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues);
     logSheet.getRange(logSheet.getLastRow() + 1, 1, logs.length, 5).setValues(logs);
     invalidateStudentDashboardCache_();
@@ -987,13 +1061,31 @@ function savePointsBatch(token, entries, requestId) {
       if (!Number.isInteger(points) || !activity) throw new Error('Aktivitas dan nilai poin harus diisi dengan benar.');
       pointValues[student.row - 2][0] += points;
       logs.push([now, id, student.name, activity, points]);
-    });    studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues);
+    });
+    markIdempotentActionPending(transaction);
+    studentSheet.getRange(2, 3, pointValues.length, 1).setValues(pointValues);
     logSheet.getRange(logSheet.getLastRow() + 1, 1, logs.length, 5).setValues(logs);
     invalidateCache();
     const result = { success: true, jumlah: logs.length };
     completeIdempotentAction(transaction, result);
     return result;
   });
+}
+
+function validateIqraSetoranTarget_(student, tipe, subTipe, detail) {
+  const book = safeStr(subTipe).trim();
+  if (!/^Iqra\s+(Hitam|Hijau)$/i.test(book)) return true;
+  if (safeStr(tipe).trim() !== 'Bacaan') throw new Error('Materi Iqra harus dicatat sebagai Bacaan.');
+  const program = safeStr(student && student.program).trim().toLowerCase();
+  if (!program.includes('iqra')) throw new Error('Materi Iqra hanya dapat dicatat kepada santri berprogram Iqra.');
+  if (safeStr(student && student.jenisIqra).trim().toLowerCase() !== book.toLowerCase()) {
+    throw new Error('Jenis buku tidak sesuai dengan penempatan santri: ' + safeStr(student && student.name) + '.');
+  }
+  const match = safeStr(detail).trim().match(/^Jilid\s*([1-6])\s*,\s*Hal(?:aman)?\.?\s*(\d+)$/i);
+  if (!match || Number(match[1]) !== Number(student && student.jilidIqra) || Number(match[2]) < 1) {
+    throw new Error('Jilid atau halaman pada detail setoran tidak sesuai dengan penempatan santri: ' + safeStr(student && student.name) + '.');
+  }
+  return true;
 }
 
 function saveSetoranMassal(token, data, requestId) {
@@ -1006,20 +1098,35 @@ function saveSetoranMassal(token, data, requestId) {
     const transaction = beginIdempotentAction('setoran_massal', requestId, { ...data, tanggal });
     if (transaction.cacheHit) return transaction.result;
     const sheet = getSheetOrThrow('LOG_SETORAN');
-    const studentData = getSheetOrThrow('SANTRI').getDataRange().getValues();
-    const statusCol = getHeaderIndexFromData_(studentData, getSheetOrThrow('SANTRI'), 'Status');
+    const studentSheet = getSheetOrThrow('SANTRI');
+    const studentCols = santriColumns();
+    const studentData = studentSheet.getDataRange().getValues();
     const names = {}, studentMap = {};
     for (let i = 1; i < studentData.length; i++) {
       const id = safeInt(studentData[i][0]);
-      const status = safeStr(studentData[i][statusCol]).trim().toLowerCase();
-      if (id && (!status || status === 'aktif')) { names[id] = safeStr(studentData[i][1]); studentMap[id] = { kelas: safeStr(studentData[i][5]) }; }
+      const status = safeStr(studentData[i][studentCols.status - 1]).trim().toLowerCase();
+      if (id && (!status || status === 'aktif')) {
+        names[id] = safeStr(studentData[i][1]);
+        studentMap[id] = {
+          name: names[id],
+          kelas: safeStr(studentData[i][5]),
+          program: safeStr(studentData[i][studentCols.program - 1]),
+          jenisIqra: safeStr(studentData[i][studentCols.iqraType - 1]),
+          jilidIqra: safeStr(studentData[i][studentCols.iqraLevel - 1])
+        };
+      }
     }
     const ids = [...new Set(data.studentIds.map(safeInt).filter(Boolean))];
     assertStudentIdsAccess(session, studentMap, ids);
-    const rating=safeStr(data.status).trim()||'Lancar';
-    if(!['Lancar','Ada Koreksi','Perlu Ulang','Tidak Lancar'].includes(rating)) throw new Error('Hasil penilaian setoran tidak valid.');
-    const rows = ids.map(id => [new Date(), id, names[id], safeStr(data.tipe), safeStr(data.subTipe), safeStr(data.detail), rating, safeStr(data.catatan), tanggal]);
+    const tipe=safeStr(data.tipe).trim();
+    const subTipe=safeStr(data.subTipe).trim();
+    const detail=safeStr(data.detail).trim();
+    ids.forEach(id=>validateIqraSetoranTarget_(studentMap[id],tipe,subTipe,detail));
+    const rating=safeStr(data.status).trim();
+    if(!['Lancar','Ada Koreksi','Perlu Ulang','Tidak Lancar'].includes(rating)) throw new Error('Hasil penilaian setoran wajib dipilih: Lancar, Ada Koreksi, atau Perlu Ulang.');
+    const rows = ids.map(id => [new Date(), id, names[id], tipe, subTipe, detail, rating, safeStr(data.catatan), tanggal]);
     if (!rows.length) throw new Error('Santri yang dipilih tidak ditemukan.');
+    markIdempotentActionPending(transaction);
     sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 9).setValues(rows);
     invalidateStudentDashboardCache_();
     const result = { success: true, jumlah: rows.length, tanggal };
@@ -1038,13 +1145,20 @@ function saveSetoranBatch(token, entries, requestId, sessionClass) {
     const transaction = beginIdempotentAction('setoran_batch', requestId, {entries, sessionClass:expectedClass});
     if (transaction.cacheHit) return transaction.result;
     const sheet = getSheetOrThrow('LOG_SETORAN');
-    const studentData = getSheetOrThrow('SANTRI').getDataRange().getValues();
-    const statusCol = getHeaderIndexFromData_(studentData, getSheetOrThrow('SANTRI'), 'Status');
+    const studentSheet = getSheetOrThrow('SANTRI');
+    const studentCols = santriColumns();
+    const studentData = studentSheet.getDataRange().getValues();
     const studentMap = {};
     for (let i = 1; i < studentData.length; i++) {
       const id = safeInt(studentData[i][0]);
-      const status = safeStr(studentData[i][statusCol]).trim().toLowerCase();
-      if (id && (!status || status === 'aktif')) studentMap[id] = { name: safeStr(studentData[i][1]), kelas: safeStr(studentData[i][5]) };
+      const status = safeStr(studentData[i][studentCols.status - 1]).trim().toLowerCase();
+      if (id && (!status || status === 'aktif')) studentMap[id] = {
+        name: safeStr(studentData[i][1]),
+        kelas: safeStr(studentData[i][5]),
+        program: safeStr(studentData[i][studentCols.program - 1]),
+        jenisIqra: safeStr(studentData[i][studentCols.iqraType - 1]),
+        jilidIqra: safeStr(studentData[i][studentCols.iqraLevel - 1])
+      };
     }
     const seen = {};
     const rows = entries.map(entry => {
@@ -1061,10 +1175,12 @@ function saveSetoranBatch(token, entries, requestId, sessionClass) {
       const tanggal = safeStr(entry.tanggal).trim() || formatDateKey(new Date());
       if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw new Error('Tanggal kegiatan tidak valid.');
       if (!tipe || !subTipe || !detail) throw new Error('Jenis, materi, dan detail setiap setoran wajib diisi.');
+      validateIqraSetoranTarget_(student,tipe,subTipe,detail);
       const rating=safeStr(entry.status).trim();
       if (!['Lancar','Ada Koreksi','Perlu Ulang'].includes(rating)) throw new Error('Hasil penilaian setiap santri wajib dipilih.');
       return [new Date(), id, student.name, tipe, subTipe, detail, rating, safeStr(entry.catatan), tanggal];
     });
+    markIdempotentActionPending(transaction);
     sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 9).setValues(rows);
     invalidateStudentDashboardCache_();
     const result = { success: true, jumlah: rows.length };
@@ -1263,7 +1379,7 @@ function normalizeStudentProgram_(value) {
   return 'Lainnya';
 }
 
-function addSantri(token, p) {
+function addSantri(token, p, requestId) {
   verifySession(token, 'admin');
   if (!p || !safeStr(p.name).trim() || !safeStr(p.kelas).trim()) throw new Error('Nama dan kelas santri wajib diisi.');
   return withLock(() => {
@@ -1274,8 +1390,19 @@ function addSantri(token, p) {
     const jilidIqra = safeStr(p.jilidIqra).trim();
     const halamanIqra = safeStr(p.halamanIqra).trim();
     validateIqraPlacement_(program, jenisIqra, jilidIqra, halamanIqra);
+    const transactionPayload = {
+      name: safeStr(p.name).trim(), kelas: safeStr(p.kelas).trim(),
+      badge: safeStr(p.badge) || 'Berkembang', pin: safeStr(p.pin).trim(),
+      program, jenisIqra, jilidIqra, halamanIqra,
+      jenisKelamin: safeStr(p.jenisKelamin).trim(),
+      tanggalLahir: safeStr(p.tanggalLahir).trim(),
+      namaWali: safeStr(p.namaWali).trim(),
+      whatsappWali: safeStr(p.whatsappWali).trim()
+    };
+    const transaction = beginIdempotentAction('santri_add', requestId, transactionPayload);
+    if (transaction.cacheHit) return transaction.result;
     const id = getNextId(sheet);
-    const pin = safeStr(p.pin).trim() || generateRandomPin();
+    const pin = transactionPayload.pin || generateRandomPin();
     const salt = Utilities.getUuid();
     const storedPin = 'sha256p$' + salt + '$' + secretHash(pin, salt);
     const row = new Array(sheet.getLastColumn()).fill('');
@@ -1289,49 +1416,77 @@ function addSantri(token, p) {
     row[cols.birthDate - 1] = safeStr(p.tanggalLahir).trim();
     row[cols.guardianName - 1] = safeStr(p.namaWali).trim();
     row[cols.guardianPhone - 1] = safeStr(p.whatsappWali).trim();
+    markIdempotentActionPending(transaction);
     sheet.appendRow(row);
     invalidateCache();
-    return { success: true, id, pin };
+    const result = { success: true, id, pin };
+    completeIdempotentAction(transaction, { success: true, id });
+    return result;
   });
 }
+function writeRowUpdates_(sheet, rowNumber, updates, existingRow, existingFormulas) {
+  const columns = Object.keys(updates).map(Number).filter(column => Number.isInteger(column) && column > 0).sort((a,b) => a-b);
+  if (!columns.length) return 0;
+  const startColumn = columns[0];
+  const endColumn = columns[columns.length - 1];
+  const values = Array.from({length:endColumn-startColumn+1}, (_,offset) => {
+    const sourceIndex = startColumn + offset - 1;
+    const formula = Array.isArray(existingFormulas) ? safeStr(existingFormulas[sourceIndex]).trim() : '';
+    if (formula) return formula;
+    const existing = Array.isArray(existingRow) ? existingRow[sourceIndex] : '';
+    return existing === undefined ? '' : existing;
+  });
+  columns.forEach(column => { values[column-startColumn] = updates[column]; });
+  sheet.getRange(rowNumber, startColumn, 1, values.length).setValues([values]);
+  return 1;
+}
+
 function updateSantri(token, id, p) {
   verifySession(token, 'admin');
+  const payload = p && typeof p === 'object' ? p : {};
   return withLock(() => {
     const sheet = getSheetOrThrow('SANTRI');
-    const data = sheet.getDataRange().getValues();
+    const dataRange = sheet.getDataRange();
+    const data = dataRange.getValues();
+    const formulas = dataRange.getFormulas();
     for (let i = 1; i < data.length; i++) {
       if (safeInt(data[i][0]) !== safeInt(id)) continue;
       const cols = santriColumns();
-      const nextProgram = p.program !== undefined ? normalizeStudentProgram_(p.program) : safeStr(data[i][cols.program - 1]);
-      const nextBook = p.jenisIqra !== undefined ? safeStr(p.jenisIqra).trim() : safeStr(data[i][cols.iqraType - 1]);
-      const nextLevel = p.jilidIqra !== undefined ? safeStr(p.jilidIqra).trim() : safeStr(data[i][cols.iqraLevel - 1]);
-      const nextPage = p.halamanIqra !== undefined ? safeStr(p.halamanIqra).trim() : safeStr(data[i][cols.iqraPage - 1]);
+      const nextProgram = payload.program !== undefined ? normalizeStudentProgram_(payload.program) : safeStr(data[i][cols.program - 1]);
+      const nextBook = payload.jenisIqra !== undefined ? safeStr(payload.jenisIqra).trim() : safeStr(data[i][cols.iqraType - 1]);
+      const nextLevel = payload.jilidIqra !== undefined ? safeStr(payload.jilidIqra).trim() : safeStr(data[i][cols.iqraLevel - 1]);
+      const nextPage = payload.halamanIqra !== undefined ? safeStr(payload.halamanIqra).trim() : safeStr(data[i][cols.iqraPage - 1]);
+      const birthDate = payload.tanggalLahir !== undefined ? safeStr(payload.tanggalLahir).trim() : null;
+
+      // Validate the complete payload before making the first spreadsheet write.
       validateIqraPlacement_(nextProgram, nextBook, nextLevel, nextPage);
-      if (p.name !== undefined) sheet.getRange(i + 1, 2).setValue(safeStr(p.name).trim());
-      if (p.badge !== undefined) sheet.getRange(i + 1, 4).setValue(p.badge);
-      if (p.pin !== undefined && safeStr(p.pin).trim()) {
+      if (birthDate && !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) throw new Error('Tanggal lahir tidak valid.');
+
+      const updates = {};
+      if (payload.name !== undefined) updates[2] = safeStr(payload.name).trim();
+      if (payload.badge !== undefined) updates[4] = payload.badge;
+      if (payload.pin !== undefined && safeStr(payload.pin).trim()) {
         const salt = Utilities.getUuid();
-        sheet.getRange(i + 1, 5).setValue('sha256p$' + salt + '$' + secretHash(p.pin, salt));
+        updates[5] = 'sha256p$' + salt + '$' + secretHash(payload.pin, salt);
       }
-      if (p.kelas !== undefined) sheet.getRange(i + 1, 6).setValue(safeStr(p.kelas).trim());
-      if (p.program !== undefined) sheet.getRange(i + 1, cols.program).setValue(nextProgram);
-      if (p.jenisIqra !== undefined) sheet.getRange(i + 1, cols.iqraType).setValue(nextBook);
-      if (p.jilidIqra !== undefined) sheet.getRange(i + 1, cols.iqraLevel).setValue(nextLevel);
-      if (p.halamanIqra !== undefined) sheet.getRange(i + 1, cols.iqraPage).setValue(nextPage);
-      if (p.jenisKelamin !== undefined) sheet.getRange(i + 1, cols.gender).setValue(safeStr(p.jenisKelamin).trim());
-      if (p.tanggalLahir !== undefined) {
-        const birthDate = safeStr(p.tanggalLahir).trim();
-        if (birthDate && !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) throw new Error('Tanggal lahir tidak valid.');
-        sheet.getRange(i + 1, cols.birthDate).setValue(birthDate);
-      }
-      if (p.namaWali !== undefined) sheet.getRange(i + 1, cols.guardianName).setValue(safeStr(p.namaWali).trim());
-      if (p.whatsappWali !== undefined) sheet.getRange(i + 1, cols.guardianPhone).setValue(safeStr(p.whatsappWali).trim());
+      if (payload.kelas !== undefined) updates[6] = safeStr(payload.kelas).trim();
+      if (payload.program !== undefined) updates[cols.program] = nextProgram;
+      if (payload.jenisIqra !== undefined) updates[cols.iqraType] = nextBook;
+      if (payload.jilidIqra !== undefined) updates[cols.iqraLevel] = nextLevel;
+      if (payload.halamanIqra !== undefined) updates[cols.iqraPage] = nextPage;
+      if (payload.jenisKelamin !== undefined) updates[cols.gender] = safeStr(payload.jenisKelamin).trim();
+      if (payload.tanggalLahir !== undefined) updates[cols.birthDate] = birthDate;
+      if (payload.namaWali !== undefined) updates[cols.guardianName] = safeStr(payload.namaWali).trim();
+      if (payload.whatsappWali !== undefined) updates[cols.guardianPhone] = safeStr(payload.whatsappWali).trim();
+
+      writeRowUpdates_(sheet, i + 1, updates, data[i], formulas[i]);
       invalidateCache();
-      return { success: true };
+      return { success: true, updatedFields: Object.keys(updates).length };
     }
     throw new Error('Santri tidak ditemukan.');
   });
 }
+
 function deleteSantri(token, id) {
   verifySession(token, 'admin');
   throw new Error('Penghapusan permanen dinonaktifkan. Gunakan archiveSantri agar riwayat belajar tetap tersimpan.');
@@ -1341,37 +1496,47 @@ function archiveSantri(token, id, alasan, tanggal) {
   return withLock(() => {
     const sheet = getSheetOrThrow('SANTRI');
     const cols = santriColumns();
-    const data = sheet.getDataRange().getValues();
+    const dataRange = sheet.getDataRange();
+    const data = dataRange.getValues();
+    const formulas = dataRange.getFormulas();
     for (let i = 1; i < data.length; i++) {
       if (safeInt(data[i][0]) !== safeInt(id)) continue;
       const effective = safeStr(tanggal).trim() || formatDateKey(new Date());
       if (!/^\d{4}-\d{2}-\d{2}$/.test(effective)) throw new Error('Tanggal nonaktif tidak valid.');
-      sheet.getRange(i + 1, cols.status).setValue('Nonaktif');
-      sheet.getRange(i + 1, cols.nonaktif).setValue(effective);
-      sheet.getRange(i + 1, cols.alasan).setValue(safeStr(alasan));
+      writeRowUpdates_(sheet, i + 1, {
+        [cols.status]: 'Nonaktif',
+        [cols.nonaktif]: effective,
+        [cols.alasan]: safeStr(alasan)
+      }, data[i], formulas[i]);
       invalidateCache();
       return { success: true, id: safeInt(id), tanggalNonaktif: effective };
     }
     throw new Error('Santri tidak ditemukan.');
   });
 }
+
 function restoreSantri(token, id) {
   verifySession(token, 'admin');
   return withLock(() => {
     const sheet = getSheetOrThrow('SANTRI');
     const cols = santriColumns();
-    const data = sheet.getDataRange().getValues();
+    const dataRange = sheet.getDataRange();
+    const data = dataRange.getValues();
+    const formulas = dataRange.getFormulas();
     for (let i = 1; i < data.length; i++) {
       if (safeInt(data[i][0]) !== safeInt(id)) continue;
-      sheet.getRange(i + 1, cols.status).setValue('Aktif');
-      sheet.getRange(i + 1, cols.nonaktif).clearContent();
-      sheet.getRange(i + 1, cols.alasan).clearContent();
+      writeRowUpdates_(sheet, i + 1, {
+        [cols.status]: 'Aktif',
+        [cols.nonaktif]: '',
+        [cols.alasan]: ''
+      }, data[i], formulas[i]);
       invalidateCache();
       return { success: true, id: safeInt(id) };
     }
     throw new Error('Santri tidak ditemukan.');
   });
 }
+
 function getSantriArchive(token) {
   verifySession(token, 'admin');
   const sheet = getSheetOrThrow('SANTRI');
@@ -1414,7 +1579,7 @@ function getUsers(token) {
     kelas: classIndex >= 0 ? safeStr(row[classIndex]) : ''
   }));
 }
-function addUser(token, payload) {
+function addUser(token, payload, requestId) {
   verifySession(token, 'admin');
   ensureAppSchema();
   const username = safeStr(payload && payload.username).trim();
@@ -1427,6 +1592,9 @@ function addUser(token, payload) {
   if (!name || (role !== 'admin' && role !== 'guru')) throw new Error('Nama dan peran akun harus diisi.');
   if (role === 'guru' && !kelas) throw new Error('Pilih minimal satu kelas untuk akun guru.');
   return withLock(() => {
+    const transactionPayload = { username, password, name, role, kelas };
+    const transaction = beginIdempotentAction('user_add', requestId, transactionPayload);
+    if (transaction.cacheHit) return transaction.result;
     const sheet = getSheetOrThrow('USERS');
     const data = sheet.getDataRange().getValues();
     if (data.slice(1).some(row => safeStr(row[0]).toLowerCase() === username.toLowerCase())) throw new Error('Username sudah digunakan.');
@@ -1438,40 +1606,56 @@ function addUser(token, payload) {
     row[headers.indexOf('Nama')] = name;
     row[headers.indexOf('Role')] = role;
     row[headers.indexOf('Kelas')] = kelas;
+    markIdempotentActionPending(transaction);
     sheet.appendRow(row);
-    return { success: true, username };
+    const result = { success: true, username };
+    completeIdempotentAction(transaction, result);
+    return result;
   });
 }
-function updateUser(token, username, payload) {  const session = verifySession(token, 'admin');
+function updateUser(token, username, payload) {
+  const session = verifySession(token, 'admin');
+  const input = payload && typeof payload === 'object' ? payload : {};
   ensureAppSchema();
   return withLock(() => {
     const sheet = getSheetOrThrow('USERS');
-    const data = sheet.getDataRange().getValues();
+    const dataRange = sheet.getDataRange();
+    const data = dataRange.getValues();
+    const formulas = dataRange.getFormulas();
     const headers = data[0].map(safeStr);
     const roleCol = headers.indexOf('Role') + 1;
     const classCol = headers.indexOf('Kelas') + 1;
+    if (!roleCol || !classCol) throw new Error('Kolom peran dan kelas akun belum tersedia.');
+
     for (let i = 1; i < data.length; i++) {
       if (safeStr(data[i][0]).toLowerCase() !== safeStr(username).toLowerCase()) continue;
-      const nextRole = safeStr(payload && payload.role).trim().toLowerCase() || safeStr(data[i][roleCol - 1]).toLowerCase() || 'admin';
-      const nextClass = payload && payload.kelas !== undefined ? safeStr(payload.kelas).trim() : safeStr(data[i][classCol - 1]);
+      const nextRole = safeStr(input.role).trim().toLowerCase() || safeStr(data[i][roleCol - 1]).toLowerCase() || 'admin';
+      const nextClass = input.kelas !== undefined ? safeStr(input.kelas).trim() : safeStr(data[i][classCol - 1]);
+      const password = safeStr(input.password);
+      const nextName = safeStr(input.name).trim();
+
       if (nextRole !== 'admin' && nextRole !== 'guru') throw new Error('Peran akun tidak valid.');
       if (nextRole === 'guru' && !nextClass) throw new Error('Akun guru harus memiliki kelas tugas.');
       if (safeStr(session.data.username).toLowerCase() === safeStr(username).toLowerCase() && nextRole !== 'admin') throw new Error('Akun admin yang sedang digunakan tidak dapat diubah menjadi guru.');
-      if (safeStr(payload && payload.name).trim()) sheet.getRange(i + 1, 3).setValue(safeStr(payload.name).trim());
-      sheet.getRange(i + 1, roleCol).setValue(nextRole);
-      sheet.getRange(i + 1, classCol).setValue(nextClass);
-      const password = safeStr(payload && payload.password);
+      if (password && password.length < 8) throw new Error('Password minimal 8 karakter.');
+
+      // All validations pass. Group adjacent cell changes into a small number of writes.
+      const updates = {};
+      if (nextName) updates[3] = nextName;
+      updates[roleCol] = nextRole;
+      updates[classCol] = nextClass;
       if (password) {
-        if (password.length < 8) throw new Error('Password minimal 8 karakter.');
         const salt = Utilities.getUuid();
-        sheet.getRange(i + 1, 2).setValue('sha256p$' + salt + '$' + secretHash(password, salt));
+        updates[2] = 'sha256p$' + salt + '$' + secretHash(password, salt);
       }
+      writeRowUpdates_(sheet, i + 1, updates, data[i], formulas[i]);
       revokeUserSessions(username);
-      return { success: true, sessionsRevoked: true };
+      return { success: true, sessionsRevoked: true, updatedFields: Object.keys(updates).length };
     }
     throw new Error('Akun tidak ditemukan.');
   });
 }
+
 function deleteUser(token, username) {
   const session = verifySession(token, 'admin');
   if (safeStr(session.data.username).toLowerCase() === safeStr(username).toLowerCase()) throw new Error('Akun yang sedang digunakan tidak dapat dihapus.');
@@ -1530,16 +1714,126 @@ const API_FUNCTIONS = {
   addSantri, updateSantri, archiveSantri, restoreSantri, getSantriArchive, getUsers, addUser, updateUser, deleteUser, addAturan, deleteAturan,
   getLogPoin, saveAttendanceGuru, getAttendanceGuru
 };
+function getIdempotentRecoveryForRequest_(functionName, args) {
+  const map = {
+    savePointsMulti: { action: 'points_multi', requestIdIndex: 3 },
+    saveCustomPoints: { action: 'points_custom', requestIdIndex: 4 },
+    savePointsBatch: { action: 'points_batch', requestIdIndex: 2 },
+    saveSetoranMassal: { action: 'setoran_massal', requestIdIndex: 2 },
+    saveSetoranBatch: { action: 'setoran_batch', requestIdIndex: 2 },
+    addSantri: { action: 'santri_add', requestIdIndex: 2, adminOnly: true },
+    addUser: { action: 'user_add', requestIdIndex: 2, adminOnly: true }
+  };
+  const config = map[safeStr(functionName)];
+  if (!config || !Array.isArray(args)) return null;
+  // Never expose a cached result unless the original operation's role is still authorized.
+  if (config.adminOnly) verifySession(args[0], 'admin');
+  else verifyStaffSession(args[0]);
+
+  const requestId = safeStr(args[config.requestIdIndex]).trim();
+  if (!requestId) return null;
+
+  // Rebuild precisely the payload used by beginIdempotentAction(). A request ID alone
+  // is not enough to prove that a previously completed write belongs to this payload.
+  let payload;
+  try {
+    switch (safeStr(functionName)) {
+      case 'savePointsMulti':
+        payload = { studentIds: args[1], rulesList: args[2] };
+        break;
+      case 'saveCustomPoints':
+        payload = { ids: args[1], points: Number(args[2]), note: safeStr(args[3]) };
+        break;
+      case 'savePointsBatch':
+        payload = args[1];
+        break;
+      case 'saveSetoranMassal': {
+        const data = args[1] && typeof args[1] === 'object' ? args[1] : {};
+        const tanggal = safeStr(data.tanggal).trim() || formatDateKey(new Date());
+        payload = { ...data, tanggal };
+        break;
+      }
+      case 'saveSetoranBatch':
+        payload = { entries: args[1], sessionClass: safeStr(args[3]).trim() };
+        break;
+      case 'addSantri': {
+        const p = args[1] && typeof args[1] === 'object' ? args[1] : {};
+        payload = {
+          name: safeStr(p.name).trim(), kelas: safeStr(p.kelas).trim(),
+          badge: safeStr(p.badge) || 'Berkembang', pin: safeStr(p.pin).trim(),
+          program: normalizeStudentProgram_(p.program),
+          jenisIqra: safeStr(p.jenisIqra).trim(),
+          jilidIqra: safeStr(p.jilidIqra).trim(),
+          halamanIqra: safeStr(p.halamanIqra).trim(),
+          jenisKelamin: safeStr(p.jenisKelamin).trim(),
+          tanggalLahir: safeStr(p.tanggalLahir).trim(),
+          namaWali: safeStr(p.namaWali).trim(),
+          whatsappWali: safeStr(p.whatsappWali).trim()
+        };
+        break;
+      }
+      case 'addUser': {
+        const p = args[1] && typeof args[1] === 'object' ? args[1] : {};
+        payload = {
+          username: safeStr(p.username).trim(),
+          password: safeStr(p.password),
+          name: safeStr(p.name).trim(),
+          role: safeStr(p.role).trim().toLowerCase(),
+          kelas: safeStr(p.kelas).trim()
+        };
+        break;
+      }
+      default:
+        return null;
+    }
+  } catch (e) {
+    return null;
+  }
+  const fingerprint = makeIdempotencyFingerprint(payload);
+  const propertyKey = 'txn_' + config.action + '_' + requestId;
+  const stored = PropertiesService.getScriptProperties().getProperty(propertyKey);
+  if (!stored) return null;
+  let record;
+  try { record = JSON.parse(stored); }
+  catch (e) { return { state: 'pending', error: 'Catatan transaksi tidak dapat dibaca.' }; }
+
+  // Refuse to recover either pending or completed records for a different request body.
+  if (!record || record.fingerprint !== fingerprint) return null;
+  if (record.state === 'pending') return { state: 'pending' };
+  if (record.state === 'completed' && Object.prototype.hasOwnProperty.call(record, 'result')) {
+    return { state: 'completed', result: record.result };
+  }
+  return null;
+}
+
 function doPost(e) {
+  let requestBody = null;
   try {
     if (!e || !e.postData || !e.postData.contents) throw new Error('Permintaan tidak valid.');
-    const body = JSON.parse(e.postData.contents);
-    if (!body || typeof body.fn !== 'string' || !Array.isArray(body.args)) throw new Error('Format permintaan tidak valid.');
-    const fn = API_FUNCTIONS[body.fn];
+    requestBody = JSON.parse(e.postData.contents);
+    if (!requestBody || typeof requestBody.fn !== 'string' || !Array.isArray(requestBody.args)) throw new Error('Format permintaan tidak valid.');
+    const fn = API_FUNCTIONS[requestBody.fn];
     if (typeof fn !== 'function') throw new Error('Fungsi tidak tersedia.');
-    return ContentService.createTextOutput(JSON.stringify({ ok: true, data: fn.apply(null, body.args) })).setMimeType(ContentService.MimeType.JSON);
+    const result = fn.apply(null, requestBody.args);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, data: result })).setMimeType(ContentService.MimeType.JSON);
   } catch (error) {
-    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: error && error.message ? error.message : 'Terjadi kesalahan server.' })).setMimeType(ContentService.MimeType.JSON);
+    let recoveryState = null;
+    try {
+      if (requestBody) recoveryState = getIdempotentRecoveryForRequest_(requestBody.fn, requestBody.args);
+    } catch (recoveryError) {}
+    if (recoveryState && recoveryState.state === 'completed') {
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, data: recoveryState.result, recovered: true })).setMimeType(ContentService.MimeType.JSON);
+    }
+    if (recoveryState && recoveryState.state === 'pending') {
+      return ContentService.createTextOutput(JSON.stringify({
+        ok: false, code: 'TRANSACTION_PENDING',
+        error: 'Transaksi belum memiliki konfirmasi akhir. Jangan kirim ulang atau ubah datanya dahulu. Periksa riwayat dan minta admin melakukan rekonsiliasi.'
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+    return ContentService.createTextOutput(JSON.stringify({
+      ok: false, code: 'SERVER_ERROR',
+      error: error && error.message ? error.message : 'Terjadi kesalahan server.'
+    })).setMimeType(ContentService.MimeType.JSON);
   }
 }
 function doOptions(e) { return ContentService.createTextOutput('').setMimeType(ContentService.MimeType.TEXT); }

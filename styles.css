@@ -1553,3 +1553,74 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .app-entry-status{min-height:48px;font-size:11px}
   .app-entry-edit{max-width:104px;white-space:normal}
 }
+
+
+/* Role-specific admin operations dashboard. */
+.app-admin-hero{padding:18px;background:var(--tpq-surface);border:1px solid var(--tpq-border)}
+.app-admin-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.app-admin-actions .app-primary-action,.app-admin-actions .app-secondary-action{flex:1 1 135px;min-height:46px}
+.app-admin-metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.app-admin-metric{min-width:0;display:flex;flex-direction:column;gap:6px;padding:13px 14px;border:1px solid var(--tpq-border);border-radius:15px;background:var(--tpq-surface)}
+.app-admin-metric span{color:var(--tpq-text-muted);font-size:12px;font-weight:700}
+.app-admin-metric b{color:var(--tpq-text-strong);font-size:26px;line-height:1.15;font-weight:850;font-variant-numeric:tabular-nums}
+.app-admin-attendance-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.app-admin-attendance-item{display:flex;flex-direction:column;gap:4px;min-width:0;padding:10px;border-radius:11px;background:var(--tpq-surface-soft);color:var(--tpq-text-muted);font-size:11px;font-weight:700}
+.app-admin-attendance-item b{color:var(--tpq-text-strong);font-size:18px;font-variant-numeric:tabular-nums}
+.app-admin-breakdown-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--tpq-border);color:var(--tpq-text-secondary);font-size:13px;font-weight:650}
+.app-admin-breakdown-row:last-child{border-bottom:0}
+.app-admin-breakdown-row b,.app-admin-iqra-row b{color:var(--tpq-text-strong);font-variant-numeric:tabular-nums}
+.app-admin-iqra-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--tpq-border);color:var(--tpq-text-secondary);font-size:12px;font-weight:650}
+.app-admin-iqra-row:last-child{border-bottom:0}
+.app-admin-quality-count{display:grid;place-items:center;min-width:32px;height:32px;padding:0 8px;border-radius:10px;background:var(--tpq-amber-soft);color:var(--tpq-amber-text);font-size:14px;font-weight:850;font-variant-numeric:tabular-nums}
+.app-admin-quality-list{display:grid;grid-template-columns:1fr;gap:8px}
+.app-admin-quality-list span{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--tpq-text-secondary);font-size:12px}
+.app-admin-quality-list b{color:var(--tpq-text-strong);font-variant-numeric:tabular-nums}
+@media(min-width:520px){
+  .app-admin-metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .app-admin-attendance-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .app-admin-quality-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:360px){
+  .app-admin-hero{padding:14px}
+  .app-admin-metric{padding:11px}
+  .app-admin-metric b{font-size:23px}
+  .app-admin-attendance-grid{gap:5px}
+  .app-admin-attendance-item{padding:8px 6px;font-size:10px}
+}
+
+
+/* Individual setoran uses profile-owned Iqra placement instead of re-entry. */
+.app-setoran-individual-card{min-width:0}
+.app-setoran-placement{
+  display:flex;flex-direction:column;gap:3px;min-width:0;
+  padding:9px 10px;border:1px solid var(--tpq-border);
+  border-radius:10px;background:var(--tpq-surface-soft);
+  color:var(--tpq-text-strong);font-size:12px;font-weight:750
+}
+.app-setoran-placement span{color:var(--tpq-text-muted);font-size:10px;font-weight:600}
+.app-setoran-placement.is-incomplete{
+  border-color:#e4a0a0;background:#fff6f5;color:#8e3434
+}
+.dark .app-setoran-placement.is-incomplete{
+  border-color:#794b4b;background:#3c2728;color:#ffd6d2
+}
+
+
+/* Shared feedback states used by directory, reports and account settings. */
+.app-error-state{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 14px;border:1px solid #e7b9b9;border-radius:12px;
+  background:#fff7f6;color:#843c3c;font-size:13px;line-height:1.45
+}
+.app-error-state button{
+  flex:0 0 auto;min-height:40px;padding:8px 12px;border-radius:9px;
+  background:#f4e2e0;color:#843c3c;font-size:12px;font-weight:800
+}
+.dark .app-error-state{
+  border-color:#765050;background:#382929;color:#ffd8d3
+}
+.dark .app-error-state button{background:#593b3b;color:#ffe5e2}
+@media(max-width:360px){
+  .app-error-state{align-items:flex-start;flex-direction:column}
+  .app-error-state button{width:100%}
+}

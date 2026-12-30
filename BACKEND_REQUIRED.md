@@ -18,7 +18,7 @@ Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google
 
 1. Navigasi mobile disederhanakan menjadi Beranda, Sesi, Progres, Laporan, dan Lainnya.
 2. Guru menjalankan presensi dan pencatatan pembelajaran dalam satu alur Sesi. Satu sesi wajib memilih satu kelas/halaqah; pilihan Semua kelas tidak tersedia di halaman Sesi.
-3. Daftar santri hadir menjadi daftar kerja pembelajaran. Materi massal hanya diterapkan pada santri yang cocok dengan program; Iqra juga harus cocok jenis buku dan jilid.
+3. Daftar santri hadir menjadi daftar kerja pembelajaran. Materi umum dibatasi oleh program; untuk Iqra, halaman dimasukkan sekali lalu jenis buku dan jilid diambil per santri dari profil. Penempatan yang belum lengkap tidak ditebak dan perlu diperbaiki pada profil.
 4. Materi dan hasil penilaian dipisahkan. Status Lancar, Ada Koreksi, atau Perlu Ulang wajib dipilih guru; backend menolak nilai kosong dan santri dari kelas lain.
 5. Draft lokal dipisahkan berdasarkan akun, kelas, dan tanggal; draft dipulihkan saat kembali ke sesi dan kedaluwarsa setelah 14 hari.
 6. Input materi Iqra memakai jilid/halaman; Al-Qur'an memakai juz/surah/rentang ayat; hafalan memakai detail materi.
@@ -29,7 +29,10 @@ Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google
 11. Profil santri mencakup program dan informasi wali; akun guru dibatasi ke kelas tugas melalui backend.
 12. Arsip santri mempertahankan riwayat; penghapusan permanen dinonaktifkan.
 13. Poin dan setoran batch memakai request ID agar retry dengan payload yang sama tidak menambah entri kedua.
-14. Service worker memakai cache `tpq-bani-saleh-v9`.
+14. Service worker memakai cache `tpq-bani-saleh-v21` dan mem-precache URL stylesheet berversi yang sama dengan index.html.
+
+15. Dashboard Admin menerima ringkasan distribusi santri, status aktif/nonaktif, kelompok, program, penempatan Iqra, dan kualitas kelengkapan data. Ringkasan ini hanya diberikan kepada peran admin; guru tetap menerima roster sesuai kelas tugas.
+16. Edit profil santri dan akun memvalidasi field lengkap sebelum menulis; update berdekatan pada satu baris digabung ke `setValues` agar panggilan Spreadsheet service berkurang.
 
 ## Poin apresiasi dan optimasi interaksi
 
@@ -86,3 +89,42 @@ Backend memperluas sheet `SANTRI` dengan kolom `Jenis_Iqra`, `Jilid_Iqra`, dan `
 Nilai Program harus berisi Iqra agar penempatan Iqra dapat diisi. Jenis buku yang diterima: Iqra Hitam atau Iqra Hijau; jilid: 1 sampai 6; halaman: angka positif. Pengelompokan tidak lagi menebak program dari teks kelas/halaqah. Perubahan jilid harus disimpan secara eksplisit oleh admin; tidak ada kenaikan otomatis dari satu log setoran.
 
 Setelah mengganti backend dan deploy versi baru, panggilan data awal menambahkan kolom bila belum tersedia. Buat salinan spreadsheet terlebih dahulu, lalu periksa struktur kolom dan lakukan uji di salinan: tambah/edit profil, simpan jenis buku dan level, filter tiap jilid, cek akses guru, arsip dan pemulihan. Tidak ada migrasi massal otomatis atas santri lama karena nama kelas dan Program lama tidak dapat dijadikan bukti pasti tentang level Iqra setiap santri.
+
+
+## Validasi server untuk materi Iqra pada Setoran
+
+Endpoint saveSetoranMassal dan saveSetoranBatch membaca penempatan Iqra santri dari sheet SANTRI dan memverifikasi:
+- Program santri adalah Iqra.
+- Jenis buku pada materi sesuai dengan Jenis_Iqra.
+- Jilid pada detail setoran sesuai dengan Jilid_Iqra.
+- Detail harus menyertakan halaman dengan format Jilid N, Hal M.
+
+Validasi hanya berjalan untuk materi Iqra Hitam/Iqra Hijau; log historis tidak diubah. Materi yang tidak cocok ditolak sebelum LOG_SETORAN ditulis.
+
+Form Setoran individual mengikuti jenis buku/jilid dari profil. Jika penempatan belum lengkap, guru harus melengkapi profil terlebih dahulu atau memilih jenis materi lain yang memang sesuai untuk santri tersebut.
+
+Update profil, akun, arsip, dan pemulihan memakai satu operasi setValues per baris untuk rentang kolom yang mencakup field yang diubah. Nilai sela disalin dari snapshot baris yang sama agar field yang tidak diedit tetap terjaga.
+
+## Idempotensi pembuatan santri dan akun
+
+addSantri dan addUser menerima request ID tambahan. Jika ID dan fingerprint payload identik pernah berhasil diproses dalam 30 hari, server mengembalikan hasil yang tersimpan dan tidak menjalankan appendRow kedua.
+
+Fingerprint backend dibuat dengan SHA-256. Untuk pembuatan santri, hasil yang disimpan pada Script Properties hanya berisi success dan ID; PIN sementara tidak disimpan dalam hasil idempotensi. PIN hanya dikembalikan pada respons pertama. Pada retry cache-hit yang tidak memiliki PIN, frontend membuka Edit Profil untuk admin menetapkan PIN baru.
+
+Frontend menyimpan request ID dan fingerprint SHA-256 saja pada localStorage. Payload berisi PIN/password tidak ditulis mentah ke key idempotensi. Request ID lama dengan fingerprint JSON yang masih tersimpan dimigrasikan ketika payload yang sama dikirim ulang.
+
+## Rekonsiliasi transaksi pending
+
+Sebelum mutasi Sheets, endpoint idempotent menulis record `state: pending` berisi fingerprint dan timestamp. Setelah operasi berhasil, `completeIdempotentAction` menggantinya menjadi `state: completed` dengan hasil. Retry atas record pending melempar pesan bahwa hasil belum pasti; tidak ada mutasi ulang.
+
+Housekeeping TTL menghapus record selesai yang kedaluwarsa, tetapi tidak pernah menghapus record `pending`. Ini mencegah transaksi yang mungkin sudah menulis data dijalankan ulang karena penandanya habis masa simpan.
+
+### Runbook bila pesan pending muncul
+
+1. Jangan mengulang transaksi atau membuat request ID baru untuk pekerjaan yang sama.
+2. Catat jenis transaksi, akun pelaksana, tanggal, kelas, dan santri yang terlibat dari pesan/aktivitas.
+3. Periksa data akhir di SANTRI/USERS, LOG_POIN, atau LOG_SETORAN yang relevan. Cocokkan seluruh item, bukan hanya sebagian.
+4. Bila semua perubahan ada, tandai/rekonsiliasi transaksi sebagai completed dengan hasil yang sesuai. Bila tidak ada perubahan, pastikan tidak ada penulisan parsial sebelum menghapus record pending agar user dapat mencoba kembali.
+5. Bila ditemukan hasil parsial atau tidak pasti, jangan menghapus record pending. Lakukan koreksi manual yang terdokumentasi terlebih dahulu.
+
+Record disimpan pada Script Properties dengan key `txn_<action>_<requestId>`. Hanya pengelola Apps Script yang berwenang boleh melakukan rekonsiliasi. Jangan menghapus record pending secara massal.
