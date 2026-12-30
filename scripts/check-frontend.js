@@ -1219,5 +1219,58 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
   const changed=recoveryFn('saveSetoranBatch',['token',[{...entries[0],detail:'Juz 29'}],'recovery-1','Kelas A']);
   if(changed!==null) throw new Error('Request ID yang sama dengan payload berbeda tidak boleh menerima hasil lama.');
 }
+
+{
+  const htmlBytes=Buffer.byteLength(html,'utf8');
+  const cssBytes=Buffer.byteLength(css,'utf8');
+  if(htmlBytes>250000||cssBytes>90000) {
+    throw new Error('Initial frontend payload melewati budget source: HTML '+htmlBytes+' byte, CSS '+cssBytes+' byte.');
+  }
+  if(/<script\\b[^>]*\\bsrc\\s*=/i.test(html)||
+     /tailwindcss\\.com|cdn\\.jsdelivr\\.net|unpkg\\.com|fonts\\.googleapis\\.com/i.test(html+'\\n'+css)||
+     /@import\\s+(?:url\\()?\\s*['"]?https?:/i.test(css)) {
+    throw new Error('Runtime UI harus tetap memakai aset lokal; jangan menambahkan CDN CSS/JavaScript yang memperlambat initial load.');
+  }
+  if(!/<html[^>]*\\blang=["']id["']/i.test(html)||
+     !/<meta[^>]*name=["']viewport["'][^>]*content=["'][^"']*width=device-width/i.test(html)) {
+    throw new Error('Dokumen harus mempertahankan bahasa Indonesia dan viewport responsif mobile.');
+  }
+
+  const stylesheetRefs=[...html.matchAll(/<link[^>]*href=["']([^"']*styles\\.css(?:\\?[^"']*)?)["'][^>]*>/gi)].map(match=>match[1]);
+  if(stylesheetRefs.length!==1) throw new Error('Aplikasi harus memakai satu stylesheet lokal untuk menjaga urutan dan cache yang konsisten.');
+  const versionMatch=stylesheetRefs[0].match(/[?&]v=(\\d+)/);
+  const cacheMatch=serviceWorker.match(/const CACHE_NAME = ['"]tpq-bani-saleh-v(\\d+)['"]/);
+  if(!versionMatch||!cacheMatch||versionMatch[1]!==cacheMatch[1]) {
+    throw new Error('Versi stylesheet index.html harus sama dengan versi cache service worker.');
+  }
+  const shellMatch=serviceWorker.match(/const APP_SHELL = \\[(.*?)\\];/s);
+  const shellSource=shellMatch?shellMatch[1]:'';
+  if(!shellSource.includes("'./'")||
+     !shellSource.includes("'./index.html'")||
+     !shellSource.includes("'./styles.css?v='+versionMatch[1]")&&
+       !shellSource.includes("'./styles.css?v="+versionMatch[1]+"'")||
+     !shellSource.includes("'./manifest.json'")) {
+    throw new Error('App shell PWA harus mem-precache root, HTML, CSS versi aktif, dan manifest.');
+  }
+  if(!serviceWorker.includes("url.hostname === 'script.google.com'")||
+     !serviceWorker.includes("url.hostname === 'script.googleusercontent.com'")||
+     !serviceWorker.includes("if (request.method !== 'GET') return;")) {
+    throw new Error('Service worker tidak boleh meng-cache request GAS atau request non-GET.');
+  }
+  if(!serviceWorker.includes('self.skipWaiting()')||!serviceWorker.includes('self.clients.claim()')) {
+    throw new Error('Pembaruan service worker harus mengaktifkan cache versi baru dan mengambil kendali client.');
+  }
+  if(manifest.display!=='standalone'||manifest.scope!=='./'||
+     !String(manifest.start_url||'').startsWith('./')||
+     !Array.isArray(manifest.icons)||manifest.icons.length<2||
+     !manifest.icons.some(icon=>icon.sizes==='192x192')||
+     !manifest.icons.some(icon=>icon.sizes==='512x512')||
+     !Array.isArray(manifest.shortcuts)||manifest.shortcuts.length<2) {
+    throw new Error('Manifest harus memiliki identitas installable, dua ukuran ikon, dan pintasan inti.');
+  }
+  if(!/register\\(['"]\\.\\/sw\\.js['"]\\)/.test(appScript)) {
+    throw new Error('Frontend harus mendaftarkan service worker lokal.');
+  }
+}
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
