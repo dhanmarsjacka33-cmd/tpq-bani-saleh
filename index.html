@@ -2129,10 +2129,10 @@ async function submitSessionSetoran() {
   S.sessionSaving=true; S.submitting=true; render();
   try {
     const result=await api('saveSetoranBatch',entries,requestId,S.filterKelas);
+    if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan setoran.');
     clearIdempotencyKey('session_setoran');
     clearSessionDraft();
     dashCache.data=null; dashCache.ts=0;
-    if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan setoran.');
     const savedById={};
     entries.forEach(entry=>{savedById[String(entry.studentId)]=entry;});
     S.students.forEach(student=>{
