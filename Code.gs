@@ -147,6 +147,45 @@ function readStudentSetoranRows_(sheet, columns) {
   return lastRow>0?sheet.getRange(1,1,lastRow,width).getValues():[];
 }
 
+// Locate a SANTRI record by ID without loading every profile column for every student.
+function findStudentRowNumberById_(sheet, studentId) {
+  const target = safeInt(studentId);
+  const lastRow = sheet.getLastRow();
+  if (!target || lastRow < 2) return 0;
+  const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (safeInt(ids[i][0]) === target) return i + 2;
+  }
+  return 0;
+}
+
+// Read only the requested learner row. Formulas are fetched only by row-preserving
+// admin mutations; ordinary profile reads need values only.
+function readStudentRowById_(sheet, studentId, includeFormulas) {
+  const rowNumber = findStudentRowNumberById_(sheet, studentId);
+  if (!rowNumber) return null;
+  const width = Math.max(6, sheet.getLastColumn());
+  const range = sheet.getRange(rowNumber, 1, 1, width);
+  const result = { rowNumber, values: range.getValues()[0] };
+  if (includeFormulas === true) result.formulas = range.getFormulas()[0];
+  return result;
+}
+
+// Raport needs only the active-student count, not every profile field.
+function countActiveStudents_(statusColumn) {
+  const sheet = getSheetOrThrow('SANTRI');
+  const column = safeInt(statusColumn) || ensureColumn(sheet, 'Status');
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 0;
+  const values = sheet.getRange(2, column, lastRow - 1, 1).getValues();
+  let count = 0;
+  values.forEach(row => {
+    const status = safeStr(row[0]).trim().toLowerCase();
+    if (status !== 'nonaktif') count++;
+  });
+  return count;
+}
+
 function invalidateStudentDashboardCache_() {
   const cache=CacheService.getScriptCache();
   cache.remove(INITIAL_DATA_CACHE_KEY);
@@ -517,21 +556,21 @@ function loginSantri(id, pin) {
   const key = 'santri_' + safeStr(id).replace(/[^0-9]/g, '').slice(0, 16);
   if (loginIsThrottled(key)) throw new Error('Terlalu banyak percobaan masuk. Coba lagi 10 menit.');
   const sheet = getSheetOrThrow('SANTRI');
-  const data = sheet.getDataRange().getValues();
-  for (let i = 1; i < data.length; i++) {
-    if (safeInt(data[i][0]) !== safeInt(id)) continue;
-    const statusCol = ensureColumn(sheet, 'Status');
-    const status = safeStr(sheet.getRange(i + 1, statusCol).getValue()).trim().toLowerCase();
-    if (status && status !== 'aktif') throw new Error('Akun santri tidak aktif. Hubungi admin.');
-    if (!verifyAndUpgradeSecret(sheet, i + 1, 5, data[i][4], pin)) {
-      recordLoginFailure(key);
-      throw new Error('ID atau PIN santri salah.');
-    }
-    clearLoginFailures(key);
-    return createSession('santri', { id: safeInt(data[i][0]), name: safeStr(data[i][1]), points: safeInt(data[i][2]), badge: safeStr(data[i][3]), kelas: safeStr(data[i][5]) });
+  const rowNumber = findStudentRowNumberById_(sheet, id);
+  if (!rowNumber) {
+    recordLoginFailure(key);
+    throw new Error('ID atau PIN santri salah.');
   }
-  recordLoginFailure(key);
-  throw new Error('ID atau PIN santri salah.');
+  const statusCol = ensureColumn(sheet, 'Status');
+  const data = sheet.getRange(rowNumber, 1, 1, Math.max(6, sheet.getLastColumn())).getValues()[0];
+  const status = safeStr(data[statusCol - 1]).trim().toLowerCase();
+  if (status && status !== 'aktif') throw new Error('Akun santri tidak aktif. Hubungi admin.');
+  if (!verifyAndUpgradeSecret(sheet, rowNumber, 5, data[4], pin)) {
+    recordLoginFailure(key);
+    throw new Error('ID atau PIN santri salah.');
+  }
+  clearLoginFailures(key);
+  return createSession('santri', { id: safeInt(data[0]), name: safeStr(data[1]), points: safeInt(data[2]), badge: safeStr(data[3]), kelas: safeStr(data[5]) });
 }
 function logoutUser(token) { destroySession(token); return {success:true}; }
 
@@ -1275,10 +1314,9 @@ function getSetoranHistory(token, sid, startDateStr, endDateStr) {
   const studentId = safeInt(sid || (session.role === 'santri' ? session.data.id : 0));
   if (!studentId) throw new Error('Pilih santri yang valid.');
   if (session.role === 'santri' && safeInt(session.data.id) !== studentId) throw new Error('Santri hanya dapat melihat riwayatnya sendiri.');
-  const rows = getSheetOrThrow('SANTRI').getDataRange().getValues();
-  let student = null;
-  for (let i = 1; i < rows.length; i++) if (safeInt(rows[i][0]) === studentId) { student = { name: safeStr(rows[i][1]), kelas: safeStr(rows[i][5]) }; break; }
-  if (!student) throw new Error('Data santri tidak ditemukan.');
+  const studentRow = readStudentRowById_(getSheetOrThrow('SANTRI'), studentId);
+  if (!studentRow) throw new Error('Data santri tidak ditemukan.');
+  const student = { name: safeStr(studentRow.values[1]), kelas: safeStr(studentRow.values[5]) };
   if (session.role !== 'santri') assertStudentAccess(session, student);
   const range = parseDateRange(startDateStr, endDateStr);
   const setoranSheet=getSheetOrThrow('LOG_SETORAN');
@@ -1329,11 +1367,11 @@ function getRaporSantri(token, sid, startDateStr, endDateStr) {
   if (!studentId) throw new Error('ID Santri tidak valid.');
   if (session.role === 'santri' && safeInt(session.data.id) !== studentId) throw new Error('Santri hanya dapat melihat rapornya sendiri.');
   if (session.role !== 'admin' && session.role !== 'guru' && session.role !== 'santri') throw new Error('Akses ditolak.');
-  const studentRows = getSheetOrThrow('SANTRI').getDataRange().getValues();
   const studentCols = santriColumns();
-  let student = null;
-  for (let i = 1; i < studentRows.length; i++) if (safeInt(studentRows[i][0]) === studentId) { student = { id: studentId, name: safeStr(studentRows[i][1]), points: safeInt(studentRows[i][2]), badge: safeStr(studentRows[i][3]) || 'Berkembang', kelas: safeStr(studentRows[i][5]) || '', program: safeStr(studentRows[i][studentCols.program - 1]) }; break; }
-  if (!student) throw new Error('Data santri tidak ditemukan.');
+  const studentRow = readStudentRowById_(getSheetOrThrow('SANTRI'), studentId);
+  if (!studentRow) throw new Error('Data santri tidak ditemukan.');
+  const studentData = studentRow.values;
+  const student = { id: studentId, name: safeStr(studentData[1]), points: safeInt(studentData[2]), badge: safeStr(studentData[3]) || 'Berkembang', kelas: safeStr(studentData[5]) || '', program: safeStr(studentData[studentCols.program - 1]) };
   if (session.role !== 'santri') assertStudentAccess(session, student);
   const range = parseDateRange(startDateStr, endDateStr);
 
@@ -1377,7 +1415,7 @@ function getRaporSantri(token, sid, startDateStr, endDateStr) {
     setoranPeriod.push({ waktu: setoranRows[i][0] instanceof Date ? setoranRows[i][0].toISOString() : safeStr(setoranRows[i][0]), tanggal: dateKey, tipe: safeStr(setoranRows[i][3]), subTipe: safeStr(setoranRows[i][4]), detail: safeStr(setoranRows[i][5]), status: safeStr(setoranRows[i][6]), catatan: safeStr(setoranRows[i][7]) });
     if (setoranPeriod.length >= 250) break;
   }
-  const allActive = getActiveStudentRecords().length;
+  const allActive = countActiveStudents_(studentCols.status);
   const chartData = Object.keys(dailyPoints).sort().map(key => ({ date: key, points: dailyPoints[key] }));
   const dailyAttendance = attendanceLatest;
   return {
@@ -1403,11 +1441,11 @@ function getStudentProgress(token, sid, startDateStr, endDateStr) {
   const studentId = safeInt(sid || (session.role === 'santri' ? session.data.id : 0));
   if (!studentId) throw new Error('Pilih santri terlebih dahulu.');
   if (session.role === 'santri' && safeInt(session.data.id) !== studentId) throw new Error('Santri hanya dapat melihat progresnya sendiri.');
-  const sheet = getSheetOrThrow('SANTRI').getDataRange().getValues();
   const studentCols = santriColumns();
-  let student = null;
-  for (let i = 1; i < sheet.length; i++) if (safeInt(sheet[i][0]) === studentId) { student = { id: studentId, name: safeStr(sheet[i][1]), kelas: safeStr(sheet[i][5]), program: safeStr(sheet[i][studentCols.program - 1]) }; break; }
-  if (!student) throw new Error('Data santri tidak ditemukan.');
+  const studentRow = readStudentRowById_(getSheetOrThrow('SANTRI'), studentId);
+  if (!studentRow) throw new Error('Data santri tidak ditemukan.');
+  const studentData = studentRow.values;
+  const student = { id: studentId, name: safeStr(studentData[1]), kelas: safeStr(studentData[5]), program: safeStr(studentData[studentCols.program - 1]) };
   if (session.role !== 'santri') assertStudentAccess(session, student);
   const range = parseDateRange(startDateStr, endDateStr);
   const setoranSheet=getSheetOrThrow('LOG_SETORAN');
@@ -1527,44 +1565,41 @@ function updateSantri(token, id, p) {
   const payload = p && typeof p === 'object' ? p : {};
   return withLock(() => {
     const sheet = getSheetOrThrow('SANTRI');
-    const dataRange = sheet.getDataRange();
-    const data = dataRange.getValues();
-    const formulas = dataRange.getFormulas();
-    for (let i = 1; i < data.length; i++) {
-      if (safeInt(data[i][0]) !== safeInt(id)) continue;
-      const cols = santriColumns();
-      const nextProgram = payload.program !== undefined ? normalizeStudentProgram_(payload.program) : safeStr(data[i][cols.program - 1]);
-      const nextBook = payload.jenisIqra !== undefined ? safeStr(payload.jenisIqra).trim() : safeStr(data[i][cols.iqraType - 1]);
-      const nextLevel = payload.jilidIqra !== undefined ? safeStr(payload.jilidIqra).trim() : safeStr(data[i][cols.iqraLevel - 1]);
-      const nextPage = payload.halamanIqra !== undefined ? safeStr(payload.halamanIqra).trim() : safeStr(data[i][cols.iqraPage - 1]);
-      const birthDate = payload.tanggalLahir !== undefined ? safeStr(payload.tanggalLahir).trim() : null;
+    const cols = santriColumns();
+    const studentRow = readStudentRowById_(sheet, id, true);
+    if (!studentRow) throw new Error('Santri tidak ditemukan.');
+    const data = studentRow.values;
+    const formulas = studentRow.formulas;
+    const nextProgram = payload.program !== undefined ? normalizeStudentProgram_(payload.program) : safeStr(data[cols.program - 1]);
+    const nextBook = payload.jenisIqra !== undefined ? safeStr(payload.jenisIqra).trim() : safeStr(data[cols.iqraType - 1]);
+    const nextLevel = payload.jilidIqra !== undefined ? safeStr(payload.jilidIqra).trim() : safeStr(data[cols.iqraLevel - 1]);
+    const nextPage = payload.halamanIqra !== undefined ? safeStr(payload.halamanIqra).trim() : safeStr(data[cols.iqraPage - 1]);
+    const birthDate = payload.tanggalLahir !== undefined ? safeStr(payload.tanggalLahir).trim() : null;
 
-      // Validate the complete payload before making the first spreadsheet write.
-      validateIqraPlacement_(nextProgram, nextBook, nextLevel, nextPage);
-      if (birthDate && !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) throw new Error('Tanggal lahir tidak valid.');
+    // Validate the complete payload before making the first spreadsheet write.
+    validateIqraPlacement_(nextProgram, nextBook, nextLevel, nextPage);
+    if (birthDate && !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) throw new Error('Tanggal lahir tidak valid.');
 
-      const updates = {};
-      if (payload.name !== undefined) updates[2] = safeStr(payload.name).trim();
-      if (payload.badge !== undefined) updates[4] = payload.badge;
-      if (payload.pin !== undefined && safeStr(payload.pin).trim()) {
-        const salt = Utilities.getUuid();
-        updates[5] = 'sha256p$' + salt + '$' + secretHash(payload.pin, salt);
-      }
-      if (payload.kelas !== undefined) updates[6] = safeStr(payload.kelas).trim();
-      if (payload.program !== undefined) updates[cols.program] = nextProgram;
-      if (payload.jenisIqra !== undefined) updates[cols.iqraType] = nextBook;
-      if (payload.jilidIqra !== undefined) updates[cols.iqraLevel] = nextLevel;
-      if (payload.halamanIqra !== undefined) updates[cols.iqraPage] = nextPage;
-      if (payload.jenisKelamin !== undefined) updates[cols.gender] = safeStr(payload.jenisKelamin).trim();
-      if (payload.tanggalLahir !== undefined) updates[cols.birthDate] = birthDate;
-      if (payload.namaWali !== undefined) updates[cols.guardianName] = safeStr(payload.namaWali).trim();
-      if (payload.whatsappWali !== undefined) updates[cols.guardianPhone] = safeStr(payload.whatsappWali).trim();
-
-      writeRowUpdates_(sheet, i + 1, updates, data[i], formulas[i]);
-      invalidateCache();
-      return { success: true, updatedFields: Object.keys(updates).length };
+    const updates = {};
+    if (payload.name !== undefined) updates[2] = safeStr(payload.name).trim();
+    if (payload.badge !== undefined) updates[4] = payload.badge;
+    if (payload.pin !== undefined && safeStr(payload.pin).trim()) {
+      const salt = Utilities.getUuid();
+      updates[5] = 'sha256p$' + salt + '$' + secretHash(payload.pin, salt);
     }
-    throw new Error('Santri tidak ditemukan.');
+    if (payload.kelas !== undefined) updates[6] = safeStr(payload.kelas).trim();
+    if (payload.program !== undefined) updates[cols.program] = nextProgram;
+    if (payload.jenisIqra !== undefined) updates[cols.iqraType] = nextBook;
+    if (payload.jilidIqra !== undefined) updates[cols.iqraLevel] = nextLevel;
+    if (payload.halamanIqra !== undefined) updates[cols.iqraPage] = nextPage;
+    if (payload.jenisKelamin !== undefined) updates[cols.gender] = safeStr(payload.jenisKelamin).trim();
+    if (payload.tanggalLahir !== undefined) updates[cols.birthDate] = birthDate;
+    if (payload.namaWali !== undefined) updates[cols.guardianName] = safeStr(payload.namaWali).trim();
+    if (payload.whatsappWali !== undefined) updates[cols.guardianPhone] = safeStr(payload.whatsappWali).trim();
+
+    writeRowUpdates_(sheet, studentRow.rowNumber, updates, data, formulas);
+    invalidateCache();
+    return { success: true, updatedFields: Object.keys(updates).length };
   });
 }
 
@@ -1577,22 +1612,17 @@ function archiveSantri(token, id, alasan, tanggal) {
   return withLock(() => {
     const sheet = getSheetOrThrow('SANTRI');
     const cols = santriColumns();
-    const dataRange = sheet.getDataRange();
-    const data = dataRange.getValues();
-    const formulas = dataRange.getFormulas();
-    for (let i = 1; i < data.length; i++) {
-      if (safeInt(data[i][0]) !== safeInt(id)) continue;
-      const effective = safeStr(tanggal).trim() || formatDateKey(new Date());
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(effective)) throw new Error('Tanggal nonaktif tidak valid.');
-      writeRowUpdates_(sheet, i + 1, {
-        [cols.status]: 'Nonaktif',
-        [cols.nonaktif]: effective,
-        [cols.alasan]: safeStr(alasan)
-      }, data[i], formulas[i]);
-      invalidateCache();
-      return { success: true, id: safeInt(id), tanggalNonaktif: effective };
-    }
-    throw new Error('Santri tidak ditemukan.');
+    const studentRow = readStudentRowById_(sheet, id, true);
+    if (!studentRow) throw new Error('Santri tidak ditemukan.');
+    const effective = safeStr(tanggal).trim() || formatDateKey(new Date());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(effective)) throw new Error('Tanggal nonaktif tidak valid.');
+    writeRowUpdates_(sheet, studentRow.rowNumber, {
+      [cols.status]: 'Nonaktif',
+      [cols.nonaktif]: effective,
+      [cols.alasan]: safeStr(alasan)
+    }, studentRow.values, studentRow.formulas);
+    invalidateCache();
+    return { success: true, id: safeInt(id), tanggalNonaktif: effective };
   });
 }
 
@@ -1601,20 +1631,15 @@ function restoreSantri(token, id) {
   return withLock(() => {
     const sheet = getSheetOrThrow('SANTRI');
     const cols = santriColumns();
-    const dataRange = sheet.getDataRange();
-    const data = dataRange.getValues();
-    const formulas = dataRange.getFormulas();
-    for (let i = 1; i < data.length; i++) {
-      if (safeInt(data[i][0]) !== safeInt(id)) continue;
-      writeRowUpdates_(sheet, i + 1, {
-        [cols.status]: 'Aktif',
-        [cols.nonaktif]: '',
-        [cols.alasan]: ''
-      }, data[i], formulas[i]);
-      invalidateCache();
-      return { success: true, id: safeInt(id) };
-    }
-    throw new Error('Santri tidak ditemukan.');
+    const studentRow = readStudentRowById_(sheet, id, true);
+    if (!studentRow) throw new Error('Santri tidak ditemukan.');
+    writeRowUpdates_(sheet, studentRow.rowNumber, {
+      [cols.status]: 'Aktif',
+      [cols.nonaktif]: '',
+      [cols.alasan]: ''
+    }, studentRow.values, studentRow.formulas);
+    invalidateCache();
+    return { success: true, id: safeInt(id) };
   });
 }
 
