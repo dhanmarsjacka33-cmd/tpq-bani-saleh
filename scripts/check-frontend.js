@@ -1118,7 +1118,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
     throw new Error('Default setoran non-Iqra harus memakai jenis bacaan yang tidak ditolak validator.');
   }
   const draftState={setoranDrafts:{}};
-  const makeDraft=new Function('S','isIqraStudent','isQuranStudent',draftSource+'\nreturn getSetoranDraft;')(draftState,()=>false,()=>false);
+  const makeDraft=new Function('S','isIqraStudent','isQuranStudent',draftSource+'\nreturn getSetoranDraft;')(draftState,()=>false,student=>Number(student.id)===2);
   const hafalanDraft=makeDraft({id:1,lastSetoran:null});
   if(hafalanDraft.tipe!=='Hafalan'||hafalanDraft.subTipe!=='Hafalan Surah') throw new Error('Santri non-Iqra tanpa riwayat harus mendapat default Hafalan Surah.');
   const quranDraft=makeDraft({id:2,lastSetoran:{tipe:'Bacaan',subTipe:'Iqra Hitam'}});
