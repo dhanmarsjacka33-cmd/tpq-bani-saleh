@@ -1372,28 +1372,111 @@ function changeSetoranMode(mode) {
   S.setoranPage=0;
   renderMainOnly();
 }
+function hasCompleteIqraPlacement(student) {
+  const book=String(student&&student.jenisIqra||'').trim();
+  const level=Number(student&&student.jilidIqra);
+  return ['Iqra Hitam','Iqra Hijau'].includes(book)&&Number.isInteger(level)&&level>=1&&level<=6;
+}
+function changeIndividualSetoranSubType(studentId,value) {
+  if(S.submitting) return;
+  const student=S.students.find(item=>String(item.id)===String(studentId));
+  if(!student) return;
+  const draft=getSetoranDraft(student);
+  draft.subTipe=value;
+  draft.detail='';
+  draft.status='';
+  renderMainOnly();
+}
+function changeIndividualSetoranDetail(studentId,value) {
+  const student=S.students.find(item=>String(item.id)===String(studentId));
+  if(student) getSetoranDraft(student).detail=value;
+}
+function changeIndividualSetoranRating(studentId,value) {
+  if(S.submitting) return;
+  const student=S.students.find(item=>String(item.id)===String(studentId));
+  if(!student) return;
+  getSetoranDraft(student).status=value;
+  renderMainOnly();
+}
+function changeIndividualSetoranNote(studentId,value) {
+  const student=S.students.find(item=>String(item.id)===String(studentId));
+  if(student) getSetoranDraft(student).catatan=value;
+}
+function toggleIndividualSetoranSelection(studentId,checked) {
+  if(S.submitting) return;
+  const student=S.students.find(item=>String(item.id)===String(studentId));
+  if(!student) return;
+  getSetoranDraft(student).include=!!checked;
+  renderMainOnly();
+}
+function selectAllIndividualSetoran() {
+  if(S.submitting) return;
+  getFilteredStudents().forEach(student=>{
+    const draft=getSetoranDraft(student);
+    if(!draft.saved&&!(isIqraStudent(student)&&draft.tipe==='Bacaan'&&!hasCompleteIqraPlacement(student))) draft.include=true;
+  });
+  renderMainOnly();
+}
+function clearAllIndividualSetoran() {
+  if(S.submitting) return;
+  getSetoranEligibleStudents().forEach(student=>{getSetoranDraft(student).include=false;});
+  renderMainOnly();
+}
+
 function viewSetoranIndividual(fS) {
   const eligible=getSetoranEligibleStudents();
   const pageSize=15;
   const pageCount=Math.max(1,Math.ceil(fS.length/pageSize));
   S.setoranPage=Math.min(Math.max(0,Number(S.setoranPage)||0),pageCount-1);
   const visible=fS.slice(S.setoranPage*pageSize,(S.setoranPage+1)*pageSize);
-  const cards=visible.map(s=>{
-    const d=getSetoranDraft(s),last=s.lastSetoran;
-    const sub=d.tipe==='Bacaan'?['Iqra Hitam','Iqra Hijau','Al-Quran']:['Hafalan Surah','Hafalan Doa'];
-    return '<article class="bg-white dark:bg-gray-800 p-3 rounded-xl border mb-2"><div class="flex items-start gap-2"><input type="checkbox" '+(d.include?'checked':'')+' '+(d.saved?'disabled':'')+' aria-label="Pilih setoran '+esc(s.name)+'" onchange="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).include=this.checked;renderMainOnly()"><div class="flex-1"><b class="text-sm">'+esc(s.name)+'</b><div class="text-xs text-gray-500">'+esc(s.kelas||'')+'</div>'+(last?'<div class="text-[10px] text-gray-500">Terakhir: '+esc(last.subTipe||'')+' '+esc(last.detail||'')+'</div>':'')+'</div>'+(d.saved?'<b class="text-xs text-green-600">Tersimpan</b>':'')+'</div>'+
-    '<div class="grid grid-cols-2 gap-2 mt-2"><select '+(d.saved?'disabled':'')+' aria-label="Jenis setoran '+esc(s.name)+'" onchange="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).tipe=this.value;getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).subTipe=this.value===\'Bacaan\'?\'Iqra Hitam\':\'Hafalan Surah\';renderMainOnly()" class="border rounded p-2 text-xs dark:bg-gray-700"><option value="Bacaan" '+(d.tipe==='Bacaan'?'selected':'')+'>Bacaan</option><option value="Hafalan" '+(d.tipe==='Hafalan'?'selected':'')+'>Hafalan</option></select><select '+(d.saved?'disabled':'')+' aria-label="Subjenis setoran '+esc(s.name)+'" onchange="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).subTipe=this.value" class="border rounded p-2 text-xs dark:bg-gray-700">'+sub.map(v=>'<option '+(d.subTipe===v?'selected':'')+' value="'+v+'">'+v+'</option>').join('')+'</select></div>'+
-    '<input '+(d.saved?'disabled':'')+' value="'+esc(d.detail)+'" aria-label="Detail setoran '+esc(s.name)+'" oninput="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).detail=this.value" placeholder="Materi/detail setoran" class="w-full border rounded p-2 mt-2 text-sm dark:bg-gray-700">'+
-    '<div class="grid grid-cols-2 gap-2 mt-2"><select '+(d.saved?'disabled':'')+' aria-label="Hasil penilaian '+esc(s.name)+'" onchange="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).status=this.value" class="border rounded p-2 text-xs dark:bg-gray-700"><option value="" '+(!d.status?'selected':'')+' disabled>Belum dinilai</option><option value="Lancar" '+(d.status==='Lancar'?'selected':'')+'>Lancar</option><option value="Ada Koreksi" '+(d.status==='Ada Koreksi'?'selected':'')+'>Ada koreksi</option><option value="Perlu Ulang" '+(d.status==='Perlu Ulang'?'selected':'')+'>Perlu ulang</option></select><input '+(d.saved?'disabled':'')+' value="'+esc(d.catatan)+'" oninput="getSetoranDraft(S.students.find(x=>x.id==='+s.id+')).catatan=this.value" placeholder="Catatan (opsional)" class="border rounded p-2 text-xs dark:bg-gray-700"></div></article>';
+  const cards=visible.map(student=>{
+    const draft=getSetoranDraft(student);
+    const last=student.lastSetoran;
+    const iqraStudent=isIqraStudent(student);
+    const hasPlacement=hasCompleteIqraPlacement(student);
+    const assignedBook=String(student.jenisIqra||'').trim();
+    const assignedLevel=Number(student.jilidIqra);
+    const lockedIqra=iqraStudent&&draft.tipe==='Bacaan';
+    const needsPlacement=lockedIqra&&!hasPlacement;
+    const busy=!!(draft.saved||S.submitting||needsPlacement);
+    const sub=draft.tipe==='Bacaan'?['Iqra Hitam','Iqra Hijau','Al-Quran']:['Hafalan Surah','Hafalan Doa'];
+    const subtypeControl=lockedIqra
+      ? '<div class="app-setoran-placement '+(needsPlacement?'is-incomplete':'')+'"><b>'+esc(assignedBook||'Jenis Iqra belum diatur')+'</b><span>'+(hasPlacement?'Jilid '+assignedLevel+' · mengikuti profil santri':'Lengkapi jenis buku dan jilid pada profil santri.')+'</span></div>'
+      : '<select '+(draft.saved||S.submitting?'disabled':'')+' aria-label="Subjenis setoran '+esc(student.name)+'" onchange="changeIndividualSetoranSubType('+student.id+',this.value)" class="border rounded p-2 text-xs dark:bg-gray-700">'+sub.map(value=>'<option '+(draft.subTipe===value?'selected':'')+' value="'+value+'">'+value+'</option>').join('')+'</select>';
+    const detailPlaceholder=lockedIqra&&hasPlacement?'Jilid '+assignedLevel+', Hal 10':'Materi/detail setoran';
+    return '<article class="app-setoran-individual-card bg-white dark:bg-gray-800 p-3 rounded-xl border mb-2">'+
+      '<div class="flex items-start gap-2">'+
+        '<input type="checkbox" '+(draft.include?'checked':'')+' '+(busy?'disabled':'')+' aria-label="Pilih setoran '+esc(student.name)+'" onchange="toggleIndividualSetoranSelection('+student.id+',this.checked)">'+
+        '<div class="flex-1 min-w-0"><b class="text-sm">'+esc(student.name)+'</b><div class="text-xs text-gray-500">'+esc(student.kelas||'')+(iqraStudent?' · '+esc(assignedBook||'Penempatan Iqra belum lengkap')+(hasPlacement?' · Jilid '+assignedLevel:''):'')+'</div>'+
+        (last?'<div class="text-[10px] text-gray-500">Terakhir: '+esc(last.subTipe||'')+' '+esc(last.detail||'')+'</div>':'')+
+        '</div>'+(draft.saved?'<b class="text-xs text-green-600">Tersimpan</b>':'')+
+      '</div>'+
+      (needsPlacement?'<p class="text-xs text-red-600 mt-2">Setoran Iqra belum bisa dicatat karena jenis buku atau jilid belum diatur pada profil santri.</p>':'')+
+      '<div class="grid grid-cols-2 gap-2 mt-2">'+
+        '<select '+(draft.saved||S.submitting?'disabled':'')+' aria-label="Jenis setoran '+esc(student.name)+'" onchange="changeIndividualSetoranType('+student.id+',this.value)" class="border rounded p-2 text-xs dark:bg-gray-700"><option value="Bacaan" '+(draft.tipe==='Bacaan'?'selected':'')+'>Bacaan</option><option value="Hafalan" '+(draft.tipe==='Hafalan'?'selected':'')+'>Hafalan</option></select>'+
+        subtypeControl+
+      '</div>'+
+      '<input '+(busy?'disabled':'')+' value="'+esc(draft.detail)+'" aria-label="Detail setoran '+esc(student.name)+'" oninput="changeIndividualSetoranDetail('+student.id+',this.value)" placeholder="'+esc(detailPlaceholder)+'" class="w-full border rounded p-2 mt-2 text-sm dark:bg-gray-700">'+
+      '<div class="grid grid-cols-2 gap-2 mt-2">'+
+        '<select '+(busy?'disabled':'')+' aria-label="Hasil penilaian '+esc(student.name)+'" onchange="changeIndividualSetoranRating('+student.id+',this.value)" class="border rounded p-2 text-xs dark:bg-gray-700"><option value="" '+(!draft.status?'selected':'')+' disabled>Belum dinilai</option><option value="Lancar" '+(draft.status==='Lancar'?'selected':'')+'>Lancar</option><option value="Ada Koreksi" '+(draft.status==='Ada Koreksi'?'selected':'')+'>Ada koreksi</option><option value="Perlu Ulang" '+(draft.status==='Perlu Ulang'?'selected':'')+'>Perlu ulang</option></select>'+
+        '<input '+(draft.saved||S.submitting?'disabled':'')+' value="'+esc(draft.catatan)+'" oninput="changeIndividualSetoranNote('+student.id+',this.value)" placeholder="Catatan (opsional)" class="border rounded p-2 text-xs dark:bg-gray-700">'+
+      '</div></article>';
   }).join('');
-  const selected=eligible.filter(s=>{const d=getSetoranDraft(s);return d.include&&!d.saved;});
-  const invalid=selected.filter(s=>!String(getSetoranDraft(s).detail).trim()).length;
-  const unrated=selected.filter(s=>!['Lancar','Ada Koreksi','Perlu Ulang'].includes(getSetoranDraft(s).status)).length;
+  const selected=eligible.filter(student=>{const draft=getSetoranDraft(student);return draft.include&&!draft.saved;});
+  const invalid=selected.filter(student=>!String(getSetoranDraft(student).detail).trim()).length;
+  const unrated=selected.filter(student=>!['Lancar','Ada Koreksi','Perlu Ulang'].includes(getSetoranDraft(student).status)).length;
+  const placementIncomplete=selected.filter(student=>isIqraStudent(student)&&getSetoranDraft(student).tipe==='Bacaan'&&!hasCompleteIqraPlacement(student)).length;
   const searchActive=String(S.searchTerm||'').trim();
-  return '<div class="grid grid-cols-2 gap-2 mb-3"><button type="button" onclick="changeSetoranMode(\'massal\')" class="flex-1 bg-blue-100 text-blue-700 p-3 rounded-lg text-xs font-bold">Satu materi untuk kelompok</button><button type="button" onclick="changeSetoranMode(\'individual\')" class="flex-1 bg-amber-100 text-amber-700 p-3 rounded-lg text-xs font-bold">Detail berbeda per santri</button></div>'+
-  '<section class="bg-white dark:bg-gray-800 p-3 rounded-xl mb-3"><b class="text-sm">Input detail berbeda</b><p class="text-xs text-gray-500 mt-1">Gunakan mode ini hanya jika materi atau hasil tiap santri berbeda. Untuk materi yang sama, pilih “Satu materi untuk kelompok”.</p><div class="flex flex-wrap gap-3 mt-3"><button type="button" onclick="getFilteredStudents().forEach(s=>{const d=getSetoranDraft(s);if(!d.saved)d.include=true});renderMainOnly()" class="text-xs font-bold text-blue-600">Pilih semua hasil</button><button type="button" onclick="eligible.forEach(s=>{const d=getSetoranDraft(s);if(!d.saved)d.include=false});renderMainOnly()" class="text-xs font-bold text-red-600">Kosongkan pilihan</button><span class="text-xs font-bold">'+selected.length+' dipilih</span></div>'+(searchActive?'<p class="text-xs text-blue-700 mt-2">Pencarian aktif. Pilihan yang sudah ditandai pada pencarian sebelumnya tetap ikut tersimpan dalam kelas ini.</p>':'')+(invalid?'<p class="text-xs text-red-600 mt-2">'+invalid+' detail belum diisi</p>':'')+(unrated?'<p class="text-xs text-red-600 mt-2">'+unrated+' hasil belum dipilih</p>':'')+'</section>'+
-  rosterPager(fS.length,'setoranPage',pageSize)+cards+rosterPager(fS.length,'setoranPage',pageSize)+'<button type="button" onclick="submitSetoranIndividualBatch()" '+(!selected.length||invalid||unrated||S.submitting?'disabled':'')+' class="w-full bg-green-600 disabled:opacity-50 text-white font-bold p-4 rounded-xl">'+(S.submitting?'Menyimpan…':'Simpan '+selected.length+' setoran')+'</button>';
+  return '<div class="grid grid-cols-2 gap-2 mb-3"><button type="button" onclick="changeSetoranMode(this.dataset.mode)" data-mode="massal" class="flex-1 bg-blue-100 text-blue-700 p-3 rounded-lg text-xs font-bold">Satu materi untuk kelompok</button><button type="button" onclick="changeSetoranMode(this.dataset.mode)" data-mode="individual" class="flex-1 bg-amber-100 text-amber-700 p-3 rounded-lg text-xs font-bold">Detail berbeda per santri</button></div>'+
+    '<section class="bg-white dark:bg-gray-800 p-3 rounded-xl mb-3"><b class="text-sm">Input detail berbeda</b><p class="text-xs text-gray-500 mt-1">Gunakan mode ini hanya jika materi atau hasil tiap santri berbeda. Untuk materi yang sama, pilih “Satu materi untuk kelompok”.</p><div class="flex flex-wrap gap-3 mt-3"><button type="button" onclick="selectAllIndividualSetoran()" class="text-xs font-bold text-blue-600">Pilih semua hasil</button><button type="button" onclick="clearAllIndividualSetoran()" class="text-xs font-bold text-red-600">Kosongkan pilihan</button><span class="text-xs font-bold">'+selected.length+' dipilih</span></div>'+
+    (searchActive?'<p class="text-xs text-blue-700 mt-2">Pencarian aktif. Pilihan yang sudah ditandai pada pencarian sebelumnya tetap ikut tersimpan dalam kelas ini.</p>':'')+
+    (invalid?'<p class="text-xs text-red-600 mt-2">'+invalid+' detail belum diisi</p>':'')+
+    (unrated?'<p class="text-xs text-red-600 mt-2">'+unrated+' hasil belum dipilih</p>':'')+
+    (placementIncomplete?'<p class="text-xs text-red-600 mt-2">'+placementIncomplete+' santri perlu dilengkapi penempatan Iqra pada profilnya.</p>':'')+
+    '</section>'+rosterPager(fS.length,'setoranPage',pageSize)+cards+rosterPager(fS.length,'setoranPage',pageSize)+
+    '<button type="button" onclick="submitSetoranIndividualBatch()" '+(!selected.length||invalid||unrated||placementIncomplete||S.submitting?'disabled':'')+' class="w-full bg-green-600 disabled:opacity-50 text-white font-bold p-4 rounded-xl">'+(S.submitting?'Menyimpan…':'Simpan '+selected.length+' setoran')+'</button>';
 }
+
 async function submitSetoranIndividualBatch() {
   if(S.submitting)return;
   const selected=getSetoranEligibleStudents().filter(s=>{const d=getSetoranDraft(s);return d.include&&!d.saved;});
