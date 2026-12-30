@@ -1657,3 +1657,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   background:var(--tpq-surface);color:var(--tpq-primary-text);font-size:12px;font-weight:800
 }
 @media(max-width:360px){.app-quality-filter-note{align-items:flex-start;flex-direction:column}.app-quality-filter-note button{width:100%}}
+
+.app-progress-followup-meta{
+  display:block;margin-top:3px;color:var(--tpq-text-secondary);
+  font-size:12px;font-weight:700
+}

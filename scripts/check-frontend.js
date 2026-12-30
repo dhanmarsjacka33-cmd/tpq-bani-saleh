@@ -12,7 +12,7 @@ if (!scripts.length) throw new Error('Tidak ditemukan script inline di index.htm
 const appScript = scripts[scripts.length - 1][1];
 new Function(appScript);
 const requiredFunctions = [
-  'viewSession', 'viewProgress', 'loadStudentProgress',
+  'viewSession', 'viewProgress', 'loadStudentProgress', 'isProgressFollowUpStudent', 'openProgressFollowUpFilter', 'clearProgressFollowUpFilter',
   'submitSessionAttendance', 'submitSessionSetoran',
   'archiveStudent', 'restoreStudent', 'loadUsers',
   'saveUserAccount', 'deleteUserAccount', 'openStudentEditor',
@@ -207,7 +207,8 @@ if (!appScript.includes("if (S.progressStudent) await loadStudentProgress();") |
     !appScript.includes('function selectProgressStudent(value,loadNow)') ||
     !appScript.includes('function changeProgressPeriod(which,value)') ||
     !appScript.includes('S.progressPage=Math.min(Math.max(0,Number(S.progressPage)||0),pageCount-1)') ||
-    !appScript.includes('const selectableStudents=isStudentSession()?[]:')) {
+    !appScript.includes('const selectableBase=isStudentSession()?[]:') ||
+    !appScript.includes('const selectableStudents=S.progressFollowUpFilter?selectableBase.filter(isProgressFollowUpStudent):selectableBase;')) {
   throw new Error('Navigasi dan pemuatan progres harus aman untuk pilihan santri, periode, dan filter kelas.');
 }
 // Dashboard follow-ups should prioritize the most recent learning notes and explain active search scope.
@@ -1111,7 +1112,7 @@ const reportViewStart2=appScript.indexOf('function viewRekap() {');
 const reportViewEnd2=appScript.indexOf('\nfunction viewKlasemen()',reportViewStart2);
 const reportViewSource2=appScript.slice(reportViewStart2,reportViewEnd2);
 if(!reportLoadSource2.includes('S.reportError=') || !reportViewSource2.includes('S.reportError?') || !reportViewSource2.includes('onclick="loadReportData()"')) throw new Error('Laporan harus menunjukkan error dan menyediakan coba lagi.');
-if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v26'") || !html.includes('href="./styles.css?v=26"') || !serviceWorker.includes("'./styles.css?v=26'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
+if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v27'") || !html.includes('href="./styles.css?v=27"') || !serviceWorker.includes("'./styles.css?v=27'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
 if(!css.includes('.app-error-state{')) throw new Error('Komponen error state belum mendapat style.');
 }
 
@@ -1524,7 +1525,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
     ['.app-error-state button{min-height:44px','aksi coba ulang']
   ];
   for(const [marker,label] of touchTargets) if(!css.includes(marker)) throw new Error('Target sentuh minimal 44px belum terpenuhi untuk '+label+'.');
-  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v26'")||!html.includes('href="./styles.css?v=26"')||!serviceWorker.includes("'./styles.css?v=26'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v26 yang sama.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v27'")||!html.includes('href="./styles.css?v=27"')||!serviceWorker.includes("'./styles.css?v=27'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v27 yang sama.');
 }
 
 
@@ -1586,11 +1587,45 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!/\.app-admin-quality-list button\s*\{[^}]*min-height:\s*44px/.test(css)||!css.includes('.app-quality-filter-note button{')||!css.includes('.app-admin-quality-list button:focus-visible')) throw new Error('Tindak lanjut kualitas data harus aksesibel dan memiliki target sentuh 44px.');
-  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v26'")||!html.includes('href="./styles.css?v=26"')||!serviceWorker.includes("'./styles.css?v=26'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v26 yang sama.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v27'")||!html.includes('href="./styles.css?v=27"')||!serviceWorker.includes("'./styles.css?v=27'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v27 yang sama.');
 }
 
 {
   if(!backend.includes("const INITIAL_DATA_CACHE_KEY = 'initial_data_v5';")) throw new Error('Cache ringkasan admin harus dinaikkan ketika kontrak cache berubah.');
 }
+
+{
+  const followFnStart=appScript.indexOf('function isProgressFollowUpStudent(student) {');
+  const followFnEnd=appScript.indexOf('\nfunction ',followFnStart+20);
+  const openFnStart=appScript.indexOf('function openProgressFollowUpFilter() {');
+  const openFnEnd=appScript.indexOf('\nfunction ',openFnStart+20);
+  const clearFnStart=appScript.indexOf('function clearProgressFollowUpFilter() {');
+  const clearFnEnd=appScript.indexOf('\nfunction ',clearFnStart+20);
+  if(followFnStart<0||followFnEnd<0||openFnStart<0||openFnEnd<0||clearFnStart<0||clearFnEnd<0) throw new Error('Filter tindak lanjut progres belum tersedia.');
+  const isFollow=new Function(appScript.slice(followFnStart,followFnEnd)+'\nreturn isProgressFollowUpStudent;')();
+  if(!isFollow({lastSetoran:{status:'Ada Koreksi'}})||!isFollow({lastSetoran:{status:'Perlu Ulang'}})||!isFollow({lastSetoran:{status:'Tidak Lancar'}})||isFollow({lastSetoran:{status:'Lancar'}})||isFollow({lastSetoran:null})) {
+    throw new Error('Daftar tindak lanjut harus mencakup Ada Koreksi, Perlu Ulang, dan Tidak Lancar saja.');
+  }
+  const state={progressFollowUpFilter:false,progressStudent:'12',progressData:{},progressError:'error',progressPage:4};
+  let navigated='',mainRendered=0;
+  const open=new Function('S','isStudentSession','goto',appScript.slice(openFnStart,openFnEnd)+'\nreturn openProgressFollowUpFilter;')(state,()=>false,value=>navigated=value);
+  open();
+  if(!state.progressFollowUpFilter||state.progressStudent!==''||state.progressData!==null||state.progressError!==''||state.progressPage!==0||navigated!=='progres') throw new Error('Tombol tindak lanjut harus membuka daftar terfilter tanpa memuat profil lama.');
+  const clear=new Function('S','renderMainOnly',appScript.slice(clearFnStart,clearFnEnd)+'\nreturn clearProgressFollowUpFilter;')(state,()=>mainRendered++);
+  clear();
+  if(state.progressFollowUpFilter||state.progressPage!==0||mainRendered!==1) throw new Error('Filter tindak lanjut harus bisa dikembalikan ke daftar umum.');
+  const dashboardStart=appScript.indexOf('function viewDashboard(fS) {');
+  const dashboardEnd=appScript.indexOf('\nfunction ',dashboardStart+20);
+  const dashboardSource=appScript.slice(dashboardStart,dashboardEnd);
+  if(!dashboardSource.includes('followUpStudents.length')||!dashboardSource.includes('openProgressFollowUpFilter()')||!dashboardSource.includes("openStudentProgress('+student.id+')")) throw new Error('Angka tindak lanjut dashboard harus menghitung seluruh santri, membuka daftar yang sesuai, dan mempertahankan tautan ke santri individual.');
+  const progressStart=appScript.indexOf('function viewProgress(fS) {');
+  const progressEnd=appScript.indexOf('\nfunction ',progressStart+20);
+  const progressSource=appScript.slice(progressStart,progressEnd);
+  if(!progressSource.includes('sourceRows.filter(isProgressFollowUpStudent)')||!progressSource.includes('followUpFilterNote')||!progressSource.includes('selectableBase.filter(isProgressFollowUpStudent)')||!progressSource.includes('app-progress-followup-meta')) throw new Error('Halaman progres harus memfilter roster, pilihan santri, dan menampilkan alasan tindak lanjut.');
+  const openIndividualStart=appScript.indexOf('function openStudentProgress(id) {');
+  const openIndividualEnd=appScript.indexOf('\nfunction ',openIndividualStart+20);
+  if(!appScript.slice(openIndividualStart,openIndividualEnd).includes('S.progressFollowUpFilter=false')) throw new Error('Pintasan santri individual harus menghapus filter tindak lanjut global.');
+}
+
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
