@@ -1587,3 +1587,20 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .app-admin-attendance-grid{gap:5px}
   .app-admin-attendance-item{padding:8px 6px;font-size:10px}
 }
+
+
+/* Individual setoran uses profile-owned Iqra placement instead of re-entry. */
+.app-setoran-individual-card{min-width:0}
+.app-setoran-placement{
+  display:flex;flex-direction:column;gap:3px;min-width:0;
+  padding:9px 10px;border:1px solid var(--tpq-border);
+  border-radius:10px;background:var(--tpq-surface-soft);
+  color:var(--tpq-text-strong);font-size:12px;font-weight:750
+}
+.app-setoran-placement span{color:var(--tpq-text-muted);font-size:10px;font-weight:600}
+.app-setoran-placement.is-incomplete{
+  border-color:#e4a0a0;background:#fff6f5;color:#8e3434
+}
+.dark .app-setoran-placement.is-incomplete{
+  border-color:#794b4b;background:#3c2728;color:#ffd6d2
+}
