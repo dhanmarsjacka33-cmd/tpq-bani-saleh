@@ -304,7 +304,7 @@
   }
 
 </style>
-<link rel="stylesheet" href="./styles.css?v=27">
+<link rel="stylesheet" href="./styles.css?v=28">
 </head>
 <body>
 <div id="app">
@@ -333,7 +333,7 @@ const S = {
   sessionStep:'attendance', sessionPage:0, sessionAttendanceSaved:false, sessionResultCount:0, rekapSetoranPage:0,
   sessionMaterial:{tipe:'Bacaan',subTipe:'Iqra Hitam',detail:''}, sessionEntries:{}, sessionSaving:false,
   sessionGroupProgram:'', sessionDraftDirty:false, sessionDraftRestored:false,
-  progressStudent:'', progressFollowUpFilter:false, progressData:null, progressLoading:false, progressError:'', progressStart:firstDayOfMonthLocalISO(), progressEnd:todayLocalISO(),
+  progressStudent:'', progressFollowUpFilter:false, studentHomeData:null, studentHomeStudentId:'', studentHomeAt:0, studentHomeLoading:false, studentHomeError:'', studentHomeRequestVersion:0, studentHomePendingId:'', progressData:null, progressLoading:false, progressError:'', progressStart:firstDayOfMonthLocalISO(), progressEnd:todayLocalISO(),
   santriTab:'aktif', santriArchive:[], archiveLoading:false, archiveError:'', createdSantriPin:'', santriProgramFilter:'Semua', santriBookFilter:'Semua', santriJilidFilter:'Semua', santriIssueFilter:'', settingsTab:'points', users:[], usersLoading:false, usersError:'', editingUser:null, reportLoading:false, reportError:'',
   poinTab: 'aturan', poinMode: 'individual', poinDrafts: {}, selectedStudents: [], selectedRules: {}, customAmount: '', customNote: '',
   setoranMode: 'massal', setoranDrafts: {},
@@ -587,6 +587,39 @@ async function loadRapor() {
   }
 }
 
+async function loadStudentHomeSummary(force) {
+  if (!isStudentSession()) return;
+  const studentId=String(currentStudentId()||'').trim();
+  if (!studentId) return;
+  const cacheMatches=String(S.studentHomeStudentId||'')===studentId && !!S.studentHomeData;
+  if (!force && cacheMatches && Date.now()-Number(S.studentHomeAt||0)<60000) return;
+  if (S.studentHomeLoading && String(S.studentHomePendingId||'')===studentId) return;
+
+  const requestVersion=Number(S.studentHomeRequestVersion||0)+1;
+  S.studentHomeRequestVersion=requestVersion;
+  S.studentHomePendingId=studentId;
+  S.studentHomeLoading=true;
+  S.studentHomeError='';
+  if (S.view==='dashboard') renderMainOnly();
+  try {
+    const result=await api('getRaporSantri',studentId,firstDayOfMonthLocalISO(),todayLocalISO());
+    if (requestVersion!==S.studentHomeRequestVersion || studentId!==String(currentStudentId()||'')) return;
+    S.studentHomeData=result||null;
+    S.studentHomeStudentId=studentId;
+    S.studentHomeAt=Date.now();
+  } catch(error) {
+    if (requestVersion===S.studentHomeRequestVersion && studentId===String(currentStudentId()||'')) {
+      S.studentHomeError=error.message||'Ringkasan belajar belum dapat dimuat.';
+    }
+  } finally {
+    if (requestVersion===S.studentHomeRequestVersion) {
+      S.studentHomeLoading=false;
+      S.studentHomePendingId='';
+      if (S.view==='dashboard' && isStudentSession()) renderMainOnly();
+    }
+  }
+}
+
 async function doLogin() {
   if (S.isLoggingIn) return;
   S.loginError = ''; S.isLoggingIn = true; render();
@@ -602,6 +635,8 @@ async function doLogin() {
     if (!isStudentSession()) {
       await loadHomeData();
       if (APP_LAUNCH_ROUTE) await goto(APP_LAUNCH_ROUTE);
+    } else {
+      await loadStudentHomeSummary(true);
     }
   } catch(e) {
     S.loginError = e.message || 'Tidak dapat masuk.';
@@ -609,7 +644,7 @@ async function doLogin() {
   S.isLoggingIn = false;
   render();
 }
-async function doLogout() { try { await api('logoutUser'); } catch(e){} setToken(''); saveUser(null); S.user=null; render(); }
+async function doLogout() { try { await api('logoutUser'); } catch(e){} S.studentHomeRequestVersion=(S.studentHomeRequestVersion||0)+1; S.studentHomeLoading=false; S.studentHomePendingId=''; S.studentHomeData=null; S.studentHomeStudentId=''; S.studentHomeAt=0; S.studentHomeError=''; setToken(''); saveUser(null); S.user=null; render(); }
 async function submitAbsen() {
   if (S.submitting) return;
   const target = getFilteredStudents();
@@ -1115,6 +1150,7 @@ async function goto(v) {
   if (v==='dashboard') {
     render();
     if (!isStudentSession()) { await loadDashboard(); render(); }
+    else { await loadStudentHomeSummary(false); render(); }
   } else if (v==='sesi') {
     S.sessionDraftRestored=false;
     if (!S.filterKelas) {
@@ -1183,7 +1219,19 @@ function clearProgressFollowUpFilter() {
 function openStudentProgress(id) { S.progressFollowUpFilter=false; S.progressStudent=String(id); goto('progres'); }
 function viewDashboard(fS) {
   if (isStudentSession()) {
-    return '<div class="app-panel"><div class="app-eyebrow">MUTABAAH PRIBADI</div><h2 class="app-page-title">Assalamu&#39;alaikum, '+esc(S.user.data.name||'Santri')+'.</h2><p class="app-page-subtitle">Lihat catatan guru dan perjalanan belajarmu.</p><button onclick="goto(&#39;progres&#39;)" class="app-primary-action" style="width:100%">Lihat perkembangan belajar</button><button onclick="goto(&#39;rapor&#39;)" class="app-secondary-action" style="width:100%;margin-top:8px">Buka rapor saya</button></div>';
+    const userData=S.user&&S.user.data||{};
+    const data=String(S.studentHomeStudentId||'')===String(currentStudentId()||'')?S.studentHomeData:null;
+    const latest=data&&Array.isArray(data.setoranTerakhir)?data.setoranTerakhir:[];
+    const notes=latest.filter(item=>String(item.catatan||'').trim()).slice(0,2);
+    const stats=data?[['Hadir',data.hadir],['Sakit',data.sakit],['Izin',data.izin],['Alfa',data.alfa],['Poin bulan ini',data.totalPoinBulan]]:[];
+    const statsHtml=stats.map(pair=>'<div class="app-stat-card app-student-home-stat"><div class="app-stat-number">'+(Number(pair[1])||0)+'</div><div class="app-stat-label">'+esc(pair[0])+'</div></div>').join('');
+    const recentHtml=latest.slice(0,3).map(item=>'<article class="app-history-card"><div class="flex items-center justify-between gap-2"><b class="text-sm">'+esc(item.subTipe||item.tipe||'Setoran')+'</b><span class="text-xs text-gray-500">'+esc(item.tanggal||'')+'</span></div><p class="text-sm mt-1">'+esc(item.detail||'')+'</p><div class="flex items-center justify-between gap-2 mt-2"><span class="app-status-pill">'+esc(item.status||'Belum dinilai')+'</span></div></article>').join('');
+    const noteHtml=notes.length?notes.map(item=>'<article class="app-student-teacher-note"><b>'+esc(item.tanggal||'Catatan guru')+'</b><p>'+esc(item.catatan)+'</p></article>').join(''):'<div class="app-empty-state">Belum ada catatan khusus dari guru pada periode ini.</div>';
+    const period=data&&data.periode?esc(data.periode.start)+' – '+esc(data.periode.end):'Bulan berjalan';
+    const loadingState=S.studentHomeLoading?'<div class="app-student-loading">Memuat ringkasan belajarmu…</div>':'';
+    const errorState=S.studentHomeError?'<div class="app-error-state"><span>'+esc(S.studentHomeError)+'</span><button type="button" onclick="loadStudentHomeSummary(true)">Coba lagi</button></div>':'';
+    const noData=!data&&!S.studentHomeLoading&&!S.studentHomeError?'<div class="app-empty-state">Ringkasan belum tersedia.</div>':'';
+    return '<div class="space-y-3"><section class="app-panel"><div class="app-eyebrow">MUTABAAH PRIBADI</div><h2 class="app-page-title">Assalamu&#39;alaikum, '+esc(userData.name||'Santri')+'.</h2><p class="app-page-subtitle">Ini ringkasan perjalanan belajarmu pada periode '+period+'.</p></section>'+loadingState+errorState+noData+(data?'<section class="app-panel"><div class="app-section-heading"><div><h3>Kehadiran dan apresiasi</h3><p>Jumlah status presensi yang tercatat, bukan persentase jadwal.</p></div></div><div class="grid grid-cols-2 sm:grid-cols-3 gap-2">'+statsHtml+'</div></section><section class="app-panel"><div class="app-section-heading"><div><h3>Setoran terbaru</h3><p>Catatan pembelajaran pada periode ini</p></div></div>'+(recentHtml||'<div class="app-empty-state">Belum ada catatan setoran pada periode ini.</div>')+'</section><section class="app-panel"><div class="app-section-heading"><div><h3>Catatan guru</h3><p>Pesan dan arahan dari pembelajaran</p></div></div>'+noteHtml+'</section>':'')+'<div class="grid grid-cols-2 gap-2"><button type="button" onclick="goto(&#39;progres&#39;)" class="app-primary-action">Riwayat belajar</button><button type="button" onclick="goto(&#39;rapor&#39;)" class="app-secondary-action">Rapor saya</button></div><button type="button" onclick="loadStudentHomeSummary(true)" class="app-secondary-action w-full" '+(S.studentHomeLoading?'disabled':'')+'>Perbarui ringkasan</button></div>';
   }
   const d=S.dashboard||{};
   const allPending=d.belumDicatat||d.belumHadir||[];
@@ -2985,6 +3033,9 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   if (S.user && token() && !isStudentSession()) {
     await loadHomeData();
     if (APP_LAUNCH_ROUTE) await goto(APP_LAUNCH_ROUTE);
+    render();
+  } else if (S.user && token() && isStudentSession()) {
+    await loadStudentHomeSummary(true);
     render();
   }
 })();
