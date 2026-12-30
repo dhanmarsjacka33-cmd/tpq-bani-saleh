@@ -1524,3 +1524,32 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media (prefers-reduced-motion:reduce) {
   .app-shell * { animation-duration:.01ms !important; transition-duration:.01ms !important; }
 }
+
+
+/* Quick setoran entry: one shared material, then one-tap learner results. */
+.app-session-student-card.is-selected{
+  border-color:var(--tpq-primary);
+  background:var(--tpq-primary-soft);
+  box-shadow:inset 3px 0 var(--tpq-primary),0 2px 8px rgba(24,39,68,.035)
+}
+.app-session-student-identity{gap:0}
+.app-entry-status-row{margin-top:12px}
+.app-entry-status{min-height:48px;font-size:12px;font-weight:850}
+.app-entry-status:focus-visible,.app-entry-edit:focus-visible,.app-entry-clear:focus-visible{
+  outline:3px solid rgba(79,105,214,.35);outline-offset:2px
+}
+.app-entry-clear{
+  min-height:38px;margin-top:8px;padding:7px 9px;
+  border:0;border-radius:9px;background:transparent;
+  color:var(--tpq-text-muted);font-size:11px;font-weight:750;text-align:left
+}
+.app-entry-clear:active{background:var(--tpq-surface-soft)}
+.app-session-quick-note{
+  margin:3px 0 0;padding:10px 12px;border:1px solid var(--tpq-border);
+  border-radius:12px;background:var(--tpq-surface-soft);
+  color:var(--tpq-text-secondary);font-size:12px;line-height:1.5
+}
+@media(max-width:380px){
+  .app-entry-status{min-height:48px;font-size:11px}
+  .app-entry-edit{max-width:104px;white-space:normal}
+}
