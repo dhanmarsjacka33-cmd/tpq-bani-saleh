@@ -582,8 +582,12 @@ function getInitialData(token) {
   return { students, pointRules: base.pointRules };
 }
 
-function getDashboardData(token, initialData) {
+function getDashboardData(token) {
   const session = verifyStaffSession(token);
+  return getDashboardData_(session, token, null);
+}
+
+function getDashboardData_(session, token, initialData) {
   const cache = CacheService.getScriptCache();
   const cacheKey = getDashboardScopeCacheKey_(session);
   const cached = cache.get(cacheKey);
@@ -646,7 +650,8 @@ function getDashboardData(token, initialData) {
 
 function getHomeData(token) {
   const initial = getInitialData(token);
-  const dashboard = getDashboardData(token, initial);
+  const session = verifyStaffSession(token);
+  const dashboard = getDashboardData_(session, token, initial);
   return { initial, dashboard };
 }
 
