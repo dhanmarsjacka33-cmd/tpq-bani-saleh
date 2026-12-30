@@ -1385,7 +1385,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
       setValues:values=>headerWrites.push({row,column,count,width,values})
     })
   };
-  const ensureHeaders=new Function('safeStr',schemaHeaderSource+'\\nreturn ensureColumns_;')(value=>String(value==null?'':value));
+  const ensureHeaders=new Function('safeStr',schemaHeaderSource+'\nreturn ensureColumns_;')(value=>String(value==null?'':value));
   const newColumns=ensureHeaders(fakeHeaderSheet,['Status','Tanggal_Masuk','Program']);
   if(newColumns.Status!==7||newColumns.Tanggal_Masuk!==8||newColumns.Program!==9||
      headerCalls.length!==2||headerCalls[0].row!==1||headerCalls[0].width!==6||
