@@ -7,10 +7,8 @@ Dokumen ini adalah checklist untuk menerapkan backend TPQ Bani Saleh setelah pen
 - Repository: `dhanmarsjacka33-cmd/tpq-bani-saleh`
 - Branch: `main`
 - Source backend: [Code.gs](https://github.com/dhanmarsjacka33-cmd/tpq-bani-saleh/blob/main/Code.gs)
-- Commit frontend/backend yang sudah masuk `main`: `9c2dad8358b5d4544077c6c7ddd7df32c79e4eee`
-- Blob source `Code.gs` pada commit tersebut: `96f2ae561ba134bbc6b87687a0a147e9148f30ba`
 
-Selalu ambil `Code.gs` dari `main` ketika mulai menerapkan rilis. Jangan menyalin file dari branch lama atau dari riwayat chat jika source di `main` sudah berubah.
+**Gunakan source terbaru pada branch `main` tepat sebelum deployment.** Nomor commit dan blob sengaja tidak dicantumkan di panduan ini karena akan berubah setiap ada merge. Jangan menyalin file dari branch lama, commit yang tercantum di catatan lama, atau riwayat chat.
 
 ## Perubahan backend yang harus ikut diterapkan
 

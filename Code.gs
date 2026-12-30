@@ -139,6 +139,14 @@ function readStudentCoreRows_(sheet) {
   const data=lastRow>0?sheet.getRange(1,1,lastRow,width).getValues():[];
   return {data,statusCol:statusColumn-1};
 }
+// Read only the SANTRI columns needed to validate setoran targets.
+// Avoid fetching unrelated profile/custom columns at the far right of the sheet.
+function readStudentSetoranRows_(sheet, columns) {
+  const lastRow=sheet.getLastRow();
+  const width=Math.max(6,safeInt(columns.status),safeInt(columns.program),safeInt(columns.iqraType),safeInt(columns.iqraLevel));
+  return lastRow>0?sheet.getRange(1,1,lastRow,width).getValues():[];
+}
+
 function invalidateStudentDashboardCache_() {
   const cache=CacheService.getScriptCache();
   cache.remove(INITIAL_DATA_CACHE_KEY);
@@ -1173,7 +1181,7 @@ function saveSetoranMassal(token, data, requestId) {
     const sheet = getSheetOrThrow('LOG_SETORAN');
     const studentSheet = getSheetOrThrow('SANTRI');
     const studentCols = santriColumns();
-    const studentData = studentSheet.getDataRange().getValues();
+    const studentData = readStudentSetoranRows_(studentSheet,studentCols);
     const names = {}, studentMap = {};
     for (let i = 1; i < studentData.length; i++) {
       const id = safeInt(studentData[i][0]);
@@ -1220,7 +1228,7 @@ function saveSetoranBatch(token, entries, requestId, sessionClass) {
     const sheet = getSheetOrThrow('LOG_SETORAN');
     const studentSheet = getSheetOrThrow('SANTRI');
     const studentCols = santriColumns();
-    const studentData = studentSheet.getDataRange().getValues();
+    const studentData = readStudentSetoranRows_(studentSheet,studentCols);
     const studentMap = {};
     for (let i = 1; i < studentData.length; i++) {
       const id = safeInt(studentData[i][0]);
