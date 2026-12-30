@@ -1031,7 +1031,7 @@ if(!appScript.includes('function toggleSetoranMassalStudent(studentId)') || !app
 const attendanceSaveStart6=appScript.indexOf('async function submitAbsen() {');
 const attendanceSaveEnd6=appScript.indexOf('\nasync function submitPoin()',attendanceSaveStart6);
 const attendanceSaveSource6=appScript.slice(attendanceSaveStart6,attendanceSaveEnd6);
-if(attendanceSaveSource6.includes('if (!confirm(`Simpan presensi')||!attendanceSaveSource6.includes('result.success!==true')||!appScript.includes('Simpan presensi · '+ 'fS.length')) throw new Error('Presensi harus mengurangi konfirmasi ekstra dan hanya berhasil setelah konfirmasi server.');
+if(attendanceSaveSource6.includes('if (!confirm(`Simpan presensi')||!attendanceSaveSource6.includes('result.success!==true')||!appScript.includes("'Simpan presensi · '+fS.length+' santri'")) throw new Error('Presensi harus mengurangi konfirmasi ekstra dan hanya berhasil setelah konfirmasi server.');
 const pointViewStart6=appScript.indexOf('function viewPoin(fS) {');
 const pointViewEnd6=appScript.indexOf('\nfunction viewProgress(fS)',pointViewStart6);
 const pointViewSource6=appScript.slice(pointViewStart6,pointViewEnd6);
