@@ -29,7 +29,7 @@ Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google
 11. Profil santri mencakup program dan informasi wali; akun guru dibatasi ke kelas tugas melalui backend.
 12. Arsip santri mempertahankan riwayat; penghapusan permanen dinonaktifkan.
 13. Poin dan setoran batch memakai request ID agar retry dengan payload yang sama tidak menambah entri kedua.
-14. Service worker memakai cache `tpq-bani-saleh-v20` dan mem-precache URL stylesheet berversi yang sama dengan index.html.
+14. Service worker memakai cache `tpq-bani-saleh-v21` dan mem-precache URL stylesheet berversi yang sama dengan index.html.
 
 15. Dashboard Admin menerima ringkasan distribusi santri, status aktif/nonaktif, kelompok, program, penempatan Iqra, dan kualitas kelengkapan data. Ringkasan ini hanya diberikan kepada peran admin; guru tetap menerima roster sesuai kelas tugas.
 16. Edit profil santri dan akun memvalidasi field lengkap sebelum menulis; update berdekatan pada satu baris digabung ke `setValues` agar panggilan Spreadsheet service berkurang.
@@ -104,3 +104,11 @@ Validasi hanya berjalan untuk materi Iqra Hitam/Iqra Hijau; log historis tidak d
 Form Setoran individual mengikuti jenis buku/jilid dari profil. Jika penempatan belum lengkap, guru harus melengkapi profil terlebih dahulu atau memilih jenis materi lain yang memang sesuai untuk santri tersebut.
 
 Update profil, akun, arsip, dan pemulihan memakai satu operasi setValues per baris untuk rentang kolom yang mencakup field yang diubah. Nilai sela disalin dari snapshot baris yang sama agar field yang tidak diedit tetap terjaga.
+
+## Idempotensi pembuatan santri dan akun
+
+addSantri dan addUser menerima request ID tambahan. Jika ID dan fingerprint payload identik pernah berhasil diproses dalam 30 hari, server mengembalikan hasil yang tersimpan dan tidak menjalankan appendRow kedua.
+
+Fingerprint backend dibuat dengan SHA-256. Untuk pembuatan santri, hasil yang disimpan pada Script Properties hanya berisi success dan ID; PIN sementara tidak disimpan dalam hasil idempotensi. PIN hanya dikembalikan pada respons pertama. Pada retry cache-hit yang tidak memiliki PIN, frontend membuka Edit Profil untuk admin menetapkan PIN baru.
+
+Frontend menyimpan request ID dan fingerprint SHA-256 saja pada localStorage. Payload berisi PIN/password tidak ditulis mentah ke key idempotensi. Request ID lama dengan fingerprint JSON yang masih tersimpan dimigrasikan ketika payload yang sama dikirim ulang.
