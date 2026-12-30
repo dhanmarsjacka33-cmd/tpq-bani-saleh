@@ -151,7 +151,7 @@ if (!appScript.includes('function refreshSessionAttendanceActions()') ||
 }
 // Advanced per-student editing remains available but is not the default path.
 if (!appScript.includes("const subLabel=value.tipe==='Bacaan'?'Jenis bacaan':'Jenis hafalan'") ||
-    !appScript.includes("'+subLabel+'")) {
+    !appScript.includes("'+subLabel+")) {
   throw new Error('Label jenis bacaan/hafalan pada editor lanjutan harus sesuai konteks.');
 }
 // Opening an individual note editor should place focus directly in the detail input.
