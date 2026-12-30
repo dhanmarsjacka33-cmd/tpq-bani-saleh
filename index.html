@@ -2430,12 +2430,13 @@ function getSessionMaterialCandidates(present) {
 function sessionMaterialGroupSelector(present) {
   const busy=!!(S.submitting||S.sessionSaving);
   if (S.sessionMaterial.tipe==='Bacaan' && /Iqra/i.test(S.sessionMaterial.subTipe)) {
-    return '<p class="app-iqra-note">Target otomatis dibatasi ke '+esc(S.sessionMaterial.subTipe)+' Jilid '+esc(S.setoranData.jilid)+'. Buku atau jilid berbeda tidak akan ikut.</p>';
+    return '<p class="app-iqra-note">Otomatis untuk santri '+esc(S.sessionMaterial.subTipe)+' · Jilid '+esc(S.setoranData.jilid)+'. Santri pada jilid lain tidak ikut.</p>';
   }
   const options=getSessionProgramOptions(present);
   if (!options.includes(S.sessionGroupProgram)) S.sessionGroupProgram=options[0]||'';
-  if (!options.length) return '<p class="app-iqra-note">Belum ada program belajar yang dapat dikelompokkan pada daftar hadir.</p>';
-  return '<label class="app-field-label">Program belajar<select class="app-select" '+(busy?'disabled':'')+' onchange="setSessionGroupProgram(this.value)">'+options.map(program=>'<option value="'+esc(program)+'" '+(S.sessionGroupProgram===program?'selected':'')+'>'+esc(program)+'</option>').join('')+'</select></label><p class="app-iqra-note">Materi massal hanya diterapkan pada program yang dipilih.</p>';
+  if (!options.length) return '<p class="app-iqra-note">Belum ada santri hadir untuk program ini.</p>';
+  if (options.length===1) return '<p class="app-iqra-note">Program: <b>'+esc(options[0])+'</b>. Dipilih otomatis.</p>';
+  return '<label class="app-field-label">Kelompok program<select class="app-select" '+(busy?'disabled':'')+' onchange="setSessionGroupProgram(this.value)">'+options.map(program=>'<option value="'+esc(program)+'" '+(S.sessionGroupProgram===program?'selected':'')+'>'+esc(program)+'</option>').join('')+'</select></label>';
 }
 function setSessionGroupProgram(value) {
   if(S.submitting||S.sessionSaving) return;
