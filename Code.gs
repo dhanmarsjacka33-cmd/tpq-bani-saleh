@@ -582,20 +582,25 @@ function buildAdminRosterSummary_(allStudents) {
   let withoutClass = 0;
   let withoutProgram = 0;
   let incompleteIqra = 0;
+  let studentsNeedingReview = 0;
 
   active.forEach(student => {
     const className = safeStr(student.kelas).trim();
     const program = safeStr(student.program).trim();
     const programKey = program || 'Belum diatur';
+    const isIqraProgram = program.toLowerCase() === 'iqra';
+    const book = isIqraProgram ? safeStr(student.jenisIqra).trim() : '';
+    const level = isIqraProgram ? safeStr(student.jilidIqra).trim() : '';
+    const incompletePlacement = isIqraProgram && (!book || !/^[1-6]$/.test(level));
     programs[programKey] = (programs[programKey] || 0) + 1;
     if (className) classes[className.toLowerCase()] = className;
     else withoutClass++;
 
     if (!program) withoutProgram++;
-    if (program.toLowerCase() === 'iqra') {
-      const book = safeStr(student.jenisIqra).trim();
-      const level = safeStr(student.jilidIqra).trim();
-      if (!book || !/^[1-6]$/.test(level)) incompleteIqra++;
+    if (incompletePlacement) incompleteIqra++;
+    if (!className || !program || incompletePlacement) studentsNeedingReview++;
+
+    if (isIqraProgram) {
       const key = (book || 'Belum ditempatkan') + '|' + (level || '—');
       if (!iqra[key]) iqra[key] = { jenisIqra: book || 'Belum ditempatkan', jilid: level || '—', jumlah: 0 };
       iqra[key].jumlah++;
@@ -608,10 +613,9 @@ function buildAdminRosterSummary_(allStudents) {
     totalKelompok: Object.keys(classes).length,
     distribusiProgram: Object.keys(programs).map(program => ({ program, jumlah: programs[program] })).sort((a,b) => b.jumlah - a.jumlah || a.program.localeCompare(b.program, 'id')),
     distribusiIqra: Object.values(iqra).sort((a,b) => a.jenisIqra.localeCompare(b.jenisIqra, 'id') || String(a.jilid).localeCompare(String(b.jilid), 'id', { numeric: true })),
-    kualitasData: { tanpaKelas: withoutClass, tanpaProgram: withoutProgram, iqraBelumLengkap: incompleteIqra }
+    kualitasData: { tanpaKelas: withoutClass, tanpaProgram: withoutProgram, iqraBelumLengkap: incompleteIqra, perluDitindaklanjuti: studentsNeedingReview }
   };
 }
-
 function getInitialData(token) {
   const session = verifyStaffSession(token);
   const schema = ensureAppSchema();
