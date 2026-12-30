@@ -733,7 +733,7 @@ if(!s2_individualViewSource.includes('const subtypeControl=lockedIqra')||
    !s2_individualViewSource.includes('const detailPlaceholder=lockedIqra&&hasPlacement')||
    !s2_individualViewSource.includes('needsPlacement?')||
    !s2_individualViewSource.includes('placementIncomplete||S.submitting')||
-   !s2_individualViewSource.includes('Simpan '+selected.length+' setoran')) {
+   !s2_individualViewSource.includes("Simpan '+selected.length+' setoran")) {
   throw new Error('Kartu individual harus memakai penempatan profil Iqra dan mengunci penyimpanan bila penempatan belum lengkap.');
 }
 const validatorStart = backend.indexOf('function validateIqraPlacement_(');
