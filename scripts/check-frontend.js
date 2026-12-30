@@ -1367,5 +1367,53 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
     throw new Error('Frontend harus mendaftarkan service worker lokal.');
   }
 }
+
+{
+  const schemaHeaderStart=backend.indexOf('function ensureColumns_(sheet, requiredHeaders) {');
+  const schemaHeaderEnd=backend.indexOf('\\nfunction ',schemaHeaderStart+20);
+  const schemaHeaderSource=backend.slice(schemaHeaderStart,schemaHeaderEnd);
+  if(schemaHeaderStart<0||schemaHeaderEnd<0||!schemaHeaderSource.includes('getRange(1,1,1,lastCol).getValues()')||
+     !schemaHeaderSource.includes('setValues([missing])')) {
+    throw new Error('Pemeriksaan skema harus membaca header sekali dan menambah semua header yang hilang dalam satu operasi.');
+  }
+  const headerCalls=[];
+  const headerWrites=[];
+  const fakeHeaderSheet={
+    getLastColumn:()=>6,
+    getRange:(row,column,count,width)=>({
+      getValues:()=>{headerCalls.push({row,column,count,width});return [['ID','Nama','Poin','Gelar','PIN','Kelas']];},
+      setValues:values=>headerWrites.push({row,column,count,width,values})
+    })
+  };
+  const ensureHeaders=new Function('safeStr',schemaHeaderSource+'\\nreturn ensureColumns_;')(value=>String(value==null?'':value));
+  const newColumns=ensureHeaders(fakeHeaderSheet,['Status','Tanggal_Masuk','Program']);
+  if(newColumns.Status!==7||newColumns.Tanggal_Masuk!==8||newColumns.Program!==9||
+     headerCalls.length!==2||headerCalls[0].row!==1||headerCalls[0].width!==6||
+     headerWrites.length!==1||headerWrites[0].column!==7||
+     headerWrites[0].values[0].join(',')!=='Status,Tanggal_Masuk,Program') {
+    throw new Error('Penambahan header yang hilang harus memakai satu pembacaan dan satu penulisan berurutan.');
+  }
+  const existingCalls=[];
+  const fakeExistingSheet={
+    getLastColumn:()=>5,
+    getRange:(row,column,count,width)=>({
+      getValues:()=>{existingCalls.push({row,column,count,width});return [['ID','Nama','Poin','Status','Program']];},
+      setValues:values=>existingCalls.push({write:true,row,column,count,width,values})
+    })
+  };
+  const existingColumns=ensureHeaders(fakeExistingSheet,['Status','Program','Jenis_Iqra']);
+  if(existingColumns.Status!==4||existingColumns.Program!==5||existingColumns.Jenis_Iqra!==6||
+     existingCalls.length!==2||!existingCalls[1].write||existingCalls[1].column!==6) {
+    throw new Error('Pemetaan header lama harus dipertahankan tanpa membuat kolom duplikat.');
+  }
+  if(!backend.includes('const SANTRI_SCHEMA_HEADERS_ = [')||
+     !backend.includes('ensureColumns_(santri,SANTRI_SCHEMA_HEADERS_)')||
+     !backend.includes("ensureColumns_(users,['Role','Kelas'])")||
+     !backend.includes('return {santri:santriCols};')||
+     !backend.includes('getAllStudentRecords(schema && schema.santri)')) {
+    throw new Error('Pemuatan awal harus memakai pemetaan kolom hasil pemeriksaan skema yang sama, bukan memindai header ulang.');
+  }
+}
+
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
