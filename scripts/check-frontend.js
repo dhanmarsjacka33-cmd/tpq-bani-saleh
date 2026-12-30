@@ -906,6 +906,28 @@ if(!setoranBatchSource.includes('invalidateStudentDashboardCache_()')||
    !setoranMassSource.includes("'Perlu Ulang'")) {
   throw new Error('Penyimpanan setoran harus memakai invalidasi cache terarah, menolak rating kosong, dan menerima Perlu Ulang.');
 }
+if(!setoranBatchSource.includes('readStudentSetoranRows_(studentSheet,studentCols)')||
+   !setoranMassSource.includes('readStudentSetoranRows_(studentSheet,studentCols)')||
+   setoranBatchSource.includes('studentSheet.getDataRange()')||
+   setoranMassSource.includes('studentSheet.getDataRange()')) {
+  throw new Error('Setoran massal/batch harus memakai pembacaan SANTRI yang dibatasi sampai kolom validasi terakhir.');
+}
+{
+  const readerStart=backend.indexOf('function readStudentSetoranRows_(sheet, columns) {');
+  const readerEnd=backend.indexOf('\\nfunction ',readerStart+20);
+  const readerSource=backend.slice(readerStart,readerEnd);
+  if(readerStart<0||readerEnd<0||!readerSource.includes('Math.max(6,safeInt(columns.status),safeInt(columns.program),safeInt(columns.iqraType),safeInt(columns.iqraLevel))')) {
+    throw new Error('Pembaca roster setoran harus menghitung lebar berdasarkan kolom yang benar-benar diperlukan.');
+  }
+  const reader=new Function('safeInt',readerSource+'\\nreturn readStudentSetoranRows_;')(value=>Number(value)||0);
+  let requested=null;
+  const fakeSheet={getLastRow:()=>8,getRange:(...args)=>{requested=args;return {getValues:()=>[['header'],['row']]};}};
+  const rows=reader(fakeSheet,{status:9,program:13,iqraType:17,iqraLevel:18});
+  if(JSON.stringify(requested)!==JSON.stringify([1,1,8,18])||rows.length!==2) throw new Error('Pembaca roster setoran harus membaca satu rentang hingga kolom Iqra terakhir yang diperlukan.');
+  let unexpectedRead=false;
+  const empty=reader({getLastRow:()=>0,getRange:()=>{unexpectedRead=true;throw new Error('should not read empty sheet');}},{status:9,program:13,iqraType:17,iqraLevel:18});
+  if(empty.length!==0||unexpectedRead) throw new Error('Pembaca roster setoran harus aman pada sheet tanpa baris.');
+}
 
 const attendanceReaderStart=backend.indexOf('function getAttendanceRowNumbersForDate_(sheet, dateKey) {');
 const attendanceReaderEnd=backend.indexOf('\nfunction getAttendanceByDate(',attendanceReaderStart);
