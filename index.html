@@ -334,7 +334,7 @@ const S = {
   sessionMaterial:{tipe:'Bacaan',subTipe:'Iqra Hitam',detail:''}, sessionEntries:{}, sessionSaving:false,
   sessionGroupProgram:'', sessionDraftDirty:false, sessionDraftRestored:false,
   progressStudent:'', progressData:null, progressStart:firstDayOfMonthLocalISO(), progressEnd:todayLocalISO(),
-  santriTab:'aktif', santriArchive:[], createdSantriPin:'', santriProgramFilter:'Semua', santriBookFilter:'Semua', santriJilidFilter:'Semua', settingsTab:'points', users:[], editingUser:null, reportLoading:false,
+  santriTab:'aktif', santriArchive:[], archiveLoading:false, archiveError:'', createdSantriPin:'', santriProgramFilter:'Semua', santriBookFilter:'Semua', santriJilidFilter:'Semua', settingsTab:'points', users:[], usersLoading:false, usersError:'', editingUser:null, reportLoading:false, reportError:'',
   poinTab: 'aturan', poinMode: 'individual', poinDrafts: {}, selectedStudents: [], selectedRules: {}, customAmount: '', customNote: '',
   setoranMode: 'massal', setoranDrafts: {},
   setoranData: { studentIds: [], tipe: 'Bacaan', subTipe: 'Iqra Hitam', jilid: '1', halaman: '', juz: '30', surah: '', ayatStart: '', ayatEnd: '', detailManual: '', status: '', catatan: '' },
@@ -620,7 +620,8 @@ async function submitAbsen() {
   if (!confirm(`Simpan presensi ${target.length} santri untuk ${S.absenTanggal}${S.filterKelas ? ' · kelas ' + S.filterKelas : ' · semua kelas'}?`)) return;
   S.submitting = true; renderMainOnly();
   try {
-    await api('saveAttendance', {tanggal:S.absenTanggal, records:recs});
+    const result=await api('saveAttendance', {tanggal:S.absenTanggal, records:recs});
+    if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan presensi.');
     dashCache.data = null; dashCache.ts = 0;
     S.absenError = '';
     showToast(`Presensi tersimpan: ${recs.filter(r=>r.status==='Hadir').length} hadir, ${recs.length-recs.filter(r=>r.status==='Hadir').length} lainnya.`, 'success');
@@ -680,7 +681,8 @@ async function submitPoin() {
   S.submitting = true;
   renderMainOnly();
   try {
-    await api(action, ...args);
+    const result=await api(action, ...args);
+    if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan poin.');
     clearIdempotencyKey(actionKey);
     const selectedSet = new Set(studentIds.map(String));
     S.students.forEach(student => {
@@ -1188,7 +1190,7 @@ function viewAbsensi(fS) {
     return `<div class="bg-white dark:bg-gray-800 p-2 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 space-y-1">
       <div class="font-bold text-sm text-gray-800 dark:text-white">${esc(s.name)}</div>
       <div class="grid grid-cols-4 gap-1">
-        ${['Hadir','Sakit','Izin','Alfa'].map(st=>`<button onclick="if(S.absenLoading||S.submitting)return;S.absenData[${s.id}] ||= {status:'',keterangan:''};S.absenData[${s.id}].status='${st}';render()" ${S.absenLoading||S.submitting ? 'disabled' : ''} class="status-btn status-${st.toLowerCase()} ${d.status===st?'active':''}">${st}</button>`).join('')}
+        ${['Hadir','Sakit','Izin','Alfa'].map(st=>`<button type="button" aria-pressed="${d.status===st}" onclick="if(S.absenLoading||S.submitting)return;S.absenData[${s.id}] ||= {status:'',keterangan:''};S.absenData[${s.id}].status='${st}';render()" ${S.absenLoading||S.submitting ? 'disabled' : ''} class="status-btn status-${st.toLowerCase()} ${d.status===st?'active':''}">${st}</button>`).join('')}
       </div>
       ${d.status && d.status!=='Hadir'?`<input type="text" aria-label="Keterangan ${esc(s.name)}" value="${esc(d.keterangan)}" oninput="S.absenData[${s.id}].keterangan=this.value" ${S.absenLoading||S.submitting?'disabled':''} placeholder="Keterangan ${d.status.toLowerCase()} (opsional)" class="w-full text-xs border rounded px-2 py-1 dark:bg-gray-700 dark:border-gray-600">`:''}
       ${!d.status?'<div class="text-xs text-amber-700 dark:text-amber-300 font-semibold">Belum diisi</div>':''}
@@ -1206,9 +1208,9 @@ function viewAbsensi(fS) {
       ${S.absenError ? `<div class="rounded-lg bg-red-50 dark:bg-red-900/20 p-2 text-xs text-red-700 dark:text-red-300">Presensi gagal dimuat: ${esc(S.absenError)} <button onclick="loadAbsensi().then(render);render()" class="font-bold underline ml-1">Coba lagi</button></div>` : `<div class="text-xs text-gray-500">${S.absenLoading ? 'Memuat presensi...' : 'Daftar aktif: ' + fS.length + ' santri' + (S.filterKelas ? ' · ' + esc(S.filterKelas) : ' · semua kelas') + '. Status yang belum dipilih tidak akan otomatis dianggap hadir.'}</div>`}
       ${searchActive ? '<p class="app-session-bulk-hint">Pencarian aktif: “'+esc(searchActive)+'”. Aksi massal dan simpan presensi hanya mencakup '+fS.length+' santri yang cocok. Hapus pencarian untuk kembali ke seluruh daftar sesuai filter kelas.</p>' : ''}
       <div class="grid grid-cols-3 gap-1">
-        <button type="button" ${S.absenLoading||S.submitting||S.absenError ? 'disabled' : ''} onclick="markRemainingAttendancePresent()" class="bg-green-100 disabled:opacity-50 dark:bg-green-900/50 text-green-700 dark:text-green-300 text-xs font-bold py-2 rounded-lg">✅ Semua yang belum</button>
-        <button ${S.absenLoading||S.submitting||S.absenError ? 'disabled' : ''} onclick="markAttendanceForProgram('Iqra')" class="bg-emerald-100 disabled:opacity-50 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold py-2 rounded-lg">✅ Iqra</button>
-        <button ${S.absenLoading||S.submitting||S.absenError ? 'disabled' : ''} onclick="markAttendanceForProgram('Quran')" class="bg-purple-100 disabled:opacity-50 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 text-xs font-bold py-2 rounded-lg">✅ Quran</button>
+        <button type="button" ${S.absenLoading||S.submitting||S.absenError ? 'disabled' : ''} onclick="markRemainingAttendancePresent()" class="bg-green-100 disabled:opacity-50 dark:bg-green-900/50 text-green-700 dark:text-green-300 text-xs font-bold py-2 rounded-lg">Isi status kosong</button>
+        <button ${S.absenLoading||S.submitting||S.absenError ? 'disabled' : ''} onclick="markAttendanceForProgram('Iqra')" class="bg-emerald-100 disabled:opacity-50 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold py-2 rounded-lg">Iqra · isi hadir</button>
+        <button ${S.absenLoading||S.submitting||S.absenError ? 'disabled' : ''} onclick="markAttendanceForProgram('Quran')" class="bg-purple-100 disabled:opacity-50 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 text-xs font-bold py-2 rounded-lg">Al-Qur'an · isi hadir</button>
       </div>
       <p class="text-xs text-gray-500">Aksi massal hanya mengisi status kosong; status Hadir, Sakit, Izin, atau Alfa yang sudah dipilih tidak akan ditimpa.</p>
     </div>
@@ -1234,6 +1236,7 @@ function getPointEligibleStudents() {
 }
 
 function togglePointStudent(id) {
+  if(S.submitting) return;
   const studentId = Number(id);
   if (!Number.isFinite(studentId)) return;
   if (S.selectedStudents.includes(studentId)) {
@@ -1244,6 +1247,7 @@ function togglePointStudent(id) {
   renderMainOnly();
 }
 function selectPointStudents(mode) {
+  if(S.submitting) return;
   const students = getFilteredStudents();
   if (mode === 'present') {
     const present = new Set(getHadirIds().map(Number));
@@ -1258,6 +1262,7 @@ function selectPointStudents(mode) {
   renderMainOnly();
 }
 function selectPointRule(id) {
+  if(S.submitting) return;
   const key = String(id);
   const current = Object.keys(S.selectedRules || {});
   S.selectedRules = current.length === 1 && current[0] === key ? {} : { [key]: 1 };
