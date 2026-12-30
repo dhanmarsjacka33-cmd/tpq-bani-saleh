@@ -1877,30 +1877,30 @@ function renderSessionStudentCard(student) {
   ];
   const statusButtons=statuses.map(item=>{
     const active=value.include&&value.status===item.value;
-    return '<button type="button" onclick="setSessionRating('+student.id+',\\''+item.value+'\\')" '+(busy?'disabled':'')+' aria-pressed="'+(active?'true':'false')+'" class="app-entry-status '+(active?'active':'')+'">'+item.label+'</button>';
+    return '<button type="button" onclick="setSessionRating('+student.id+',\''+item.value+'\')" '+(busy?'disabled':'')+' aria-pressed="'+(active?'true':'false')+'" class="app-entry-status '+(active?'active':'')+'">'+item.label+'</button>';
   }).join('');
   const sub=value.tipe==='Bacaan'?['Iqra Hitam','Iqra Hijau','Al-Quran']:['Hafalan Surah','Hafalan Doa'];
   const subLabel=value.tipe==='Bacaan'?'Jenis bacaan':'Jenis hafalan';
   const editor=value.editing
     ? '<div class="app-session-editor">'+
         '<label class="app-field-label">Detail setoran'+
-          '<input id="session-detail-'+student.id+'" value="'+esc(value.detail||'')+'" oninput="setSessionEntry('+student.id+',\\'detail\\',this.value)" '+(busy?'disabled':'')+' placeholder="Contoh: Jilid 2 halaman 8 / An-Nas ayat 1–6" inputmode="text" enterkeyhint="next" autocomplete="off" autocapitalize="sentences" class="app-input">'+
+          '<input id="session-detail-'+student.id+'" value="'+esc(value.detail||'')+'" oninput="setSessionEntry('+student.id+',\'detail\',this.value)" '+(busy?'disabled':'')+' placeholder="Contoh: Jilid 2 halaman 8 / An-Nas ayat 1–6" inputmode="text" enterkeyhint="next" autocomplete="off" autocapitalize="sentences" class="app-input">'+
         '</label>'+
         '<div class="grid grid-cols-2 gap-2">'+
           '<label class="app-field-label">Jenis materi'+
-            '<select aria-label="Jenis materi '+esc(student.name)+'" onchange="setSessionEntry('+student.id+',\\'tipe\\',this.value);setSessionEntry('+student.id+',\\'subTipe\\',this.value===\\'Bacaan\\'?\\'Iqra Hitam\\':\\'Hafalan Surah\\');renderMainOnly()" '+(busy?'disabled':'')+' class="app-select">'+
+            '<select aria-label="Jenis materi '+esc(student.name)+'" onchange="setSessionEntry('+student.id+',\'tipe\',this.value);setSessionEntry('+student.id+',\'subTipe\',this.value===\'Bacaan\'?\'Iqra Hitam\':\'Hafalan Surah\');renderMainOnly()" '+(busy?'disabled':'')+' class="app-select">'+
               '<option value="Bacaan" '+(value.tipe==='Bacaan'?'selected':'')+'>Bacaan</option>'+
               '<option value="Hafalan" '+(value.tipe==='Hafalan'?'selected':'')+'>Hafalan</option>'+
             '</select>'+
           '</label>'+
           '<label class="app-field-label">'+subLabel+
-            '<select aria-label="Subjenis materi '+esc(student.name)+'" onchange="setSessionEntry('+student.id+',\\'subTipe\\',this.value);renderMainOnly()" '+(busy?'disabled':'')+' class="app-select">'+
+            '<select aria-label="Subjenis materi '+esc(student.name)+'" onchange="setSessionEntry('+student.id+',\'subTipe\',this.value);renderMainOnly()" '+(busy?'disabled':'')+' class="app-select">'+
               sub.map(item=>'<option value="'+item+'" '+(value.subTipe===item?'selected':'')+'>'+item+'</option>').join('')+
             '</select>'+
           '</label>'+
         '</div>'+
         '<label class="app-field-label">Catatan guru (opsional)'+
-          '<input value="'+esc(value.catatan||'')+'" oninput="setSessionEntry('+student.id+',\\'catatan\\',this.value)" '+(busy?'disabled':'')+' placeholder="Koreksi atau arahan untuk santri" autocomplete="off" class="app-input">'+
+          '<input value="'+esc(value.catatan||'')+'" oninput="setSessionEntry('+student.id+',\'catatan\',this.value)" '+(busy?'disabled':'')+' placeholder="Koreksi atau arahan untuk santri" autocomplete="off" class="app-input">'+
         '</label>'+
       '</div>'
     : '';
