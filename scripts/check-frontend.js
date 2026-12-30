@@ -375,7 +375,7 @@ const updateSantriSource=backend.slice(updateSantriStart,updateSantriEnd);
 if(updateSantriStart<0||updateSantriEnd<0 ||
    updateSantriSource.indexOf('validateIqraPlacement_(nextProgram, nextBook, nextLevel, nextPage)')<0 ||
    updateSantriSource.indexOf('birthDate && !/')<0 ||
-   updateSantriSource.indexOf('writeRowUpdates_(sheet, i + 1, updates)') <
+   updateSantriSource.indexOf('writeRowUpdates_(sheet, i + 1, updates, data[i])') <
      Math.max(updateSantriSource.indexOf('validateIqraPlacement_(nextProgram, nextBook, nextLevel, nextPage)'),updateSantriSource.indexOf('birthDate && !/'))) {
   throw new Error('Profil santri harus divalidasi penuh sebelum satu pun sel ditulis.');
 }
@@ -384,10 +384,10 @@ const updateUserEnd=backend.indexOf('\nfunction deleteUser(',updateUserStart);
 const updateUserSource=backend.slice(updateUserStart,updateUserEnd);
 if(updateUserStart<0||updateUserEnd<0 ||
    updateUserSource.indexOf('password.length < 8')<0 ||
-   updateUserSource.indexOf('password.length < 8') > updateUserSource.indexOf('writeRowUpdates_(sheet, i + 1, updates)')) {
+   updateUserSource.indexOf('password.length < 8') > updateUserSource.indexOf('writeRowUpdates_(sheet, i + 1, updates, data[i])')) {
   throw new Error('Password dan role akun harus divalidasi sebelum mutasi spreadsheet.');
 }
-const rowWriterStart=backend.indexOf('function writeRowUpdates_(sheet, rowNumber, updates) {');
+const rowWriterStart=backend.indexOf('function writeRowUpdates_(sheet, rowNumber, updates, existingRow) {');
 const rowWriterEnd=backend.indexOf('\nfunction updateSantri(',rowWriterStart);
 if(rowWriterStart<0||rowWriterEnd<0) throw new Error('Helper batch penulisan profil tidak tersedia.');
 const rowWriter=new Function(backend.slice(rowWriterStart,rowWriterEnd)+'\nreturn writeRowUpdates_;')();
