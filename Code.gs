@@ -1345,7 +1345,7 @@ function normalizeStudentProgram_(value) {
   return 'Lainnya';
 }
 
-function addSantri(token, p) {
+function addSantri(token, p, requestId) {
   verifySession(token, 'admin');
   if (!p || !safeStr(p.name).trim() || !safeStr(p.kelas).trim()) throw new Error('Nama dan kelas santri wajib diisi.');
   return withLock(() => {
@@ -1356,8 +1356,19 @@ function addSantri(token, p) {
     const jilidIqra = safeStr(p.jilidIqra).trim();
     const halamanIqra = safeStr(p.halamanIqra).trim();
     validateIqraPlacement_(program, jenisIqra, jilidIqra, halamanIqra);
+    const transactionPayload = {
+      name: safeStr(p.name).trim(), kelas: safeStr(p.kelas).trim(),
+      badge: safeStr(p.badge) || 'Berkembang', pin: safeStr(p.pin).trim(),
+      program, jenisIqra, jilidIqra, halamanIqra,
+      jenisKelamin: safeStr(p.jenisKelamin).trim(),
+      tanggalLahir: safeStr(p.tanggalLahir).trim(),
+      namaWali: safeStr(p.namaWali).trim(),
+      whatsappWali: safeStr(p.whatsappWali).trim()
+    };
+    const transaction = beginIdempotentAction('santri_add', requestId, transactionPayload);
+    if (transaction.cacheHit) return transaction.result;
     const id = getNextId(sheet);
-    const pin = safeStr(p.pin).trim() || generateRandomPin();
+    const pin = transactionPayload.pin || generateRandomPin();
     const salt = Utilities.getUuid();
     const storedPin = 'sha256p$' + salt + '$' + secretHash(pin, salt);
     const row = new Array(sheet.getLastColumn()).fill('');
@@ -1373,7 +1384,9 @@ function addSantri(token, p) {
     row[cols.guardianPhone - 1] = safeStr(p.whatsappWali).trim();
     sheet.appendRow(row);
     invalidateCache();
-    return { success: true, id, pin };
+    const result = { success: true, id, pin };
+    completeIdempotentAction(transaction, result);
+    return result;
   });
 }
 function writeRowUpdates_(sheet, rowNumber, updates, existingRow) {
@@ -1522,7 +1535,7 @@ function getUsers(token) {
     kelas: classIndex >= 0 ? safeStr(row[classIndex]) : ''
   }));
 }
-function addUser(token, payload) {
+function addUser(token, payload, requestId) {
   verifySession(token, 'admin');
   ensureAppSchema();
   const username = safeStr(payload && payload.username).trim();
@@ -1535,6 +1548,9 @@ function addUser(token, payload) {
   if (!name || (role !== 'admin' && role !== 'guru')) throw new Error('Nama dan peran akun harus diisi.');
   if (role === 'guru' && !kelas) throw new Error('Pilih minimal satu kelas untuk akun guru.');
   return withLock(() => {
+    const transactionPayload = { username, password, name, role, kelas };
+    const transaction = beginIdempotentAction('user_add', requestId, transactionPayload);
+    if (transaction.cacheHit) return transaction.result;
     const sheet = getSheetOrThrow('USERS');
     const data = sheet.getDataRange().getValues();
     if (data.slice(1).some(row => safeStr(row[0]).toLowerCase() === username.toLowerCase())) throw new Error('Username sudah digunakan.');
@@ -1547,7 +1563,9 @@ function addUser(token, payload) {
     row[headers.indexOf('Role')] = role;
     row[headers.indexOf('Kelas')] = kelas;
     sheet.appendRow(row);
-    return { success: true, username };
+    const result = { success: true, username };
+    completeIdempotentAction(transaction, result);
+    return result;
   });
 }
 function updateUser(token, username, payload) {
