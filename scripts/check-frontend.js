@@ -875,8 +875,11 @@ const saveAttendanceEnd=backend.indexOf('\nfunction ',saveAttendanceStart+20);
 const saveAttendanceSource=backend.slice(saveAttendanceStart,saveAttendanceEnd);
 if(!saveAttendanceSource.includes("getHeaderIndexFromData_(studentRows, studentSheet, 'Status')")||
    saveAttendanceSource.includes('santriColumns()')||
-   !saveAttendanceSource.includes('getRange(2, 2, lastRow - 1, 5)')) {
-  throw new Error('Penyimpanan absensi harus menghindari pembacaan kolom profil yang tidak diperlukan.');
+   !saveAttendanceSource.includes('readAttendanceEntriesForDate_(attendanceSheet,payload.tanggal,3,4)')||
+   saveAttendanceSource.includes('getRange(2, 2, lastRow - 1, 5)')||
+   !saveAttendanceSource.includes('writeSparseColumnUpdates_(studentSheet,3,pointUpdates)')||
+   saveAttendanceSource.includes('pointValues = studentSheet.getRange(')) {
+  throw new Error('Penyimpanan presensi harus membaca hanya data tanggal terkait dan memperbarui saldo yang berubah tanpa pembacaan kolom ulang.');
 }
 const pointMultiStart=backend.indexOf('function savePointsMulti(token, studentIds, rulesList, requestId) {');
 const pointMultiEnd=backend.indexOf('\nfunction ',pointMultiStart+20);
@@ -905,18 +908,20 @@ if(!setoranBatchSource.includes('invalidateStudentDashboardCache_()')||
   throw new Error('Penyimpanan setoran harus memakai invalidasi cache terarah, menolak rating kosong, dan menerima Perlu Ulang.');
 }
 
-const attendanceReaderStart=backend.indexOf('function readAttendanceRowsForDate_(sheet, dateKey, dataStartColumn, dataWidth) {');
+const attendanceReaderStart=backend.indexOf('function getAttendanceRowNumbersForDate_(sheet, dateKey) {');
 const attendanceReaderEnd=backend.indexOf('\nfunction getAttendanceByDate(',attendanceReaderStart);
 const attendanceReaderSource=backend.slice(attendanceReaderStart,attendanceReaderEnd);
 if(attendanceReaderStart<0||
    !attendanceReaderSource.includes('getRange(2,1,lastRow-1,2)')||
    !attendanceReaderSource.includes('sessionDateKey(dateValues[i][1],dateValues[i][0])')||
    !attendanceReaderSource.includes('getRange(startRow,dataStartColumn,next-index,dataWidth)')||
+   !attendanceReaderSource.includes('result.push({row:startRow+offset,values})')||
+   !backend.includes('readAttendanceEntriesForDate_(attendanceSheet,payload.tanggal,3,4)')||
    !backend.includes('readAttendanceRowsForDate_(sheet,tanggal,3,5)')||
    !backend.includes('readAttendanceRowsForDate_(attendanceSheet,dateKey,3,4)')) {
-  throw new Error('Pembacaan presensi harus memakai tanggal dengan fallback timestamp dan tetap membaca hanya blok detail yang cocok.');
+  throw new Error('Pembacaan presensi harus memakai tanggal dengan fallback timestamp dan hanya membaca detail pada baris yang cocok.');
 }
-const attendanceReaderFactory=new Function('safeStr','formatDateKey','sessionDateKey',attendanceReaderSource+'\nreturn readAttendanceRowsForDate_;');
+const attendanceReaderFactory=new Function('safeStr','formatDateKey','sessionDateKey',attendanceReaderSource+'\nreturn {readAttendanceRowsForDate_,readAttendanceEntriesForDate_,writeSparseColumnUpdates_};');
 const testSessionDateKey=(value,fallback)=>{
   if(value instanceof Date&&!isNaN(value.getTime())) return value.toISOString().slice(0,10);
   const text=String(value==null?'':value).trim();
@@ -924,11 +929,12 @@ const testSessionDateKey=(value,fallback)=>{
   if(fallback instanceof Date&&!isNaN(fallback.getTime())) return fallback.toISOString().slice(0,10);
   return '';
 };
-const attendanceReader=attendanceReaderFactory(
+const attendanceReaders=attendanceReaderFactory(
   value=>String(value==null?'':value),
   value=>value instanceof Date?value.toISOString().slice(0,10):String(value).slice(0,10),
   testSessionDateKey
 );
+const attendanceReader=attendanceReaders.readAttendanceRowsForDate_;
 const attendanceRows=[
   [new Date('2026-12-29T10:00:00Z'),'2026-12-29',11,'A','K1','Hadir','-','G1'],
   [new Date('2026-12-30T10:00:00Z'),'2026-12-30',12,'B','K1','Izin','izin','G1'],
@@ -955,6 +961,36 @@ if(readMatchingAttendance.map(row=>row[0]).join(',')!=='12,14,15'||
    readCalls[1].row!==3||readCalls[1].count!==1||
    readCalls[2].row!==5||readCalls[2].count!==2) {
   throw new Error('Fixture presensi harus memasukkan baris bertanggal rusak dari timestamp Waktu, tanpa membaca seluruh log.');
+}
+const readCallsWithRows=[];
+const fakeAttendanceSheetWithRows={
+  getLastRow:()=>attendanceRows.length+1,
+  getRange:(row,col,count,width)=>{
+    readCallsWithRows.push({row,col,count,width});
+    return {getValues:()=>{
+      const values=attendanceRows.slice(row-2,row-2+count);
+      if(col===1&&width===2) return values.map(item=>[item[0],item[1]]);
+      return values.map(item=>item.slice(col-1,col-1+width));
+    }};
+  }
+};
+const attendanceEntries=attendanceReaders.readAttendanceEntriesForDate_(fakeAttendanceSheetWithRows,'2026-12-30',3,4);
+if(attendanceEntries.map(entry=>entry.row).join(',')!=='3,5,6'||
+   attendanceEntries.map(entry=>entry.values[0]).join(',')!=='12,14,15'||
+   attendanceEntries[0].values[3]!=='Izin'||
+   readCallsWithRows.length!==3) {
+  throw new Error('Indeks presensi harus mempertahankan nomor baris dan status lama untuk tanggal target.');
+}
+const sparseWrites=[];
+const fakeWriteSheet={getRange:(row,column,count,width)=>({
+  setValues:values=>sparseWrites.push({row,column,count,width,values})
+})};
+const sparseUpdateCount=attendanceReaders.writeSparseColumnUpdates_(fakeWriteSheet,3,{4:20,5:22,8:25,10:31,11:32});
+if(sparseUpdateCount!==5||sparseWrites.length!==3||
+   sparseWrites.map(item=>item.row).join(',')!=='4,8,10'||
+   sparseWrites.map(item=>item.count).join(',')!=='2,1,2'||
+   sparseWrites.some(item=>item.column!==3||item.width!==1)) {
+  throw new Error('Saldo poin harus ditulis hanya pada baris berubah dan dikelompokkan menjadi rentang berurutan.');
 }
 if (!/^const CACHE_NAME = 'tpq-bani-saleh-v\d+';$/m.test(serviceWorker)) throw new Error('Service worker cache harus menggunakan versi yang eksplisit.');
 
