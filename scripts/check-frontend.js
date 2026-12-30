@@ -395,11 +395,13 @@ const rangeCalls=[];
 const fakeSheet={getRange:(row,col,rowCount,colCount)=>({
   setValues:values=>rangeCalls.push({row,col,rowCount,colCount,values})
 })};
-const writeCount=rowWriter(fakeSheet,7,{2:'Nama',4:'PIN',5:'Kelas',11:'Program',12:'Buku',13:'Jilid'});
-if(writeCount!==3||rangeCalls.length!==3||
-   rangeCalls.map(call=>call.col+':'+call.colCount).join(',')!=='2:1,4:2,11:3'||
-   rangeCalls.some(call=>call.row!==7||call.rowCount!==1)) {
-  throw new Error('Penulisan profil tidak menggabungkan kolom yang berdekatan dengan benar.');
+const existingRow=Array.from({length:13},(_,index)=>'KEEP_'+(index+1));
+const writeCount=rowWriter(fakeSheet,7,{2:'Nama',4:'PIN',5:'Kelas',11:'Program',12:'Buku',13:'Jilid'},existingRow);
+if(writeCount!==1||rangeCalls.length!==1||
+   rangeCalls[0].col!==2||rangeCalls[0].colCount!==12||
+   rangeCalls[0].row!==7||rangeCalls[0].rowCount!==1||
+   rangeCalls[0].values[0].join('|')!=='Nama|KEEP_3|PIN|Kelas|KEEP_6|KEEP_7|KEEP_8|KEEP_9|KEEP_10|Program|Buku|Jilid') {
+  throw new Error('Penulisan profil harus menggunakan satu setValues dan mempertahankan kolom yang tidak diubah.');
 }
 const summaryStart=backend.indexOf('function buildAdminRosterSummary_(allStudents) {');
 const summaryEnd=backend.indexOf('\nfunction getInitialData(',summaryStart);
