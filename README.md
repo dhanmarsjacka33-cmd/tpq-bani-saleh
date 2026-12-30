@@ -151,3 +151,12 @@ Prinsip desain mengadaptasi pola ringkasan kelas dan pertumbuhan ClassDojo, peni
 - Cache PWA dinaikkan ke v14 agar halaman Absensi yang diperbarui ikut dimuat ulang pada instalasi aplikasi.
 
 - Pada halaman Absensi, ketika pencarian aktif, aplikasi kini menegaskan bahwa aksi massal dan simpan hanya mencakup santri yang cocok dengan pencarian; cache PWA dinaikkan ke v15.
+
+
+## Penyegaran UI ClassDojo-inspired (Desember 2026)
+
+- Sistem visual baru memakai warna ungu lembut, permukaan yang tenang, tipografi yang lebih jelas, dan hierarki tombol yang konsisten.
+- Pada desktop, navigasi utama berubah menjadi rail samping agar ruang kerja guru lebih fokus; pada ponsel, navigasi bawah tetap dipertahankan.
+- Beranda menonjolkan tindakan utama dan tindak lanjut guru, bukan papan peringkat atau angka yang tidak membantu keputusan belajar.
+- Ukuran target sentuh, fokus keyboard, kontras tema gelap, dan tata letak layar kecil diperjelas.
+- Perubahan ini hanya pada lapisan presentasi; endpoint GAS, model data, dan riwayat santri tidak diubah.
