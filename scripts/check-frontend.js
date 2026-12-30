@@ -1198,8 +1198,11 @@ const idempotencySource5=appScript.slice(appScript.indexOf('async function idemp
 const setoranMassalViewStart5=appScript.indexOf('function viewSetoran(fS) {');
 const setoranMassalViewEnd5=appScript.indexOf('\nfunction viewRekap',setoranMassalViewStart5);
 const setoranMassalView5=appScript.slice(setoranMassalViewStart5,setoranMassalViewEnd5);
-if(!setoranMassalView5.includes('rosterPager(eligibleVisible.length') || setoranMassalView5.includes('rosterPager(fS.length') || !setoranMassalView5.includes('Semua cocok (${eligibleVisible.length})') || !setoranMassalView5.includes('role="checkbox" tabindex="0" aria-checked="${isSel}"')) throw new Error('Setoran massal harus memakai pager/aksi sesuai jumlah materi yang cocok dan kartu pilihan aksesibel.');
-if(!appScript.includes('function toggleSetoranMassalStudent(studentId)') || !appScript.includes('function resetSetoranMassalDetail()') || !setoranMassalView5.includes('resetSetoranMassalDetail()')) throw new Error('Perubahan materi Setoran massal harus menghapus detail lama dan pilihan santri yang tidak cocok.');
+if(!setoranMassalView5.includes('rosterPager(eligibleVisible.length') || setoranMassalView5.includes('rosterPager(fS.length') || !setoranMassalView5.includes('Tambah semua hasil (${eligibleVisible.length})') || !setoranMassalView5.includes('Ganti dengan hasil filter') || !setoranMassalView5.includes('role="checkbox" tabindex="0" aria-checked="${isSel}"')) throw new Error('Setoran massal harus memakai pager berdasarkan materi yang cocok, membedakan tambah/ganti, dan mempertahankan kartu pilihan aksesibel.');
+const massalContextStart=appScript.indexOf('function changeSetoranMassalContext(field,value) {');
+const massalContextEnd=appScript.indexOf('\nfunction ',massalContextStart+20);
+const massalContext=appScript.slice(massalContextStart,massalContextEnd);
+if(!appScript.includes('function toggleSetoranMassalStudent(studentId)') || !appScript.includes('function resetSetoranMassalDetail()') || !massalContext.includes('resetSetoranMassalDetail()') || !massalContext.includes('syncSetoranMassalSelection(true)')) throw new Error('Perubahan materi Setoran massal harus mereset detail dan menyaring pilihan yang tidak lagi cocok.');
 }
 {
 const attendanceSaveStart6=appScript.indexOf('async function submitAbsen() {');
