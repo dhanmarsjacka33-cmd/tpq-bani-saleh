@@ -21,7 +21,9 @@ const requiredFunctions = [
   'getFilteredSantriManagementRows', 'renderIqraDistribution', 'markAttendanceForProgram',
   'sessionDraftKey', 'persistSessionDraft', 'restoreSessionDraft', 'changeClassFilter',
   'changeSessionDate', 'isSessionMaterialMatch', 'getSessionMaterialCandidates',
-  'applySessionMaterialToPresent', 'discardSessionDraft'
+  'applySessionMaterialToPresent', 'discardSessionDraft',
+  'setSessionRating', 'clearSessionRating', 'getSessionMaterialDetailValue',
+  'getSessionMaterialSubType', 'sessionMaterialSubtypeControl'
 ];
 for (const name of requiredFunctions) {
   if (!new RegExp('function\\s+' + name + '\\s*\\(').test(appScript)) {
@@ -43,7 +45,7 @@ if (!appScript.includes('function getSessionStudents()') ||
     !appScript.includes('const target=getSessionStudents()') ||
     !appScript.includes("const present=getSessionStudents().filter(student=>S.absenData[student.id]?.status==='Hadir')") ||
     !appScript.includes("const allPresent=classStudents.filter(student=>S.absenData[student.id]&&S.absenData[student.id].status==='Hadir')") ||
-    !appScript.includes('Pilihan catatan tetap tersimpan saat pencarian berubah')) {
+    !appScript.includes('Pilih materi sekali, lalu ketuk hasil setiap santri')) {
   throw new Error('Sesi harus menyimpan seluruh kelas dan mempertahankan pilihan catatan lintas pencarian.');
 }
 // The inactive-student archive must honor the shared name and class filters.
@@ -130,12 +132,15 @@ if (!mainOnlyRenderer.includes('const pageScroll=window.scrollY;') ||
     !mainOnlyRenderer.includes("if(!active||!main.contains(active)) window.scrollTo(0,pageScroll);")) {
   throw new Error('Render ulang bagian utama harus mempertahankan posisi gulir daftar dan halaman.');
 }
-// Selected students should be visually distinguishable, and the state must update without rerendering.
-if (!appScript.includes("class=\"app-session-student-card ${value.include?'is-selected':''}\"") ||
-    !appScript.includes("card.classList.toggle('is-selected',!!value)") ||
+// Selected students are marked through a one-tap result, without a redundant checkbox.
+if (!appScript.includes("return '<article class=\"app-session-student-card '+(value.include?'is-selected':'')+'\" data-session-student-card=\"'+student.id+'\">'") ||
+    !appScript.includes("card.classList.toggle('is-selected',!!S.sessionEntries[id].include)") ||
+    !appScript.includes('aria-pressed=') ||
+    !appScript.includes("onclick=\"setSessionRating('+student.id+") ||
+    appScript.slice(appScript.indexOf('function renderSessionStudentCard'),appScript.indexOf('function refreshSessionAttendanceActions')).includes('type="checkbox"') ||
     !css.includes('.app-session-student-card.is-selected{') ||
     !css.includes('inset 3px 0 var(--tpq-primary)')) {
-  throw new Error('Kartu santri terpilih harus memiliki penanda visual dan berubah saat pilihan diperbarui.');
+  throw new Error('Penilaian sesi harus bisa dipilih langsung melalui tombol hasil tanpa checkbox tambahan.');
 }
 // Editing a non-present attendance remark invalidates the saved-presence checkpoint and blocks continuing.
 if (!appScript.includes('function refreshSessionAttendanceActions()') ||
@@ -144,20 +149,20 @@ if (!appScript.includes('function refreshSessionAttendanceActions()') ||
     !appScript.includes('next.disabled=!S.sessionAttendanceSaved||S.submitting||S.sessionSaving;')) {
   throw new Error('Perubahan keterangan presensi harus meminta simpan ulang dan mengunci tombol lanjut.');
 }
-// The subtype label must reflect whether the student is recording Bacaan or Hafalan.
+// Advanced per-student editing remains available but is not the default path.
 if (!appScript.includes("const subLabel=value.tipe==='Bacaan'?'Jenis bacaan':'Jenis hafalan'") ||
-    !appScript.includes('${subLabel}')) {
-  throw new Error('Label subjenis materi per santri harus sesuai dengan jenis Bacaan atau Hafalan.');
+    !appScript.includes("'+subLabel+'")) {
+  throw new Error('Label jenis bacaan/hafalan pada editor lanjutan harus sesuai konteks.');
 }
 // Opening an individual note editor should place focus directly in the detail input.
-const cardRenderer = appScript.slice(appScript.indexOf('function renderSessionStudentCard'), appScript.indexOf('function refreshSessionSaveReadiness'));
-const cardEditor = cardRenderer.slice(cardRenderer.indexOf('const editor=value.editing'), cardRenderer.indexOf('    : \'\';', cardRenderer.indexOf('const editor=value.editing')));
+const cardRenderer = appScript.slice(appScript.indexOf('function renderSessionStudentCard'), appScript.indexOf('function refreshSessionAttendanceActions'));
+const cardEditor = cardRenderer.slice(cardRenderer.indexOf('const editor=value.editing'), cardRenderer.indexOf("    : '';", cardRenderer.indexOf('const editor=value.editing')));
 if (!cardRenderer.includes('data-session-student-card=') ||
     !cardRenderer.includes('data-session-entry-summary=') ||
     !cardRenderer.includes('data-session-entry-toggle-label=') ||
-    !cardEditor.includes('id="session-detail-${student.id}"') ||
+    !cardEditor.includes("'<input id=\"session-detail-'+student.id+'\"") ||
     cardEditor.indexOf('Detail setoran') > cardEditor.indexOf('Jenis materi')) {
-  throw new Error('Kartu santri harus menyediakan ringkasan yang diperbarui dan menempatkan detail setoran di bagian pertama editor.');
+  throw new Error('Kartu santri harus menyediakan detail khusus secara opsional dengan fokus pada kolom detail.');
 }
 const toggleHandler = appScript.slice(appScript.indexOf('function toggleSessionEntryEdit'), appScript.indexOf('function markRemainingSessionAttendancePresent'));
 if (!toggleHandler.includes("const shouldFocus=!!S.sessionEntries[id].editing;") ||
@@ -308,8 +313,12 @@ if (!appScript.includes('changeClassFilter(this.value)') || !appScript.includes(
 if (!appScript.includes('localStorage.setItem(sessionDraftKey()') || !appScript.includes("window.addEventListener('beforeunload'") || !appScript.includes("document.addEventListener('visibilitychange'")) {
   throw new Error('Draft sesi harus disimpan dan dipulihkan ketika aplikasi ditinggalkan atau disembunyikan.');
 }
-if (!appScript.includes("student.jenisIqra") || !appScript.includes('Number(student.jilidIqra)===Number(S.setoranData.jilid)') || !appScript.includes('S.sessionGroupProgram')) {
-  throw new Error('Materi massal belum dibatasi oleh jenis buku, jilid, dan program.');
+if (!appScript.includes('student&&student.jenisIqra') ||
+    !appScript.includes('student&&student.jilidIqra') ||
+    !appScript.includes('return isIqraStudent(student)') ||
+    !appScript.includes('sessionMaterialSubtypeControl()') ||
+    !appScript.includes('S.sessionGroupProgram')) {
+  throw new Error('Materi Iqra harus memakai jenis dan jilid dari profil santri, bukan pilihan global berulang.');
 }
 if (!appScript.includes("const unrated=selected.filter") || !appScript.includes("status:value.status")) {
   throw new Error('Hasil penilaian wajib dipilih dan tidak boleh default Lancar.');
@@ -348,9 +357,11 @@ if (!appScript.includes("programOptions=[['','Belum diatur']") ||
   throw new Error('Form santri harus memakai pilihan program, penempatan Iqra kondisional, dan detail wali progresif.');
 }
 if (!html.includes('function renderSessionStudentCard') || !html.includes('function toggleSessionEntryEdit') ||
-    !html.includes("value.editing?'Tutup':value.detail?'Ubah detail':'Isi detail'") ||
-    !html.includes('aria-label="Materi dan catatan ${esc(student.name)}"')) {
-  throw new Error('Compact session cards and on-demand detail editor are required.');
+    !html.includes("value.editing?'Tutup':value.detail?'Ubah materi':'Isi detail khusus'") ||
+    !html.includes('aria-label="Ubah materi dan catatan ') ||
+    !html.includes('function setSessionRating(id,status)') ||
+    !html.includes('function clearSessionRating(id)')) {
+  throw new Error('Kartu setoran harus menggunakan hasil sekali ketuk dan menyediakan editor lanjutan yang jelas.');
 }
 if (html.includes('const ayatOptions=value=>')) throw new Error('Quran ayat form must not build large option dropdowns.');
 if ((css.match(/\{/g) || []).length !== (css.match(/\}/g) || []).length) throw new Error('Stylesheet braces are unbalanced.');
@@ -412,11 +423,11 @@ if(sessionMatchStart<0||sessionMatchEnd<0) throw new Error('Filter materi sesi t
 const sessionMatchSource=appScript.slice(sessionMatchStart,sessionMatchEnd);
 const sessionState={
   sessionMaterial:{tipe:'Bacaan',subTipe:'Iqra Hitam'},
-  setoranData:{jilid:'2'},
+  setoranData:{jilid:'1',halaman:'8'},
   sessionGroupProgram:''
 };
 const sessionMatchHelpers=new Function('S','isIqraStudent','isQuranStudent','canonicalStudentProgram',
-  sessionMatchSource+'\nreturn {isSessionMaterialMatch,getSessionMaterialCandidates};'
+  sessionMatchSource+'\nreturn {isSessionMaterialMatch,getSessionMaterialCandidates,getSessionMaterialSubType};'
 )(sessionState,helpers.isIqraStudent,helpers.isQuranStudent,helpers.canonicalStudentProgram);
 const sampleSessionStudents=[
   {id:11,program:'Iqra',jenisIqra:'Iqra Hitam',jilidIqra:'2'},
@@ -424,9 +435,23 @@ const sampleSessionStudents=[
   {id:13,program:'Iqra',jenisIqra:'Iqra Hitam',jilidIqra:'3'},
   {id:14,program:'Tahsin'}
 ];
-const onlyBlackLevelTwo=sessionMatchHelpers.getSessionMaterialCandidates(sampleSessionStudents);
-if(onlyBlackLevelTwo.length!==1||onlyBlackLevelTwo[0].id!==11) {
-  throw new Error('Materi Iqra massal harus tepat memilih jenis buku dan jilid yang sesuai.');
+const allPlacedIqra=sessionMatchHelpers.getSessionMaterialCandidates(sampleSessionStudents);
+if(allPlacedIqra.length!==3||allPlacedIqra.map(student=>student.id).join(',')!=='11,12,13') {
+  throw new Error('Materi Iqra sesi harus mencakup santri dengan berbagai jenis buku dan jilid.');
+}
+if(sessionMatchHelpers.getSessionMaterialSubType(sampleSessionStudents[1])!=='Iqra Hijau' ||
+   sessionMatchHelpers.getSessionMaterialSubType(sampleSessionStudents[2])!=='Iqra Hitam') {
+  throw new Error('Jenis buku harus diambil dari profil masing-masing santri.');
+}
+const materialDetailStart=appScript.indexOf('function getSessionMaterialDetailValue(student) {');
+const materialDetailEnd=appScript.indexOf('\nfunction buildSessionMaterialDetail()',materialDetailStart);
+if(materialDetailStart<0||materialDetailEnd<0) throw new Error('Pembentuk detail materi per santri tidak ditemukan.');
+const materialDetail=new Function('S','SURAH_AYAT',
+  appScript.slice(materialDetailStart,materialDetailEnd)+'\nreturn getSessionMaterialDetailValue;'
+)({sessionMaterial:{tipe:'Bacaan',subTipe:'Iqra Hitam'},setoranData:{jilid:'1',halaman:'8'}},{});
+if(materialDetail(sampleSessionStudents[0])!=='Jilid 2, Hal 8' ||
+   materialDetail(sampleSessionStudents[2])!=='Jilid 3, Hal 8') {
+  throw new Error('Jilid pada detail Iqra harus mengikuti penempatan setiap santri.');
 }
 sessionState.sessionMaterial={tipe:'Bacaan',subTipe:'Al-Quran'};
 sessionState.sessionGroupProgram='';
