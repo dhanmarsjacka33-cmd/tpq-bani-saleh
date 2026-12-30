@@ -380,6 +380,7 @@ function beginIdempotentAction(action, requestId, payload) {
       if (!key.startsWith('txn_')) return;
       try {
         const record = JSON.parse(all[key]);
+        if (record.state === 'pending') return;
         if (!record.ts || record.ts < cutoff) props.deleteProperty(key);
       } catch (e) { props.deleteProperty(key); }
     });
