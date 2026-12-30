@@ -181,7 +181,7 @@ function countActiveStudents_(statusColumn) {
   let count = 0;
   values.forEach(row => {
     const status = safeStr(row[0]).trim().toLowerCase();
-    if (!status || status === 'aktif') count++;
+    if (status !== 'nonaktif') count++;
   });
   return count;
 }
