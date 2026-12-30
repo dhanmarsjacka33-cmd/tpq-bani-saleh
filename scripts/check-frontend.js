@@ -377,11 +377,12 @@ const updateSantriStart=backend.indexOf('function updateSantri(token, id, p) {')
 const updateSantriEnd=backend.indexOf('\nfunction deleteSantri(',updateSantriStart);
 const updateSantriSource=backend.slice(updateSantriStart,updateSantriEnd);
 const validationEnd=Math.max(updateSantriSource.indexOf('validateIqraPlacement_(nextProgram, nextBook, nextLevel, nextPage)'),updateSantriSource.indexOf('birthDate && !/'));
-const writerCall=updateSantriSource.indexOf('writeRowUpdates_(sheet, i + 1, updates, data[i], formulas[i])');
+const writerCall=updateSantriSource.indexOf('writeRowUpdates_(sheet, studentRow.rowNumber, updates, data, formulas)');
 if(updateSantriStart<0||updateSantriEnd<0 ||
    updateSantriSource.indexOf('validateIqraPlacement_(nextProgram, nextBook, nextLevel, nextPage)')<0 ||
    updateSantriSource.indexOf('birthDate && !/')<0 ||
-   updateSantriSource.indexOf('const formulas = dataRange.getFormulas();')<0 ||
+   !updateSantriSource.includes('const formulas = studentRow.formulas;') ||
+   !updateSantriSource.includes('readStudentRowById_(sheet, id, true)') ||
    writerCall<validationEnd) {
   throw new Error('Profil santri harus divalidasi penuh sebelum satu pun sel ditulis dan rumus sela harus dipertahankan.');
 }
