@@ -971,5 +971,23 @@ if(!retryTransaction3.cacheHit||retryTransaction3.result.id!==901) throw new Err
 let mismatchRejected3=false; try{idempotencyFns3.beginIdempotentAction('santri_add','retry-create-001',{...idempotencyPayload3,name:'Nama Berbeda'});}catch(e){mismatchRejected3=true;}
 if(!mismatchRejected3) throw new Error('Request ID yang sama dengan payload berbeda harus ditolak backend.');
 }
+{
+const clientIdemStart4=appScript.indexOf('async function clientPayloadFingerprint(payload) {');
+const clientIdemEnd4=appScript.indexOf('\nfunction clearIdempotencyKey(',clientIdemStart4);
+const clientIdemSource4=appScript.slice(clientIdemStart4,clientIdemEnd4);
+if(clientIdemStart4<0||!clientIdemSource4.includes("window.crypto.subtle.digest('SHA-256'")||!clientIdemSource4.includes('fingerprint=await clientPayloadFingerprint(payload)')||clientIdemSource4.includes('fingerprint=JSON.stringify(payload)')) throw new Error('Fingerprint browser harus menggunakan SHA-256 dan tidak menyimpan payload sensitif mentah.');
+const awaitedIdempotencyCalls4=(appScript.match(/await idempotencyKey\(/g)||[]).length;
+if(awaitedIdempotencyCalls4!==7) throw new Error('Semua tujuh operasi transaksi harus menunggu pembuatan idempotency key secara asynchronous.');
+const addSantriStart4=backend.indexOf('function addSantri(token, p, requestId) {');
+const addSantriEnd4=backend.indexOf('\nfunction ',addSantriStart4+20);
+const addSantriSource4=backend.slice(addSantriStart4,addSantriEnd4);
+if(addSantriStart4<0||!addSantriSource4.includes("beginIdempotentAction('santri_add', requestId, transactionPayload)")||!addSantriSource4.includes('if (transaction.cacheHit) return transaction.result;')||!addSantriSource4.includes('completeIdempotentAction(transaction, { success: true, id })')||!addSantriSource4.includes('const result = { success: true, id, pin }')) throw new Error('Pembuatan santri harus retry-safe tanpa menyimpan PIN pada hasil idempotensi.');
+const addUserStart4=backend.indexOf('function addUser(token, payload, requestId) {');
+const addUserEnd4=backend.indexOf('\nfunction ',addUserStart4+20);
+const addUserSource4=backend.slice(addUserStart4,addUserEnd4);
+if(addUserStart4<0||!addUserSource4.includes("beginIdempotentAction('user_add', requestId, transactionPayload)")||!addUserSource4.includes('if (transaction.cacheHit) return transaction.result;')||!addUserSource4.includes('completeIdempotentAction(transaction, result)')) throw new Error('Pembuatan akun harus retry-safe.');
+if(!appScript.includes('if (saved.fingerprint===serialized)')||!appScript.includes('localStorage.setItem(key,JSON.stringify({id:saved.id,fingerprint,createdAt:saved.createdAt||Date.now()}))')) throw new Error('Kunci transaksi versi lama harus dimigrasikan tanpa mengubah request ID yang belum terselesaikan.');
+}
+
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
