@@ -792,9 +792,12 @@ const setoranMassEnd=backend.indexOf('\nfunction ',setoranMassStart+20);
 const setoranMassSource=backend.slice(setoranMassStart,setoranMassEnd);
 if(!setoranBatchSource.includes('invalidateStudentDashboardCache_()')||
    !setoranMassSource.includes('invalidateStudentDashboardCache_()')||
-   !setoranMassSource.includes('Hasil penilaian setoran tidak valid.')) {
-  throw new Error('Penyimpanan setoran harus memakai invalidasi cache terarah dan validasi rating.');
+   setoranMassSource.includes("safeStr(data.status).trim()||'Lancar'")||
+   !setoranMassSource.includes('const rating=safeStr(data.status).trim()')||
+   !setoranMassSource.includes("'Perlu Ulang'")) {
+  throw new Error('Penyimpanan setoran harus memakai invalidasi cache terarah, menolak rating kosong, dan menerima Perlu Ulang.');
 }
+
 if(!backend.includes('getRange(2,2,lastRow-1,6)')||
    !backend.includes('latest[studentId] = { studentId, status: safeStr(data[i][4]), keterangan: safeStr(data[i][5]) }')) {
   throw new Error('Pembacaan presensi harus dibatasi pada kolom tanggal, identitas, status, dan keterangan.');
