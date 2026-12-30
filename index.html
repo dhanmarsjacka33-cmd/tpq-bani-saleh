@@ -1339,10 +1339,29 @@ function viewPoin(fS) {
 function getSetoranDraft(student) {
   if(!S.setoranDrafts[student.id]){
     const last=student.lastSetoran||{};
-    S.setoranDrafts[student.id]={tipe:last.tipe||'Bacaan',subTipe:last.subTipe||'Iqra Hitam',detail:'',status:'',catatan:'',include:false,saved:false};
+    const iqra=isIqraStudent(student);
+    const assignedBook=String(student.jenisIqra||'').trim();
+    S.setoranDrafts[student.id]={
+      tipe:iqra?'Bacaan':last.tipe||'Bacaan',
+      subTipe:iqra?assignedBook:last.subTipe||'Iqra Hitam',
+      detail:'',status:'',catatan:'',include:false,saved:false
+    };
   }
   return S.setoranDrafts[student.id];
 }
+function changeIndividualSetoranType(studentId,value) {
+  const student=S.students.find(item=>String(item.id)===String(studentId));
+  if(!student) return;
+  const draft=getSetoranDraft(student);
+  draft.tipe=value;
+  draft.subTipe=value==='Bacaan'&&isIqraStudent(student)
+    ? String(student.jenisIqra||'')
+    : value==='Bacaan'?'Iqra Hitam':'Hafalan Surah';
+  draft.detail='';
+  draft.status='';
+  renderMainOnly();
+}
+
 function getSetoranEligibleStudents() {
   const classFilter=String(S.filterKelas||'').trim();
   return S.students.filter(student=>!classFilter||String(student.kelas||'').trim()===classFilter);
