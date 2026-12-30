@@ -1624,3 +1624,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .app-error-state{align-items:flex-start;flex-direction:column}
   .app-error-state button{width:100%}
 }
+
+
+/* Bring high-frequency actions to the same 44px touch baseline. */
+.app-entry-edit{min-height:44px;padding:9px 10px;font-size:12px}
+.app-point-shortcuts button,.app-iqra-quick-groups button{min-height:44px}
+.app-iqra-quick-groups button{padding:11px 12px}
+.app-icon-button{width:44px;height:44px;min-height:44px}
+.app-logout-button{min-height:44px}
+.app-student-filters .app-select,.app-field-label .app-input{min-height:44px}
+.app-error-state button{min-height:44px}
