@@ -1110,7 +1110,7 @@ const reportViewStart2=appScript.indexOf('function viewRekap() {');
 const reportViewEnd2=appScript.indexOf('\nfunction viewKlasemen()',reportViewStart2);
 const reportViewSource2=appScript.slice(reportViewStart2,reportViewEnd2);
 if(!reportLoadSource2.includes('S.reportError=') || !reportViewSource2.includes('S.reportError?') || !reportViewSource2.includes('onclick="loadReportData()"')) throw new Error('Laporan harus menunjukkan error dan menyediakan coba lagi.');
-if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v24'") || !html.includes('href="./styles.css?v=24"') || !serviceWorker.includes("'./styles.css?v=24'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
+if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v25'") || !html.includes('href="./styles.css?v=24"') || !serviceWorker.includes("'./styles.css?v=24'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
 if(!css.includes('.app-error-state{')) throw new Error('Komponen error state belum mendapat style.');
 }
 
@@ -1439,6 +1439,89 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
      !backend.includes('getAllStudentRecords(schema && schema.santri)')) {
     throw new Error('Pemuatan awal harus memakai pemetaan kolom hasil pemeriksaan skema yang sama, bukan memindai header ulang.');
   }
+}
+
+
+{
+  const findStudentRowStart=backend.indexOf('function findStudentRowNumberById_(sheet, studentId) {');
+  const findStudentRowEnd=backend.indexOf('\nfunction ',findStudentRowStart+20);
+  const readStudentRowStart=backend.indexOf('function readStudentRowById_(sheet, studentId, includeFormulas) {');
+  const readStudentRowEnd=backend.indexOf('\nfunction ',readStudentRowStart+20);
+  const countActiveStart=backend.indexOf('function countActiveStudents_(statusColumn) {');
+  const countActiveEnd=backend.indexOf('\nfunction ',countActiveStart+20);
+  if(findStudentRowStart<0||findStudentRowEnd<0||readStudentRowStart<0||readStudentRowEnd<0||countActiveStart<0||countActiveEnd<0) {
+    throw new Error('Helper pembacaan satu baris santri dan hitung santri aktif belum tersedia.');
+  }
+  const lookupSource=backend.slice(findStudentRowStart,findStudentRowEnd);
+  const readSource=backend.slice(readStudentRowStart,readStudentRowEnd);
+  const countSource=backend.slice(countActiveStart,countActiveEnd);
+  const helpers=new Function('safeInt','safeStr','ensureColumn',lookupSource+'\n'+readSource+'\n'+countSource+'\nreturn {findStudentRowNumberById_,readStudentRowById_,countActiveStudents_};')(
+    value=>{const n=Number.parseInt(value,10);return Number.isFinite(n)?n:0;},
+    value=>String(value==null?'':value),
+    ()=>9
+  );
+  const calls=[];
+  const rows=[
+    [101,'Santri A',10,'Berkembang','PIN-A','Kelas 1','Aktif'],
+    [202,'Santri B',20,'Berkembang','PIN-B','Kelas 2','Aktif'],
+    [303,'Santri C',30,'Berkembang','PIN-C','Kelas 3','Nonaktif']
+  ];
+  const fakeSheet={
+    getLastRow:()=>4,
+    getLastColumn:()=>7,
+    getRange:(row,column,numRows,numColumns)=>({
+      getValues:()=>{
+        calls.push({row,column,numRows,numColumns,method:'values'});
+        if(row===2&&column===1&&numColumns===1) return rows.map(item=>[item[0]]);
+        if(row>=2&&row<=4&&numRows===1) return [rows[row-2].slice(0,numColumns)];
+        return [];
+      },
+      getFormulas:()=>{
+        calls.push({row,column,numRows,numColumns,method:'formulas'});
+        return [Array(numColumns).fill('')];
+      }
+    })
+  };
+  const found=helpers.readStudentRowById_(fakeSheet,202,true);
+  if(!found||found.rowNumber!==3||found.values[1]!=='Santri B'||!Array.isArray(found.formulas)) {
+    throw new Error('Pembacaan baris santri harus menemukan ID tepat dan tetap menyediakan formula saat mutasi admin.');
+  }
+  if(calls.length!==3||calls[0].row!==2||calls[0].numColumns!==1||calls[1].row!==3||calls[1].numRows!==1||calls[1].numColumns!==7||calls[2].method!=='formulas') {
+    throw new Error('Pencarian santri harus membaca kolom ID lalu hanya satu baris profil, bukan seluruh tabel.');
+  }
+  calls.length=0;
+  const missing=helpers.readStudentRowById_(fakeSheet,999,false);
+  if(missing!==null||calls.length!==1||calls[0].numColumns!==1) {
+    throw new Error('ID santri yang tidak ditemukan tidak boleh memicu pembacaan seluruh profil.');
+  }
+  const activeCount=helpers.countActiveStudents_(7);
+  if(activeCount!==2) throw new Error('Hitung santri aktif harus memakai satu kolom status dan tetap menerima status kosong/aktif.');
+  const getHistorySource=backend.slice(backend.indexOf('function getSetoranHistory('),backend.indexOf('\nfunction getRekapSetoran('));
+  const getRaporSource=backend.slice(backend.indexOf('function getRaporSantri('),backend.indexOf('\nfunction getStudentProgress('));
+  const getProgressSource=backend.slice(backend.indexOf('function getStudentProgress('),backend.indexOf('\nfunction generateRaporText('));
+  const loginSantriSource=backend.slice(backend.indexOf('function loginSantri('),backend.indexOf('\nfunction logoutUser('));
+  const updateStudentSource=backend.slice(backend.indexOf('function updateSantri('),backend.indexOf('\nfunction deleteSantri('));
+  const archiveSource=backend.slice(backend.indexOf('function archiveSantri('),backend.indexOf('\nfunction restoreSantri('));
+  const restoreSource=backend.slice(backend.indexOf('function restoreSantri('),backend.indexOf('\nfunction getSantriArchive('));
+  for(const [name,source] of [['getSetoranHistory',getHistorySource],['getRaporSantri',getRaporSource],['getStudentProgress',getProgressSource]]) {
+    if(!source.includes('readStudentRowById_(')||source.includes("getSheetOrThrow('SANTRI').getDataRange()")) throw new Error(name+' harus membaca profil santri per ID, bukan seluruh sheet.');
+  }
+  if(!loginSantriSource.includes('findStudentRowNumberById_(')||loginSantriSource.includes("getSheetOrThrow('SANTRI').getDataRange()")) throw new Error('Login santri harus mencari ID melalui kolom pertama dan membaca baris yang cocok saja.');
+  for(const [name,source] of [['updateSantri',updateStudentSource],['archiveSantri',archiveSource],['restoreSantri',restoreSource]]) {
+    if(!source.includes('readStudentRowById_(sheet, id, true)')||source.includes('getDataRange()')) throw new Error(name+' harus membaca dan mempertahankan formula pada baris santri yang dituju saja.');
+  }
+  if(!getRaporSource.includes('countActiveStudents_(studentCols.status)')) throw new Error('Rapor tidak boleh membaca ulang seluruh profil hanya untuk menghitung santri aktif.');
+}
+{
+  const touchTargets=[
+    ['.app-entry-edit{min-height:44px','aksi edit catatan sesi'],
+    ['.app-point-shortcuts button,.app-iqra-quick-groups button{min-height:44px','pintasan aktivitas'],
+    ['.app-icon-button{width:44px;height:44px;min-height:44px','tombol toolbar'],
+    ['.app-logout-button{min-height:44px','tombol keluar'],
+    ['.app-error-state button{min-height:44px','aksi coba ulang']
+  ];
+  for(const [marker,label] of touchTargets) if(!css.includes(marker)) throw new Error('Target sentuh minimal 44px belum terpenuhi untuk '+label+'.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v25'")||!html.includes('href="./styles.css?v=25"')||!serviceWorker.includes("'./styles.css?v=25'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v25 yang sama.');
 }
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
