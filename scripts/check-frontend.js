@@ -1019,5 +1019,12 @@ if(addUserStart4<0||!addUserSource4.includes("beginIdempotentAction('user_add', 
 if(!appScript.includes('if (saved.fingerprint===serialized)')||!appScript.includes('localStorage.setItem(key,JSON.stringify({id:saved.id,fingerprint,createdAt:saved.createdAt||Date.now()}))')) throw new Error('Kunci transaksi versi lama harus dimigrasikan tanpa mengubah request ID yang belum terselesaikan.');
 }
 
+{
+const setoranMassalViewStart5=appScript.indexOf('function viewSetoran(fS) {');
+const setoranMassalViewEnd5=appScript.indexOf('\nfunction viewRekap',setoranMassalViewStart5);
+const setoranMassalView5=appScript.slice(setoranMassalViewStart5,setoranMassalViewEnd5);
+if(!setoranMassalView5.includes('rosterPager(eligibleVisible.length') || setoranMassalView5.includes('rosterPager(fS.length') || !setoranMassalView5.includes('Semua cocok (${eligibleVisible.length})') || !setoranMassalView5.includes('role="checkbox" tabindex="0" aria-checked="${isSel}"')) throw new Error('Setoran massal harus memakai pager/aksi sesuai jumlah materi yang cocok dan kartu pilihan aksesibel.');
+if(!appScript.includes('function toggleSetoranMassalStudent(studentId)') || !appScript.includes('function resetSetoranMassalDetail()') || !setoranMassalView5.includes('resetSetoranMassalDetail()')) throw new Error('Perubahan materi Setoran massal harus menghapus detail lama dan pilihan santri yang tidak cocok.');
+}
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
