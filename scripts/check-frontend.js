@@ -12,7 +12,7 @@ if (!scripts.length) throw new Error('Tidak ditemukan script inline di index.htm
 const appScript = scripts[scripts.length - 1][1];
 new Function(appScript);
 const requiredFunctions = [
-  'viewSession', 'viewDashboard', 'loadStudentHomeSummary', 'viewProgress', 'loadStudentProgress', 'isProgressFollowUpStudent', 'openProgressFollowUpFilter', 'clearProgressFollowUpFilter',
+  'viewSession', 'viewDashboard', 'loadStudentHomeSummary', 'viewProgress', 'loadTodayAttendance', 'getTodayHadirIds', 'updateSetoranMassalSelection', 'clearVisibleSetoranMassalSelection', 'clearAllSetoranMassalSelection', 'selectSetoranMassalPresent', 'syncSetoranMassalSelection', 'syncIndividualSetoranSelectionScope', 'clearVisibleIndividualSetoran', 'replaceAllIndividualSetoran', 'getSetoranMassalDetail', 'loadStudentProgress', 'isProgressFollowUpStudent', 'openProgressFollowUpFilter', 'clearProgressFollowUpFilter',
   'submitSessionAttendance', 'submitSessionSetoran',
   'archiveStudent', 'restoreStudent', 'loadUsers',
   'saveUserAccount', 'deleteUserAccount', 'openStudentEditor',
@@ -1112,7 +1112,7 @@ const reportViewStart2=appScript.indexOf('function viewRekap() {');
 const reportViewEnd2=appScript.indexOf('\nfunction viewKlasemen()',reportViewStart2);
 const reportViewSource2=appScript.slice(reportViewStart2,reportViewEnd2);
 if(!reportLoadSource2.includes('S.reportError=') || !reportViewSource2.includes('S.reportError?') || !reportViewSource2.includes('onclick="loadReportData()"')) throw new Error('Laporan harus menunjukkan error dan menyediakan coba lagi.');
-if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v28'") || !html.includes('href="./styles.css?v=28"') || !serviceWorker.includes("'./styles.css?v=28'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
+if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v29'") || !html.includes('href="./styles.css?v=29"') || !serviceWorker.includes("'./styles.css?v=29'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
 if(!css.includes('.app-error-state{')) throw new Error('Komponen error state belum mendapat style.');
 }
 
@@ -1198,8 +1198,11 @@ const idempotencySource5=appScript.slice(appScript.indexOf('async function idemp
 const setoranMassalViewStart5=appScript.indexOf('function viewSetoran(fS) {');
 const setoranMassalViewEnd5=appScript.indexOf('\nfunction viewRekap',setoranMassalViewStart5);
 const setoranMassalView5=appScript.slice(setoranMassalViewStart5,setoranMassalViewEnd5);
-if(!setoranMassalView5.includes('rosterPager(eligibleVisible.length') || setoranMassalView5.includes('rosterPager(fS.length') || !setoranMassalView5.includes('Semua cocok (${eligibleVisible.length})') || !setoranMassalView5.includes('role="checkbox" tabindex="0" aria-checked="${isSel}"')) throw new Error('Setoran massal harus memakai pager/aksi sesuai jumlah materi yang cocok dan kartu pilihan aksesibel.');
-if(!appScript.includes('function toggleSetoranMassalStudent(studentId)') || !appScript.includes('function resetSetoranMassalDetail()') || !setoranMassalView5.includes('resetSetoranMassalDetail()')) throw new Error('Perubahan materi Setoran massal harus menghapus detail lama dan pilihan santri yang tidak cocok.');
+if(!setoranMassalView5.includes('rosterPager(eligibleVisible.length') || setoranMassalView5.includes('rosterPager(fS.length') || !setoranMassalView5.includes('Tambah semua hasil (${eligibleVisible.length})') || !setoranMassalView5.includes('Ganti dengan hasil filter') || !setoranMassalView5.includes('role="checkbox" tabindex="0" aria-checked="${isSel}"')) throw new Error('Setoran massal harus memakai pager berdasarkan materi yang cocok, membedakan tambah/ganti, dan mempertahankan kartu pilihan aksesibel.');
+const massalContextStart=appScript.indexOf('function changeSetoranMassalContext(field,value) {');
+const massalContextEnd=appScript.indexOf('\nfunction ',massalContextStart+20);
+const massalContext=appScript.slice(massalContextStart,massalContextEnd);
+if(!appScript.includes('function toggleSetoranMassalStudent(studentId)') || !appScript.includes('function resetSetoranMassalDetail()') || !massalContext.includes('resetSetoranMassalDetail()') || !massalContext.includes('syncSetoranMassalSelection(true)')) throw new Error('Perubahan materi Setoran massal harus mereset detail dan menyaring pilihan yang tidak lagi cocok.');
 }
 {
 const attendanceSaveStart6=appScript.indexOf('async function submitAbsen() {');
@@ -1525,7 +1528,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
     ['.app-error-state button{min-height:44px','aksi coba ulang']
   ];
   for(const [marker,label] of touchTargets) if(!css.includes(marker)) throw new Error('Target sentuh minimal 44px belum terpenuhi untuk '+label+'.');
-  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v28'")||!html.includes('href="./styles.css?v=28"')||!serviceWorker.includes("'./styles.css?v=28'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v28 yang sama.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v29'")||!html.includes('href="./styles.css?v=29"')||!serviceWorker.includes("'./styles.css?v=29'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v29 yang sama.');
 }
 
 
@@ -1587,7 +1590,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!/\.app-admin-quality-list button\s*\{[^}]*min-height:\s*44px/.test(css)||!css.includes('.app-quality-filter-note button{')||!css.includes('.app-admin-quality-list button:focus-visible')) throw new Error('Tindak lanjut kualitas data harus aksesibel dan memiliki target sentuh 44px.');
-  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v28'")||!html.includes('href="./styles.css?v=28"')||!serviceWorker.includes("'./styles.css?v=28'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v28 yang sama.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v29'")||!html.includes('href="./styles.css?v=29"')||!serviceWorker.includes("'./styles.css?v=29'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v29 yang sama.');
 }
 
 {
@@ -1659,7 +1662,94 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!css.includes('.app-student-home-stat{min-height:76px}')||!css.includes('.app-student-teacher-note{')) throw new Error('Kartu ringkasan dan catatan guru harus memiliki styling khusus yang mudah dibaca.');
-  if(!html.includes('href="./styles.css?v=28"')||!serviceWorker.includes("'./styles.css?v=28'")||!serviceWorker.includes("tpq-bani-saleh-v28")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v28 yang sama.');
+  if(!html.includes('href="./styles.css?v=29"')||!serviceWorker.includes("'./styles.css?v=29'")||!serviceWorker.includes("tpq-bani-saleh-v29")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v29 yang sama.');
+}
+
+
+{
+  const eligibleIds=Array.from({length:80},(_,i)=>i+1);
+  const state={setoranData:{studentIds:[]}};
+  let renders=0;
+  const updateStart=appScript.indexOf('function updateSetoranMassalSelection(visibleIds,selectedIds,mode) {');
+  const updateEnd=appScript.indexOf('\nfunction ',updateStart+20);
+  const update=new Function('S','getSetoranMassalEligibleStudents','renderMainOnly',appScript.slice(updateStart,updateEnd)+'\nreturn updateSetoranMassalSelection;')(state,()=>eligibleIds.map(id=>({id})),()=>renders++);
+  const first=Array.from({length:30},(_,i)=>i+1),second=Array.from({length:30},(_,i)=>i+31),search=Array.from({length:15},(_,i)=>i+61);
+  update(first,first.slice(0,5),'add');
+  update(second,second.slice(0,5),'add');
+  update(search,[61,62],'add');
+  if(state.setoranData.studentIds.length!==12||new Set(state.setoranData.studentIds).size!==12) throw new Error('Setoran harus mempertahankan 5+5 pilihan lintas halaman dan penerima hasil pencarian tanpa duplikasi.');
+  update(search,[61,63],'replace');
+  if(state.setoranData.studentIds.join(',')!=='61,63') throw new Error('Ganti hasil filter harus mengganti seluruh penerima lama dengan pilihan hasil filter baru.');
+  const clearVisibleStart=appScript.indexOf('function clearVisibleSetoranMassalSelection(visibleIds) {');
+  const clearVisibleEnd=appScript.indexOf('\nfunction ',clearVisibleStart+20);
+  const clearVisible=new Function('S','renderMainOnly',appScript.slice(clearVisibleStart,clearVisibleEnd)+'\nreturn clearVisibleSetoranMassalSelection;')(state,()=>renders++);
+  clearVisible([61]);
+  if(state.setoranData.studentIds.join(',')!=='63') throw new Error('Kosongkan halaman Setoran hanya menghapus penerima dari halaman tersebut.');
+  const clearAllStart=appScript.indexOf('function clearAllSetoranMassalSelection() {');
+  const clearAllEnd=appScript.indexOf('\nfunction ',clearAllStart+20);
+  const clearAll=new Function('S','renderMainOnly',appScript.slice(clearAllStart,clearAllEnd)+'\nreturn clearAllSetoranMassalSelection;')(state,()=>renders++);
+  clearAll();
+  if(state.setoranData.studentIds.length!==0||renders!==6) throw new Error('Kosongkan semua harus menghapus seluruh pilihan transaksi.');
+}
+{
+  const syncStart=appScript.indexOf('function syncSetoranMassalSelection(showNotice) {');
+  const syncEnd=appScript.indexOf('\nfunction ',syncStart+20);
+  const state={setoranData:{studentIds:[101,102,103]}};
+  let notice='';
+  const sync=new Function('S','getSetoranMassalEligibleStudents','showToast',appScript.slice(syncStart,syncEnd)+'\nreturn syncSetoranMassalSelection;')(state,()=>[{id:101},{id:103}],value=>notice=value);
+  if(sync(true)!==1||state.setoranData.studentIds.join(',')!=='101,103'||!notice.includes('materi aktif')) throw new Error('Pergantian materi atau kelas harus mengeluarkan hanya pilihan yang tidak lagi valid dan memberi tahu guru.');
+  const draftState={setoranDrafts:{'1':{include:true,saved:false,detail:'Halaman 8'},'2':{include:true,saved:true,detail:'Selesai'},'3':{include:true,saved:false,detail:'Surah'}}};
+  let draftNotice='';
+  const draftStart=appScript.indexOf('function syncIndividualSetoranSelectionScope(showNotice) {');
+  const draftEnd=appScript.indexOf('\nfunction ',draftStart+20);
+  const syncDraft=new Function('S','getSetoranEligibleStudents','showToast',appScript.slice(draftStart,draftEnd)+'\nreturn syncIndividualSetoranSelectionScope;')(draftState,()=>[{id:1}],value=>draftNotice=value);
+  if(syncDraft(true)!==1||draftState.setoranDrafts['1'].include!==true||draftState.setoranDrafts['2'].include!==true||draftState.setoranDrafts['3'].include!==false||draftState.setoranDrafts['3'].detail!=='Surah'||!draftNotice.includes('Draft detail')) throw new Error('Pergantian kelas harus membatalkan pilihan dari kelas lama tanpa menghapus draft per ID.');
+}
+{
+  const detailStart=appScript.indexOf('function getSetoranMassalDetail(d) {');
+  const detailEnd=appScript.indexOf('\nasync function submitSetoran(e)',detailStart);
+  if(detailStart<0||detailEnd<0) throw new Error('Validasi detail Setoran massal tidak ditemukan.');
+  const detailFn=new Function('SURAH_AYAT',appScript.slice(detailStart,detailEnd)+'\nreturn getSetoranMassalDetail;')({'An-Nas':6,'Al-Ikhlas':4});
+  if(!detailFn({tipe:'Bacaan',subTipe:'Iqra Hitam',jilid:'2',halaman:'12'}).ok||
+     !detailFn({tipe:'Bacaan',subTipe:'Al-Quran',juz:'30',surah:'An-Nas',ayatStart:'1',ayatEnd:'6'}).ok||
+     detailFn({tipe:'Bacaan',subTipe:'Iqra Hijau',jilid:'1',halaman:'0'}).ok||
+     detailFn({tipe:'Bacaan',subTipe:'Al-Quran',juz:'30',surah:'An-Nas',ayatStart:'2',ayatEnd:'8'}).ok||
+     !detailFn({tipe:'Hafalan',detailManual:'An-Nas'}).ok||
+     detailFn({tipe:'Hafalan',detailManual:'   '}).ok) throw new Error('Validasi detail Setoran massal gagal untuk Iqra, Al-Quran, atau Hafalan.');
+}
+{
+  const todayIdsStart=appScript.indexOf('function getTodayHadirIds() {');
+  const todayIdsEnd=appScript.indexOf('\nfunction getHadirIds()',todayIdsStart);
+  const todayIdsSource=appScript.slice(todayIdsStart,todayIdsEnd);
+  const getToday=new Function('S','todayLocalISO',todayIdsSource+'\nreturn getTodayHadirIds;');
+  const state={todayAttendanceDate:'2026-12-30',todayAttendanceData:[{studentId:1,status:'Hadir'},{studentId:2,status:'Izin'},{studentId:3,status:'Hadir'}]};
+  if(getToday(state,()=> '2026-12-30')().join(',')!=='1,3'||getToday(state,()=> '2026-12-31')().length!==0) throw new Error('Aksi Hadir hanya boleh memilih status yang berasal dari tanggal hari ini.');
+  const todayLoader=appScript.slice(appScript.indexOf('async function loadTodayAttendance(force) {'),todayIdsStart);
+  if(!todayLoader.includes("api('getAttendanceByDate',requestedDate)")||!todayLoader.includes('requestedDate!==todayLocalISO()')) throw new Error('Presensi Hadir harus mengambil data endpoint untuk tanggal lokal hari ini.');
+}
+{
+  const submitStart=appScript.indexOf('async function submitSetoran(e) {');
+  const submitEnd=appScript.indexOf('\nfunction toggleDarkMode()',submitStart);
+  const submit=appScript.slice(submitStart,submitEnd);
+  if(!submit.includes("idempotencyKey('setoran_massal',payload)")||!submit.includes("clearIdempotencyKey('setoran_massal')")||!submit.includes('result.success!==true')||!submit.includes('if(!confirm(')||!submit.includes('S.setoranData.studentIds=[]')) throw new Error('Simpan Setoran massal harus meminta konfirmasi dan hanya mengosongkan pilihan setelah sukses server.');
+  const idemStart=appScript.indexOf('async function idempotencyKey(action, payload) {');
+  const idemEnd=appScript.indexOf('\nfunction clearIdempotencyKey',idemStart);
+  const idem=appScript.slice(idemStart,idemEnd);
+  if(!idem.includes('Masih ada transaksi ')||!idem.includes('saved.fingerprint===fingerprint')) throw new Error('Kunci transaksi pending tidak boleh diganti oleh payload baru sebelum rekonsiliasi.');
+}
+{
+  const massalStart=appScript.indexOf('function viewSetoran(fS) {');
+  const massalEnd=appScript.indexOf('\nfunction viewRekap()',massalStart);
+  const massal=appScript.slice(massalStart,massalEnd);
+  if(!massal.includes("updateSetoranMassalSelection(eligibleVisible.map(s=>s.id),eligibleVisible.map(s=>s.id),'add')")||!massal.includes("updateSetoranMassalSelection(eligibleVisible.map(s=>s.id),eligibleVisible.map(s=>s.id),'replace')")||!massal.includes("selectSetoranMassalPresent(eligibleVisible.map(s=>s.id),'all','add')")||!massal.includes('clearVisibleSetoranMassalSelection(visible.map(s=>s.id))')||!massal.includes('selectedMassalStudents.length')) throw new Error('UI Setoran massal belum menjelaskan tambah/ganti/hapus dan ringkasan penerimanya.');
+  const individualStart=appScript.indexOf('function viewSetoranIndividual(fS) {');
+  const individualEnd=appScript.indexOf('\nfunction submitSetoranIndividualBatch()',individualStart);
+  const individual=appScript.slice(individualStart,individualEnd);
+  if(!individual.includes('selectAllIndividualSetoran()')||!individual.includes('replaceAllIndividualSetoran()')||!individual.includes('clearVisibleIndividualSetoran(visible.map(s=>s.id))')||!individual.includes('clearAllIndividualSetoran()')||!individual.includes('app-setoran-selection-summary')) throw new Error('UI Setoran individual belum membedakan lingkup pilihan dan menampilkan ringkasan.');
+}
+{
+  if(!/\.app-setoran-quick-action\s*\{[^}]*min-height:\s*44px/.test(css)||!css.includes('.app-setoran-selection-summary{')||!css.includes('.app-setoran-save-sticky')) throw new Error('Aksi Setoran harus memiliki target sentuh dan ringkasan transaksi yang memadai.');
+  if(!html.includes('href="./styles.css?v=29"')||!serviceWorker.includes("'./styles.css?v=29'")||!serviceWorker.includes("tpq-bani-saleh-v29")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v29 yang sama.');
 }
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
