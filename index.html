@@ -304,7 +304,7 @@
   }
 
 </style>
-<link rel="stylesheet" href="./styles.css?v=19">
+<link rel="stylesheet" href="./styles.css?v=20">
 </head>
 <body>
 <div id="app">
@@ -415,7 +415,7 @@ async function api(fn, ...args) {
   try {
     return await postApi(fn, [token()].concat(args));
   } catch (e) {
-    if (e && /sesi|session/i.test(e.message || '')) {
+    if (e && /^Sesi (?:hilang|habis)$/i.test(String(e.message || '').trim())) {
       setToken(''); saveUser(null); S.user = null; S.loading = false; render();
     }
     throw new Error(e.message || 'Permintaan gagal.');
@@ -1126,7 +1126,7 @@ function renderLogin() {
 function openStudentProgress(id) { S.progressStudent=String(id); goto('progres'); }
 function viewDashboard(fS) {
   if (isStudentSession()) {
-    return '<div class="app-panel"><div class="app-eyebrow">MUTABAAH PRIBADI</div><h2 class="app-page-title">Assalamu\'alaikum, '+esc(S.user.data.name||'Santri')+'.</h2><p class="app-page-subtitle">Lihat perjalanan belajar, catatan guru, dan perkembanganmu.</p><button onclick="goto(\'rapor\')" class="app-primary-action" style="width:100%">Buka rapor saya</button></div>';
+    return '<div class="app-panel"><div class="app-eyebrow">MUTABAAH PRIBADI</div><h2 class="app-page-title">Assalamu&#39;alaikum, '+esc(S.user.data.name||'Santri')+'.</h2><p class="app-page-subtitle">Lihat catatan guru dan perjalanan belajarmu.</p><button onclick="goto(&#39;progres&#39;)" class="app-primary-action" style="width:100%">Lihat perkembangan belajar</button><button onclick="goto(&#39;rapor&#39;)" class="app-secondary-action" style="width:100%;margin-top:8px">Buka rapor saya</button></div>';
   }
   const d=S.dashboard||{};
   const allPending=d.belumDicatat||d.belumHadir||[];
@@ -2079,7 +2079,6 @@ async function submitSessionAttendance() {
   const missing=target.filter(student=>!['Hadir','Sakit','Izin','Alfa'].includes((S.absenData[student.id]||{}).status));
   if(missing.length) return showToast('Masih ada '+missing.length+' santri di seluruh kelas yang belum ditentukan statusnya. Gunakan pencarian untuk melengkapi santri yang belum diisi.','warn');
   const records=target.map(student=>({studentId:Number(student.id),status:S.absenData[student.id].status,keterangan:S.absenData[student.id].keterangan||''}));
-  if(!confirm('Simpan presensi seluruh kelas '+S.filterKelas+' untuk '+target.length+' santri pada '+S.absenTanggal+'?')) return;
   S.submitting=true; render();
   try {
     const result=await api('saveAttendance',{tanggal:S.absenTanggal,kelas:S.filterKelas,records});
@@ -2133,9 +2132,17 @@ async function submitSessionSetoran() {
     clearIdempotencyKey('session_setoran');
     clearSessionDraft();
     dashCache.data=null; dashCache.ts=0;
-    showToast('Setoran tersimpan untuk '+result.jumlah+' santri.','success');
-    S.sessionResultCount=entries.length;
-    S.sessionStep='done'; await loadData();
+    if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan setoran.');
+    const savedById={};
+    entries.forEach(entry=>{savedById[String(entry.studentId)]=entry;});
+    S.students.forEach(student=>{
+      const saved=savedById[String(student.id)];
+      if(!saved) return;
+      student.lastSetoran={tipo:saved.tipe,subTipe:saved.subTipe,detail:saved.detail,status:saved.status,tanggal:saved.tanggal};
+    });
+    S.sessionResultCount=Number(result.jumlah)||entries.length;
+    S.sessionStep='done';
+    showToast('Setoran tersimpan untuk '+S.sessionResultCount+' santri.','success');
   } catch(e) { showToast(e.message||'Setoran belum berhasil disimpan. Draft tetap tersedia untuk dicoba lagi.','error'); }
   finally { S.sessionSaving=false; S.submitting=false; render(); }
 }
@@ -2513,7 +2520,7 @@ function viewSession(fS) {
     return '<article class="app-session-attendance-card"><div class="font-bold text-sm">'+esc(student.name)+'</div><div class="grid grid-cols-4 gap-1">'+['Hadir','Sakit','Izin','Alfa'].map(status=>'<button onclick="S.absenData['+student.id+']={...(S.absenData['+student.id+']||{}),status:\''+status+'\'};S.sessionAttendanceSaved=false;markSessionDraftDirty();render()" '+(S.submitting||S.sessionSaving?'disabled':'')+' class="status-btn status-'+status.toLowerCase()+' '+(value.status===status?'active':'')+'">'+status+'</button>').join('')+'</div>'+(value.status&&value.status!=='Hadir'?'<input value="'+esc(value.keterangan||'')+'" oninput="S.absenData['+student.id+'].keterangan=this.value;S.sessionAttendanceSaved=false;markSessionDraftDirty();refreshSessionAttendanceActions()" '+(S.submitting||S.sessionSaving?'disabled':'')+' placeholder="Keterangan opsional" class="w-full border rounded-lg p-2 text-sm dark:bg-gray-700">':'')+'</article>';
   }).join('');
   const pager=pages>1?'<div class="flex justify-between items-center text-xs py-2"><button onclick="S.sessionPage=Math.max(0,S.sessionPage-1);render()" '+(S.sessionPage===0?'disabled':'')+' class="rounded-lg px-3 py-2 bg-gray-100 dark:bg-gray-700 disabled:opacity-40">← Sebelumnya</button><span>Halaman '+(S.sessionPage+1)+'/'+pages+' · '+fS.length+' tampil dari '+classStudents.length+'</span><button onclick="S.sessionPage=Math.min('+(pages-1)+',S.sessionPage+1);render()" '+(S.sessionPage>=pages-1?'disabled':'')+' class="rounded-lg px-3 py-2 bg-gray-100 dark:bg-gray-700 disabled:opacity-40">Berikutnya →</button></div>':'';
-  return '<div class="space-y-3"><section class="app-session-head bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700"><div class="text-xs font-bold text-amber-700 mb-1">SESI · '+esc(S.filterKelas)+' · LANGKAH 1</div><h2 class="app-page-title">Mulai dengan presensi</h2><p class="app-page-subtitle">Pilih status seluruh santri dalam kelas ini. Pencarian hanya menyaring daftar yang terlihat, bukan membatasi cakupan penyimpanan. Santri yang Hadir menjadi daftar kerja pada langkah berikutnya.</p><div class="app-stepper"><span class="app-step active">1 · Presensi</span><span class="app-step">2 · Catat belajar</span></div>'+(S.absenError?'<div class="rounded-lg bg-red-50 text-red-700 p-2 text-xs">Presensi belum termuat. <button onclick="loadAbsensi().then(render)" class="underline font-bold">Coba lagi</button></div>':'')+'<label class="block text-xs font-bold mt-3">Tanggal sesi<input type="date" value="'+esc(S.absenTanggal)+'" onchange="changeSessionDate(this.value)" class="mt-1 w-full border rounded-lg p-2 text-base dark:bg-gray-700" '+((S.submitting||S.sessionSaving)?'disabled':'')+'></label><div class="grid grid-cols-5 gap-1 mt-3 text-center">'+Object.keys(counts).map(key=>'<div class="rounded-lg bg-gray-50 dark:bg-gray-700 p-2"><div class="font-black">'+counts[key]+'</div><div class="text-[10px] text-gray-500">'+key+'</div></div>').join('')+'</div><div class="app-session-bulk-actions"><button type="button" onclick="markRemainingSessionAttendancePresent()" '+(!unmarkedVisible||S.submitting||S.sessionSaving||S.absenLoading||S.absenError?'disabled':'')+' class="app-session-bulk-primary">Tandai '+unmarkedVisible+' yang belum sebagai Hadir</button><button type="button" onclick="clearVisibleSessionAttendance()" '+(!markedVisible||S.submitting||S.sessionSaving||S.absenLoading?'disabled':'')+' class="app-session-bulk-secondary">Reset status yang tampil</button></div><p class="app-session-bulk-hint">'+(S.searchTerm.trim()?'Aksi hanya berlaku untuk hasil pencarian. ':'Aksi berlaku untuk seluruh santri pada kelas ini. ')+'Tanda Hadir hanya mengisi status kosong dan tidak mengubah Sakit, Izin, atau Alfa.</p>'+draftActions+'</section>'+pager+'<div class="grid gap-2">'+(cards||'<div class="bg-white dark:bg-gray-800 rounded-xl p-5 text-center text-sm text-gray-500">'+(S.searchTerm.trim()?'Tidak ada santri yang cocok dengan pencarian ini.':'Belum ada santri aktif pada kelas ini.')+'</div>')+'</div>'+pager+'<div class="app-session-sticky-actions"><button onclick="submitSessionAttendance()" '+(!classStudents.length||S.submitting||S.absenLoading||S.absenError?'disabled':'')+' class="w-full bg-blue-600 text-white p-4 rounded-xl font-black disabled:opacity-40">'+(S.submitting?'Menyimpan presensi…':'Simpan presensi sesi')+'</button><button type="button" data-session-next-step onclick="S.sessionStep=\'setoran\';S.sessionPage=0;markSessionDraftDirty();render()" '+(!S.sessionAttendanceSaved||S.submitting||S.sessionSaving?'disabled':'')+' class="w-full bg-emerald-600 text-white p-4 rounded-xl font-black disabled:opacity-40">Lanjut catatan pembelajaran →</button></div></div>';
+  return '<div class="space-y-3"><section class="app-session-head bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700"><div class="text-xs font-bold text-amber-700 mb-1">SESI · '+esc(S.filterKelas)+' · LANGKAH 1</div><h2 class="app-page-title">Mulai dengan presensi</h2><p class="app-page-subtitle">Pilih status seluruh santri dalam kelas ini. Pencarian hanya menyaring daftar yang terlihat, bukan membatasi cakupan penyimpanan. Santri yang Hadir menjadi daftar kerja pada langkah berikutnya.</p><div class="app-stepper"><span class="app-step active">1 · Presensi</span><span class="app-step">2 · Catat belajar</span></div>'+(S.absenError?'<div class="rounded-lg bg-red-50 text-red-700 p-2 text-xs">Presensi belum termuat. <button onclick="loadAbsensi().then(render)" class="underline font-bold">Coba lagi</button></div>':'')+'<label class="block text-xs font-bold mt-3">Tanggal sesi<input type="date" value="'+esc(S.absenTanggal)+'" onchange="changeSessionDate(this.value)" class="mt-1 w-full border rounded-lg p-2 text-base dark:bg-gray-700" '+((S.submitting||S.sessionSaving)?'disabled':'')+'></label><div class="grid grid-cols-5 gap-1 mt-3 text-center">'+Object.keys(counts).map(key=>'<div class="rounded-lg bg-gray-50 dark:bg-gray-700 p-2"><div class="font-black">'+counts[key]+'</div><div class="text-[10px] text-gray-500">'+key+'</div></div>').join('')+'</div><div class="app-session-bulk-actions"><button type="button" onclick="markRemainingSessionAttendancePresent()" '+(!unmarkedVisible||S.submitting||S.sessionSaving||S.absenLoading||S.absenError?'disabled':'')+' class="app-session-bulk-primary">Tandai '+unmarkedVisible+' yang belum sebagai Hadir</button><button type="button" onclick="clearVisibleSessionAttendance()" '+(!markedVisible||S.submitting||S.sessionSaving||S.absenLoading?'disabled':'')+' class="app-session-bulk-secondary">Reset status yang tampil</button></div><p class="app-session-bulk-hint">'+(S.searchTerm.trim()?'Aksi hanya berlaku untuk hasil pencarian. ':'Aksi berlaku untuk seluruh santri pada kelas ini. ')+'Tanda Hadir hanya mengisi status kosong dan tidak mengubah Sakit, Izin, atau Alfa.</p>'+draftActions+'</section>'+pager+'<div class="grid gap-2">'+(cards||'<div class="bg-white dark:bg-gray-800 rounded-xl p-5 text-center text-sm text-gray-500">'+(S.searchTerm.trim()?'Tidak ada santri yang cocok dengan pencarian ini.':'Belum ada santri aktif pada kelas ini.')+'</div>')+'</div>'+pager+'<div class="app-session-sticky-actions"><button onclick="submitSessionAttendance()" '+(!classStudents.length||S.submitting||S.absenLoading||S.absenError?'disabled':'')+' class="w-full bg-blue-600 text-white p-4 rounded-xl font-black disabled:opacity-40">'+(S.submitting?'Menyimpan presensi…':'Simpan presensi · '+classStudents.length+' santri')+'</button><button type="button" data-session-next-step onclick="S.sessionStep=\'setoran\';S.sessionPage=0;markSessionDraftDirty();render()" '+(!S.sessionAttendanceSaved||S.submitting||S.sessionSaving?'disabled':'')+' class="w-full bg-emerald-600 text-white p-4 rounded-xl font-black disabled:opacity-40">Lanjut catatan pembelajaran →</button></div></div>';
 }
 function viewProgress(fS) {
   const id=isStudentSession()?currentStudentId():S.progressStudent;
