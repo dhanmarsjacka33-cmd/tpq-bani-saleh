@@ -902,5 +902,40 @@ if(!backend.includes('getRange(2,2,lastRow-1,6)')||
 }
 if (!/^const CACHE_NAME = 'tpq-bani-saleh-v\d+';$/m.test(serviceWorker)) throw new Error('Service worker cache harus menggunakan versi yang eksplisit.');
 
+{
+const pointSubmitStart2=appScript.indexOf('async function submitPoin() {');
+const pointSubmitEnd2=appScript.indexOf('\nasync function submitSetoran',pointSubmitStart2);
+const pointSubmitSource2=appScript.slice(pointSubmitStart2,pointSubmitEnd2);
+if(!attendanceSubmitSource.includes('if(!result||result.success!==true)')) throw new Error('Presensi harus menunggu konfirmasi server.');
+if(!pointSubmitSource2.includes('if(!result||result.success!==true)') || pointSubmitSource2.indexOf('if(!result||result.success!==true)')>pointSubmitSource2.indexOf('clearIdempotencyKey(actionKey)')) throw new Error('Poin hanya boleh menghapus idempotency setelah server mengonfirmasi.');
+for(const handlerName2 of ['function togglePointStudent(id)','function selectPointRule(id)','function selectPointStudents(mode)']) { const at=appScript.indexOf(handlerName2); const stop=appScript.indexOf('\nfunction ',at+handlerName2.length); const body=at>=0?appScript.slice(at,stop):''; if(!body.includes('if(S.submitting) return;')) throw new Error('Kontrol Poin harus terkunci selama penyimpanan: '+handlerName2); }
+const archiveLoadStart2=appScript.indexOf('async function loadSantriArchive() {');
+const archiveLoadEnd2=appScript.indexOf('\nasync function archiveStudent(',archiveLoadStart2);
+const archiveLoadSource2=appScript.slice(archiveLoadStart2,archiveLoadEnd2);
+if(!archiveLoadSource2.includes('S.archiveLoading=true') || !archiveLoadSource2.includes('S.archiveError=')) throw new Error('Arsip santri harus menampilkan status loading dan error.');
+const santriSaveStart2=appScript.indexOf('async function saveSantri() {');
+const santriSaveEnd2=appScript.indexOf('\nfunction viewPengaturan()',santriSaveStart2);
+const santriSaveSource2=appScript.slice(santriSaveStart2,santriSaveEnd2);
+if(!santriSaveSource2.includes('S.submitting=true') || !santriSaveSource2.includes('result.success!==true') || !santriSaveSource2.includes('finally')) throw new Error('Form santri harus mencegah submit ganda dan menunggu server.');
+const userLoadStart2=appScript.indexOf('async function loadUsers() {');
+const userLoadEnd2=appScript.indexOf('\nasync function saveUserAccount()',userLoadStart2);
+const userLoadSource2=appScript.slice(userLoadStart2,userLoadEnd2);
+if(!userLoadSource2.includes('S.usersLoading=true') || !userLoadSource2.includes('S.usersError=')) throw new Error('Daftar akun harus mempunyai status loading dan error.');
+const userSaveStart2=appScript.indexOf('async function saveUserAccount() {');
+const userSaveEnd2=appScript.indexOf('\nasync function deleteUserAccount(',userSaveStart2);
+const userSaveSource2=appScript.slice(userSaveStart2,userSaveEnd2);
+if(!userSaveSource2.includes('S.submitting=true') || !userSaveSource2.includes('result.success!==true') || !userSaveSource2.includes('finally')) throw new Error('Penyimpanan akun harus mencegah submit ganda dan menunggu konfirmasi.');
+if(!appScript.includes("async function saveAturan() {\n  if(!isAdminSession()||S.submitting) return;") || !appScript.includes("api('addAturan',payload)") || !appScript.includes('result.success!==true')) throw new Error('Pengaturan aturan poin harus divalidasi dan dikonfirmasi backend.');
+const reportLoadStart2=appScript.indexOf('async function loadReportData() {');
+const reportLoadEnd2=appScript.indexOf('\n// PWA:',reportLoadStart2);
+const reportLoadSource2=appScript.slice(reportLoadStart2,reportLoadEnd2);
+const reportViewStart2=appScript.indexOf('function viewRekap() {');
+const reportViewEnd2=appScript.indexOf('\nfunction viewKlasemen()',reportViewStart2);
+const reportViewSource2=appScript.slice(reportViewStart2,reportViewEnd2);
+if(!reportLoadSource2.includes('S.reportError=') || !reportViewSource2.includes('S.reportError?') || !reportViewSource2.includes('onclick="loadReportData()"')) throw new Error('Laporan harus menunjukkan error dan menyediakan coba lagi.');
+if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v21'") || !html.includes('href="./styles.css?v=21"') || !serviceWorker.includes("'./styles.css?v=21'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
+if(!css.includes('.app-error-state{')) throw new Error('Komponen error state belum mendapat style.');
+}
+
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
 
