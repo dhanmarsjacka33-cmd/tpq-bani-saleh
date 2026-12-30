@@ -1732,6 +1732,7 @@ function viewRekap() {
     </div>
     <section class="app-report-panel">
       <div class="app-report-heading"><div><span class="app-eyebrow">LAPORAN KELOMPOK</span><h2 class="app-page-title">${S.rekapTab==='kehadiran'?'Rekap kehadiran':'Catatan pembelajaran'}</h2><p class="app-page-subtitle">Lingkup: <b>${esc(reportScope)}</b> · Periode ${esc(S.rekapStart)} s/d ${esc(S.rekapEnd)}</p></div></div>
+      ${S.reportError?'<div class="app-error-state"><span>'+esc(S.reportError)+'</span><button type="button" onclick="loadReportData()">Coba lagi</button></div>':''}
       <div class="app-report-period"><span class="app-field-label">Periode cepat</span><div class="app-quick-range-row"><button type="button" class="app-quick-range" onclick="setQuickDateRange('laporan','7d')">7 hari</button><button type="button" class="app-quick-range" onclick="setQuickDateRange('laporan','30d')">30 hari</button><button type="button" class="app-quick-range" onclick="setQuickDateRange('laporan','month')">Bulan ini</button></div>
         <div class="grid grid-cols-2 gap-2"><label class="app-field-label">Dari<input type="date" value="${S.rekapStart}" onchange="changeReportDate('start',this.value)" class="app-input"></label><label class="app-field-label">Sampai<input type="date" value="${S.rekapEnd}" onchange="changeReportDate('end',this.value)" class="app-input"></label></div>
       </div>
@@ -1968,9 +1969,10 @@ function viewPengaturan() {
     ? '<section class="app-user-class-panel"><div class="app-user-class-heading"><div><b>Kelompok yang boleh diakses</b><small>Pilih satu atau beberapa kelas untuk akun guru.</small></div><span class="app-user-class-count">'+(S.editingUser.kelasTerpilih||[]).length+' dari daftar dipilih</span></div><div class="app-user-class-actions"><button type="button" onclick="clearUserClassAssignments()">Kosongkan semua pilihan</button></div><div class="app-user-class-grid">'+(userClassChoices||'<p class="text-xs text-gray-500">Belum ada kelas aktif. Isi kelompok tambahan di bawah.</p>')+'</div><label class="app-field-label">Kelompok lain (opsional)<textarea rows="2" oninput="updateUserExtraClasses(this.value)" placeholder="Nama kelompok baru atau yang belum ada di daftar. Pisahkan dengan titik koma.">'+esc(S.editingUser.kelasTambahan||'')+'</textarea></label><p class="text-xs text-gray-500">Akun guru hanya dapat membuka kelas yang dipilih di sini. Kelompok tambahan harus sama persis dengan nama kelas pada data santri.</p></section>'
     : '<div class="app-user-admin-scope">Akun admin memiliki akses ke seluruh kelas. Penugasan kelas tidak diperlukan.</div>';
   const userForm=S.editingUser
-    ? '<div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3"><form onsubmit="event.preventDefault();saveUserAccount()" class="app-user-editor bg-white dark:bg-gray-800 rounded-2xl p-4 w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain space-y-3"><h3 class="font-black text-lg">'+(S.editingUser.originalUsername?'Edit akun':'Tambah akun')+'</h3><label class="block text-xs font-bold">Username<input required '+(S.editingUser.originalUsername?'disabled':'')+' value="'+esc(S.editingUser.username||'')+'" oninput="S.editingUser.username=this.value" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label><label class="block text-xs font-bold">Nama tampilan<input required value="'+esc(S.editingUser.name||'')+'" oninput="S.editingUser.name=this.value" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label><label class="block text-xs font-bold">Peran<select onchange="S.editingUser.role=this.value;render()" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"><option value="guru" '+(S.editingUser.role==='guru'?'selected':'')+'>Guru</option><option value="admin" '+(S.editingUser.role==='admin'?'selected':'')+'>Admin</option></select></label>'+userClassAssignment+'<label class="block text-xs font-bold">Password '+(S.editingUser.originalUsername?'baru (kosongkan jika tetap)':'minimal 8 karakter')+'<input type="password" autocomplete="new-password" value="" oninput="S.editingUser.password=this.value" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label><p class="text-xs text-gray-500">Password minimal 8 karakter. Untuk akun lama, kosongkan password jika tidak ingin mengubahnya.</p><div class="app-user-editor-actions"><button type="button" onclick="S.editingUser=null;render()" class="bg-gray-100 dark:bg-gray-700 rounded-lg p-3 font-bold">Batal</button><button type="submit" class="bg-blue-600 text-white rounded-lg p-3 font-bold">Simpan akun</button></div></form></div>'
+    ? '<div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3"><form onsubmit="event.preventDefault();saveUserAccount()" class="app-user-editor bg-white dark:bg-gray-800 rounded-2xl p-4 w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain space-y-3"><h3 class="font-black text-lg">'+(S.editingUser.originalUsername?'Edit akun':'Tambah akun')+'</h3><label class="block text-xs font-bold">Username<input required '+(S.editingUser.originalUsername?'disabled':'')+' value="'+esc(S.editingUser.username||'')+'" oninput="S.editingUser.username=this.value" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label><label class="block text-xs font-bold">Nama tampilan<input required value="'+esc(S.editingUser.name||'')+'" oninput="S.editingUser.name=this.value" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label><label class="block text-xs font-bold">Peran<select onchange="S.editingUser.role=this.value;render()" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"><option value="guru" '+(S.editingUser.role==='guru'?'selected':'')+'>Guru</option><option value="admin" '+(S.editingUser.role==='admin'?'selected':'')+'>Admin</option></select></label>'+userClassAssignment+'<label class="block text-xs font-bold">Password '+(S.editingUser.originalUsername?'baru (kosongkan jika tetap)':'minimal 8 karakter')+'<input type="password" autocomplete="new-password" value="" oninput="S.editingUser.password=this.value" class="w-full border rounded-lg p-3 mt-1 dark:bg-gray-700"></label><p class="text-xs text-gray-500">Password minimal 8 karakter. Untuk akun lama, kosongkan password jika tidak ingin mengubahnya.</p><div class="app-user-editor-actions"><button type="button" onclick="S.editingUser=null;render()" class="bg-gray-100 dark:bg-gray-700 rounded-lg p-3 font-bold">Batal</button><button type="submit" '+(S.submitting?'disabled':'')+' class="bg-blue-600 text-white rounded-lg p-3 font-bold disabled:opacity-50">'+(S.submitting?'Menyimpan…':'Simpan akun')+'</button></div></form></div>'
     : '';
-  const userPanel='<section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border"><div class="flex items-center justify-between gap-2 mb-2"><div><h3 class="font-bold">Akun guru dan admin</h3><p class="text-xs text-gray-500">Hak akses guru ditentukan oleh kelas tugas pada backend.</p></div><button onclick="startNewUserEditor()" class="bg-amber-500 text-white rounded-lg px-3 py-2 text-xs font-bold">+ Akun</button></div>'+(accounts||'<p class="text-sm text-gray-500 py-3">Belum ada akun lain yang terdaftar.</p>')+'</section>';
+  const accountState=S.usersLoading?'<div class="app-empty-state">Memuat daftar akun…</div>':S.usersError?'<div class="app-error-state"><span>'+esc(S.usersError)+'</span><button type="button" onclick="loadUsers()">Coba lagi</button></div>':(accounts||'<p class="text-sm text-gray-500 py-3">Belum ada akun lain yang terdaftar.</p>');
+  const userPanel='<section class="bg-white dark:bg-gray-800 rounded-2xl p-4 border"><div class="flex items-center justify-between gap-2 mb-2"><div><h3 class="font-bold">Akun guru dan admin</h3><p class="text-xs text-gray-500">Hak akses guru ditentukan oleh kelas tugas pada backend.</p></div><button type="button" onclick="startNewUserEditor()" '+(S.submitting?'disabled':'')+' class="bg-amber-500 text-white rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50">+ Akun</button></div>'+accountState+'</section>';
   return userForm+'<div class="space-y-3"><section class="bg-white dark:bg-gray-800 rounded-2xl p-2 border grid grid-cols-2 gap-2"><button onclick="S.settingsTab=\'points\';render()" class="rounded-lg p-2 text-sm font-bold '+(S.settingsTab==='points'?'bg-amber-100 text-amber-800':'bg-gray-50 dark:bg-gray-700')+'">Poin</button><button onclick="S.settingsTab=\'users\';loadUsers()" class="rounded-lg p-2 text-sm font-bold '+(S.settingsTab==='users'?'bg-amber-100 text-amber-800':'bg-gray-50 dark:bg-gray-700')+'">Akun guru/admin</button></section>'+(S.settingsTab==='users'?userPanel:rulePanel)+'</div>';
 }
 function prepareUserEditor(user) {
@@ -2016,7 +2018,24 @@ function openUserEditor(username) {
   prepareUserEditor({originalUsername:user.username,username:user.username,name:user.name,role:user.role,kelas:user.kelas||'',password:''});
 }
 
-async function saveAturan() { try { await api('addAturan', S.newAturan); S.newAturan={name:'',points:1}; await loadData(); showToast('Tersimpan','success'); } catch(e){ showToast(e.message,'error'); } render(); }
+async function saveAturan() {
+  if(!isAdminSession()||S.submitting) return;
+  const payload={name:String(S.newAturan.name||'').trim(),points:Number(S.newAturan.points)};
+  if(!payload.name||!Number.isInteger(payload.points)||payload.points===0) return showToast('Nama aktivitas dan nilai poin bulat selain nol wajib diisi.','warn');
+  S.submitting=true; renderMainOnly();
+  try {
+    const result=await api('addAturan',payload);
+    if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi aturan poin.');
+    S.newAturan={name:'',points:1};
+    await loadData();
+    showToast('Aturan poin tersimpan.','success');
+  } catch(e) {
+    showToast(e.message||'Aturan poin gagal disimpan.','error');
+  } finally {
+    S.submitting=false;
+    render();
+  }
+}
 
 
 function idempotencyKey(action, payload) {
@@ -2756,7 +2775,7 @@ async function loadReportData() {
   if (!S.rekapStart||!S.rekapEnd||S.rekapStart>S.rekapEnd) return showToast('Rentang tanggal laporan tidak valid.','warn');
   const requestVersion=++reportLoadVersion;
   const tab=S.rekapTab, start=S.rekapStart, end=S.rekapEnd, kelas=S.filterKelas;
-  S.reportLoading=true; render();
+  S.reportLoading=true; S.reportError=''; render();
   try {
     const result=tab==='kehadiran'
       ? await api('getRekapKehadiran',start,end,kelas)
@@ -2765,7 +2784,7 @@ async function loadReportData() {
     if(tab==='kehadiran') S.rekapData=result||[];
     else S.rekapSetoranData=result||[];
   } catch(e) {
-    if(requestVersion===reportLoadVersion) showToast(e.message||'Laporan gagal dimuat.','error');
+    if(requestVersion===reportLoadVersion) { S.reportError=e.message||'Laporan gagal dimuat.'; showToast(S.reportError,'error'); }
   } finally {
     if(requestVersion===reportLoadVersion) { S.reportLoading=false; render(); }
   }
