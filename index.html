@@ -337,7 +337,7 @@ const S = {
   santriTab:'aktif', santriArchive:[], createdSantriPin:'', santriProgramFilter:'Semua', santriBookFilter:'Semua', santriJilidFilter:'Semua', settingsTab:'points', users:[], editingUser:null, reportLoading:false,
   poinTab: 'aturan', poinMode: 'individual', poinDrafts: {}, selectedStudents: [], selectedRules: {}, customAmount: '', customNote: '',
   setoranMode: 'massal', setoranDrafts: {},
-  setoranData: { studentIds: [], tipe: 'Bacaan', subTipe: 'Iqra Hitam', jilid: '1', halaman: '', juz: '30', surah: '', ayatStart: '', ayatEnd: '', detailManual: '', status: 'Lancar', catatan: '' },
+  setoranData: { studentIds: [], tipe: 'Bacaan', subTipe: 'Iqra Hitam', jilid: '1', halaman: '', juz: '30', surah: '', ayatStart: '', ayatEnd: '', detailManual: '', status: '', catatan: '' },
   rekapTab: 'kehadiran', rekapView: 'tabel', rekapStart: firstDayOfMonthLocalISO(), rekapEnd: todayLocalISO(), rekapData: [], rekapCalendar: {}, rekapSetoranData: [], rekapTanggal: todayLocalISO(),
   raporStudent: '', raporStart: firstDayOfMonthLocalISO(), raporEnd: todayLocalISO(), raporData: null,
   editingSantri: null, newAturan: { name: '', points: 1 },
@@ -707,6 +707,7 @@ async function submitSetoran(e) {
   e.preventDefault();
   if (S.submitting) return;
   if (!S.setoranData.studentIds.length) return showToast('Pilih minimal 1 santri', 'warn');
+  if (!['Lancar','Ada Koreksi','Perlu Ulang'].includes(S.setoranData.status)) return showToast('Pilih hasil penilaian setoran sebelum menyimpan.', 'warn');
   let detail = String(S.setoranData.detailManual || '').trim();
   if (S.setoranData.tipe === 'Bacaan' && S.setoranData.subTipe.includes('Iqra')) {
     const page = Number(S.setoranData.halaman);
@@ -723,7 +724,8 @@ async function submitSetoran(e) {
   try {
     const massPayload={studentIds,tipe:S.setoranData.tipe,subTipe:S.setoranData.subTipe,detail,status:S.setoranData.status,catatan:S.setoranData.catatan || ''};
     const requestId=idempotencyKey('setoran_massal',massPayload);
-    await api('saveSetoranMassal', massPayload, requestId);
+    const result=await api('saveSetoranMassal', massPayload, requestId);
+    if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan setoran.');
     clearIdempotencyKey('setoran_massal');
     dashCache.data = null; dashCache.ts = 0;
     const savedAt=todayLocalISO();
@@ -731,6 +733,7 @@ async function submitSetoran(e) {
     S.students.forEach(student=>{if(!selectedSet.has(Number(student.id)))return;student.lastSetoran={tipe:massPayload.tipe,subTipe:massPayload.subTipe,detail:massPayload.detail,status:massPayload.status||'Lancar',tanggal:savedAt};});
     showToast(`Setoran tersimpan untuk ${studentIds.length} santri.`, 'success');
     S.setoranData.studentIds = [];
+    S.setoranData.status = '';
   } catch(e) { showToast(e.message || 'Setoran gagal disimpan.', 'error'); }
   S.submitting = false; renderMainOnly();
 }
@@ -1335,7 +1338,7 @@ function getSetoranDraft(student) {
   if(!S.setoranDrafts[student.id]){
     const last=student.lastSetoran||{};
     const validRatings=['Lancar','Ada Koreksi','Perlu Ulang'];
-    S.setoranDrafts[student.id]={tipe:last.tipe||'Bacaan',subTipe:last.subTipe||'Iqra Hitam',detail:'',status:validRatings.includes(last.status)?last.status:'Lancar',catatan:'',include:false,saved:false};
+    S.setoranDrafts[student.id]={tipe:last.tipe||'Bacaan',subTipe:last.subTipe||'Iqra Hitam',detail:'',status:'',catatan:'',include:false,saved:false};
   }
   return S.setoranDrafts[student.id];
 }
@@ -1375,11 +1378,13 @@ async function submitSetoranIndividualBatch() {
   const selected=getSetoranEligibleStudents().filter(s=>{const d=getSetoranDraft(s);return d.include&&!d.saved;});
   if(!selected.length)return showToast('Pilih santri yang menyetor','warn');
   if(selected.some(s=>!String(getSetoranDraft(s).detail).trim()))return showToast('Lengkapi materi setiap santri','warn');
+  if(selected.some(s=>!['Lancar','Ada Koreksi','Perlu Ulang'].includes(getSetoranDraft(s).status)))return showToast('Pilih hasil penilaian setiap santri','warn');
   const entries=selected.map(s=>{const d=getSetoranDraft(s);return {studentId:Number(s.id),tipe:d.tipe,subTipe:d.subTipe,detail:String(d.detail).trim(),status:d.status,catatan:d.catatan||''};});
   S.submitting=true;renderMainOnly();
   try{
     const requestId=idempotencyKey('setoran_individual',entries);
-    await api('saveSetoranBatch',entries,requestId);
+    const result=await api('saveSetoranBatch',entries,requestId);
+    if(!result||result.success!==true) throw new Error('Server belum mengonfirmasi penyimpanan setoran.');
     clearIdempotencyKey('setoran_individual');
     const savedAt=todayLocalISO();
     const entryById=new Map(entries.map(entry=>[Number(entry.studentId),entry]));
