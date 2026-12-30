@@ -29,7 +29,7 @@ Frontend GitHub Pages memakai `fetch(API_URL)` untuk berkomunikasi dengan Google
 11. Profil santri mencakup program dan informasi wali; akun guru dibatasi ke kelas tugas melalui backend.
 12. Arsip santri mempertahankan riwayat; penghapusan permanen dinonaktifkan.
 13. Poin dan setoran batch memakai request ID agar retry dengan payload yang sama tidak menambah entri kedua.
-14. Service worker memakai cache `tpq-bani-saleh-v9`.
+14. Service worker memakai cache `tpq-bani-saleh-v20` dan mem-precache URL stylesheet berversi yang sama dengan index.html.
 
 15. Dashboard Admin menerima ringkasan distribusi santri, status aktif/nonaktif, kelompok, program, penempatan Iqra, dan kualitas kelengkapan data. Ringkasan ini hanya diberikan kepada peran admin; guru tetap menerima roster sesuai kelas tugas.
 16. Edit profil santri dan akun memvalidasi field lengkap sebelum menulis; update berdekatan pada satu baris digabung ke `setValues` agar panggilan Spreadsheet service berkurang.
