@@ -675,7 +675,7 @@ async function submitPoin() {
   const recipientPreview = recipientNames.length <= 8
     ? recipientNames.map(name => '• ' + name).join('\n')
     : recipientNames.slice(0, 8).map(name => '• ' + name).join('\n') + '\n… dan ' + (recipientNames.length - 8) + ' santri lainnya';
-  const confirmation = 'Berikan ' + pointLabel + ' poin untuk "' + activityLabel + '" kepada ' + studentIds.length + ' santri?\\n\\nPenerima:\\n' + recipientPreview + '\n\nLanjutkan?';
+  const confirmation = 'Berikan ' + pointLabel + ' poin untuk "' + activityLabel + '" kepada ' + studentIds.length + ' santri?\n\nPenerima:\n' + recipientPreview + '\n\nLanjutkan?';
   if (!confirm(confirmation)) return;
 
   S.submitting = true;
