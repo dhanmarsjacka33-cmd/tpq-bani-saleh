@@ -673,9 +673,9 @@ async function submitPoin() {
   const studentNameById = new Map(S.students.map(student => [Number(student.id), String(student.name || 'Santri').replace(/\\s+/g, ' ').trim()]));
   const recipientNames = studentIds.map(id => studentNameById.get(id)).filter(Boolean);
   const recipientPreview = recipientNames.length <= 8
-    ? recipientNames.map(name => '• ' + name).join('\\n')
-    : recipientNames.slice(0, 8).map(name => '• ' + name).join('\\n') + '\\n… dan ' + (recipientNames.length - 8) + ' santri lainnya';
-  const confirmation = 'Berikan ' + pointLabel + ' poin untuk "' + activityLabel + '" kepada ' + studentIds.length + ' santri?\\n\\nPenerima:\\n' + recipientPreview + '\\n\\nLanjutkan?';
+    ? recipientNames.map(name => '• ' + name).join('\n')
+    : recipientNames.slice(0, 8).map(name => '• ' + name).join('\n') + '\n… dan ' + (recipientNames.length - 8) + ' santri lainnya';
+  const confirmation = 'Berikan ' + pointLabel + ' poin untuk "' + activityLabel + '" kepada ' + studentIds.length + ' santri?\\n\\nPenerima:\\n' + recipientPreview + '\n\nLanjutkan?';
   if (!confirm(confirmation)) return;
 
   S.submitting = true;
