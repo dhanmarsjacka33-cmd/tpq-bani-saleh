@@ -1040,6 +1040,22 @@ function savePointsBatch(token, entries, requestId) {
   });
 }
 
+function validateIqraSetoranTarget_(student, tipe, subTipe, detail) {
+  const book = safeStr(subTipe).trim();
+  if (!/^Iqra\s+(Hitam|Hijau)$/i.test(book)) return true;
+  if (safeStr(tipe).trim() !== 'Bacaan') throw new Error('Materi Iqra harus dicatat sebagai Bacaan.');
+  const program = safeStr(student && student.program).trim().toLowerCase();
+  if (!program.includes('iqra')) throw new Error('Materi Iqra hanya dapat dicatat kepada santri berprogram Iqra.');
+  if (safeStr(student && student.jenisIqra).trim().toLowerCase() !== book.toLowerCase()) {
+    throw new Error('Jenis buku tidak sesuai dengan penempatan santri: ' + safeStr(student && student.name) + '.');
+  }
+  const match = safeStr(detail).trim().match(/^Jilid\s*([1-6])\s*,\s*Hal(?:aman)?\.?\s*(\d+)$/i);
+  if (!match || Number(match[1]) !== Number(student && student.jilidIqra)) {
+    throw new Error('Jilid pada detail setoran tidak sesuai dengan penempatan santri: ' + safeStr(student && student.name) + '.');
+  }
+  return true;
+}
+
 function saveSetoranMassal(token, data, requestId) {
   const session = verifyStaffSession(token);
   if (!data || !Array.isArray(data.studentIds) || !data.studentIds.length || data.studentIds.length > 1000) throw new Error('Pilih santri yang akan dicatat setorannya.');
@@ -1050,19 +1066,33 @@ function saveSetoranMassal(token, data, requestId) {
     const transaction = beginIdempotentAction('setoran_massal', requestId, { ...data, tanggal });
     if (transaction.cacheHit) return transaction.result;
     const sheet = getSheetOrThrow('LOG_SETORAN');
-    const studentData = getSheetOrThrow('SANTRI').getDataRange().getValues();
-    const statusCol = getHeaderIndexFromData_(studentData, getSheetOrThrow('SANTRI'), 'Status');
+    const studentSheet = getSheetOrThrow('SANTRI');
+    const studentCols = santriColumns();
+    const studentData = studentSheet.getDataRange().getValues();
     const names = {}, studentMap = {};
     for (let i = 1; i < studentData.length; i++) {
       const id = safeInt(studentData[i][0]);
-      const status = safeStr(studentData[i][statusCol]).trim().toLowerCase();
-      if (id && (!status || status === 'aktif')) { names[id] = safeStr(studentData[i][1]); studentMap[id] = { kelas: safeStr(studentData[i][5]) }; }
+      const status = safeStr(studentData[i][studentCols.status - 1]).trim().toLowerCase();
+      if (id && (!status || status === 'aktif')) {
+        names[id] = safeStr(studentData[i][1]);
+        studentMap[id] = {
+          name: names[id],
+          kelas: safeStr(studentData[i][5]),
+          program: safeStr(studentData[i][studentCols.program - 1]),
+          jenisIqra: safeStr(studentData[i][studentCols.iqraType - 1]),
+          jilidIqra: safeStr(studentData[i][studentCols.iqraLevel - 1])
+        };
+      }
     }
     const ids = [...new Set(data.studentIds.map(safeInt).filter(Boolean))];
     assertStudentIdsAccess(session, studentMap, ids);
+    const tipe=safeStr(data.tipe).trim();
+    const subTipe=safeStr(data.subTipe).trim();
+    const detail=safeStr(data.detail).trim();
+    ids.forEach(id=>validateIqraSetoranTarget_(studentMap[id],tipe,subTipe,detail));
     const rating=safeStr(data.status).trim();
     if(!['Lancar','Ada Koreksi','Perlu Ulang','Tidak Lancar'].includes(rating)) throw new Error('Hasil penilaian setoran wajib dipilih: Lancar, Ada Koreksi, atau Perlu Ulang.');
-    const rows = ids.map(id => [new Date(), id, names[id], safeStr(data.tipe), safeStr(data.subTipe), safeStr(data.detail), rating, safeStr(data.catatan), tanggal]);
+    const rows = ids.map(id => [new Date(), id, names[id], tipe, subTipe, detail, rating, safeStr(data.catatan), tanggal]);
     if (!rows.length) throw new Error('Santri yang dipilih tidak ditemukan.');
     sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 9).setValues(rows);
     invalidateStudentDashboardCache_();
@@ -1082,13 +1112,20 @@ function saveSetoranBatch(token, entries, requestId, sessionClass) {
     const transaction = beginIdempotentAction('setoran_batch', requestId, {entries, sessionClass:expectedClass});
     if (transaction.cacheHit) return transaction.result;
     const sheet = getSheetOrThrow('LOG_SETORAN');
-    const studentData = getSheetOrThrow('SANTRI').getDataRange().getValues();
-    const statusCol = getHeaderIndexFromData_(studentData, getSheetOrThrow('SANTRI'), 'Status');
+    const studentSheet = getSheetOrThrow('SANTRI');
+    const studentCols = santriColumns();
+    const studentData = studentSheet.getDataRange().getValues();
     const studentMap = {};
     for (let i = 1; i < studentData.length; i++) {
       const id = safeInt(studentData[i][0]);
-      const status = safeStr(studentData[i][statusCol]).trim().toLowerCase();
-      if (id && (!status || status === 'aktif')) studentMap[id] = { name: safeStr(studentData[i][1]), kelas: safeStr(studentData[i][5]) };
+      const status = safeStr(studentData[i][studentCols.status - 1]).trim().toLowerCase();
+      if (id && (!status || status === 'aktif')) studentMap[id] = {
+        name: safeStr(studentData[i][1]),
+        kelas: safeStr(studentData[i][5]),
+        program: safeStr(studentData[i][studentCols.program - 1]),
+        jenisIqra: safeStr(studentData[i][studentCols.iqraType - 1]),
+        jilidIqra: safeStr(studentData[i][studentCols.iqraLevel - 1])
+      };
     }
     const seen = {};
     const rows = entries.map(entry => {
@@ -1105,6 +1142,7 @@ function saveSetoranBatch(token, entries, requestId, sessionClass) {
       const tanggal = safeStr(entry.tanggal).trim() || formatDateKey(new Date());
       if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw new Error('Tanggal kegiatan tidak valid.');
       if (!tipe || !subTipe || !detail) throw new Error('Jenis, materi, dan detail setiap setoran wajib diisi.');
+      validateIqraSetoranTarget_(student,tipe,subTipe,detail);
       const rating=safeStr(entry.status).trim();
       if (!['Lancar','Ada Koreksi','Perlu Ulang'].includes(rating)) throw new Error('Hasil penilaian setiap santri wajib dipilih.');
       return [new Date(), id, student.name, tipe, subTipe, detail, rating, safeStr(entry.catatan), tanggal];
