@@ -1112,7 +1112,7 @@ const reportViewStart2=appScript.indexOf('function viewRekap() {');
 const reportViewEnd2=appScript.indexOf('\nfunction viewKlasemen()',reportViewStart2);
 const reportViewSource2=appScript.slice(reportViewStart2,reportViewEnd2);
 if(!reportLoadSource2.includes('S.reportError=') || !reportViewSource2.includes('S.reportError?') || !reportViewSource2.includes('onclick="loadReportData()"')) throw new Error('Laporan harus menunjukkan error dan menyediakan coba lagi.');
-if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v30'") || !html.includes('href="./styles.css?v=30"') || !serviceWorker.includes("'./styles.css?v=30'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
+if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v31'") || !html.includes('href="./styles.css?v=31"') || !serviceWorker.includes("'./styles.css?v=31'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
 if(!css.includes('.app-error-state{')) throw new Error('Komponen error state belum mendapat style.');
 }
 
@@ -1528,7 +1528,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
     ['.app-error-state button{min-height:44px','aksi coba ulang']
   ];
   for(const [marker,label] of touchTargets) if(!css.includes(marker)) throw new Error('Target sentuh minimal 44px belum terpenuhi untuk '+label+'.');
-  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v30'")||!html.includes('href="./styles.css?v=30"')||!serviceWorker.includes("'./styles.css?v=30'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v30 yang sama.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v31'")||!html.includes('href="./styles.css?v=31"')||!serviceWorker.includes("'./styles.css?v=31'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v31 yang sama.');
 }
 
 
@@ -1590,7 +1590,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!/\.app-admin-quality-list button\s*\{[^}]*min-height:\s*44px/.test(css)||!css.includes('.app-quality-filter-note button{')||!css.includes('.app-admin-quality-list button:focus-visible')) throw new Error('Tindak lanjut kualitas data harus aksesibel dan memiliki target sentuh 44px.');
-  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v30'")||!html.includes('href="./styles.css?v=30"')||!serviceWorker.includes("'./styles.css?v=30'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v30 yang sama.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v31'")||!html.includes('href="./styles.css?v=31"')||!serviceWorker.includes("'./styles.css?v=31'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v31 yang sama.');
 }
 
 {
@@ -1662,7 +1662,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!css.includes('.app-student-home-stat{min-height:76px}')||!css.includes('.app-student-teacher-note{')) throw new Error('Kartu ringkasan dan catatan guru harus memiliki styling khusus yang mudah dibaca.');
-  if(!html.includes('href="./styles.css?v=30"')||!serviceWorker.includes("'./styles.css?v=30'")||!serviceWorker.includes("tpq-bani-saleh-v30")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v30 yang sama.');
+  if(!html.includes('href="./styles.css?v=31"')||!serviceWorker.includes("'./styles.css?v=31'")||!serviceWorker.includes("tpq-bani-saleh-v31")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v31 yang sama.');
 }
 
 
@@ -1749,7 +1749,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!/\.app-setoran-quick-action\s*\{[^}]*min-height:\s*44px/.test(css)||!css.includes('.app-setoran-selection-summary{')||!css.includes('.app-setoran-save-sticky')) throw new Error('Aksi Setoran harus memiliki target sentuh dan ringkasan transaksi yang memadai.');
-  if(!html.includes('href="./styles.css?v=30"')||!serviceWorker.includes("'./styles.css?v=30'")||!serviceWorker.includes("tpq-bani-saleh-v30")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v30 yang sama.');
+  if(!html.includes('href="./styles.css?v=31"')||!serviceWorker.includes("'./styles.css?v=31'")||!serviceWorker.includes("tpq-bani-saleh-v31")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v31 yang sama.');
 }
 
 
@@ -1786,7 +1786,59 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!/\.app-point-shortcuts button\s*\{[^}]*min-height:\s*44px/.test(css)||!css.includes('.app-point-selected-preview{')) throw new Error('Shortcut dan ringkasan penerima Poin harus memiliki target sentuh dan keterbacaan yang sesuai.');
-  if(!html.includes('href="./styles.css?v=30"')||!serviceWorker.includes("'./styles.css?v=30'")||!serviceWorker.includes("tpq-bani-saleh-v30")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v30 yang sama.');
+  if(!html.includes('href="./styles.css?v=31"')||!serviceWorker.includes("'./styles.css?v=31'")||!serviceWorker.includes("tpq-bani-saleh-v31")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v31 yang sama.');
+}
+
+
+{
+  const strictStart=appScript.indexOf('function parseStrictLocalDateKey(value) {');
+  const strictEnd=appScript.indexOf('\nfunction ',strictStart+20);
+  const rangeStart=appScript.indexOf('function getCalendarDateKeys(startKey,endKey) {');
+  const rangeEnd=appScript.indexOf('\nfunction ',rangeStart+20);
+  const offsetStart=appScript.indexOf('function mondayFirstCalendarOffset(value) {');
+  const offsetEnd=appScript.indexOf('\nfunction ',offsetStart+20);
+  if(strictStart<0||strictEnd<0||rangeStart<0||rangeEnd<0||offsetStart<0||offsetEnd<0) throw new Error('Helper tanggal lokal kalender belum tersedia.');
+  const parseLocal=value=>new Date(value+'T00:00:00');
+  const localKey=value=>value.getFullYear()+'-'+String(value.getMonth()+1).padStart(2,'0')+'-'+String(value.getDate()).padStart(2,'0');
+  const strict=new Function('parseLocalDate','localDateKey',appScript.slice(strictStart,strictEnd)+'\nreturn parseStrictLocalDateKey;')(parseLocal,localKey);
+  const range=new Function('parseStrictLocalDateKey','localDateKey',appScript.slice(rangeStart,rangeEnd)+'\nreturn getCalendarDateKeys;')(strict,localKey);
+  const offset=new Function('parseStrictLocalDateKey',appScript.slice(offsetStart,offsetEnd)+'\nreturn mondayFirstCalendarOffset;')(strict);
+  if(offset('2024-01-01')!==0||offset('2024-02-01')!==3||offset('2024-02-29')!==3||offset('2024-03-01')!==4) throw new Error('Kalender harus menempatkan Senin pada kolom pertama, termasuk tahun kabisat.');
+  if(range('2024-02-27','2024-03-02').join(',')!=='2024-02-27,2024-02-28,2024-02-29,2024-03-01,2024-03-02') throw new Error('Rentang kalender harus mencakup 29 Februari pada tahun kabisat.');
+  if(range('2026-12-30','2027-01-05').length!==7||range('2026-12-01','2026-12-30').length!==30||range('2026-12-30','2026-12-30').length!==1||range('2026-12-31','2026-12-30').length!==0||range('2026-02-30','2026-03-01').length!==0||range('','2026-01-01').length!==0) throw new Error('Fixture satu hari, 7 hari, 30 hari, lintas tahun, periode kosong, dan tanggal invalid harus akurat.');
+  if((appScript.match(/mondayFirstCalendarOffset\(start\)/g)||[]).length!==2||(appScript.match(/getCalendarDateKeys\(S\.(?:rekap|rapor)/g)||[]).length!==2) throw new Error('Kalender Rekap dan Rapor harus memakai helper kalender bersama.');
+}
+{
+  const calendarStart=backend.indexOf('function getCalendarData(token, startDateStr, endDateStr) {');
+  const calendarEnd=backend.indexOf('\nfunction ',calendarStart+20);
+  const calendarSource=backend.slice(calendarStart,calendarEnd);
+  if(!calendarSource.includes('getAllStudentRecords()')||!calendarSource.includes('allowedClassMap(session)')||calendarSource.includes('getInitialData(token).students')) throw new Error('Kalender harus mempertahankan histori santri nonaktif sekaligus membatasi kelas guru.');
+  const rekapStart=backend.indexOf('function getRekapSetoran(token, startDateStr, endDateStr, kelas) {');
+  const rekapEnd=backend.indexOf('\nfunction ',rekapStart+20);
+  const rekapSource=backend.slice(rekapStart,rekapEnd);
+  const raporStart=backend.indexOf('function getRaporSantri(token, sid, startDateStr, endDateStr) {');
+  const raporEnd=backend.indexOf('\nfunction ',raporStart+20);
+  const raporSource=backend.slice(raporStart,raporEnd);
+  if(rekapSource.includes('result.length >= 5000')||raporSource.includes('setoranPeriod.length >= 250')) throw new Error('Histori tidak boleh terpotong oleh batas keras baris laporan.');
+  if(!backend.includes('Menampilkan 20 dari')) throw new Error('Share WA harus mengungkapkan ketika riwayat diringkas.');
+}
+{
+  const selectStart=appScript.indexOf('function selectRaporStudent(value,loadNow) {');
+  const selectEnd=appScript.indexOf('\nfunction ',selectStart+20);
+  const selectSource=appScript.slice(selectStart,selectEnd);
+  if(!selectSource.includes('S.raporLoading=false')||!selectSource.includes("S.raporError=''")) throw new Error('Mengganti santri harus membatalkan spinner/error request rapor sebelumnya.');
+  const classStart=appScript.indexOf('function changeClassFilter(nextClass) {');
+  const classEnd=appScript.indexOf('\nfunction ',classStart+20);
+  const classSource=appScript.slice(classStart,classEnd);
+  if(!classSource.includes("if(S.view==='rapor')")||!classSource.includes('S.raporLoading=false')) throw new Error('Mengubah kelas harus membatalkan loading rapor yang kedaluwarsa.');
+  const calendarStart=appScript.indexOf('function loadCalendar() {');
+  const calendarEnd=appScript.indexOf('\nfunction ',calendarStart+20);
+  const calendarSource=appScript.slice(calendarStart,calendarEnd);
+  if(!calendarSource.includes("S.reportError=''")||!calendarSource.includes('S.reportError=e.message')) throw new Error('Kalender harus memiliki state error dan retry.');
+}
+{
+  if(!css.includes('.print-rapor .no-print button{min-height:44px}')||!css.includes('.app-report-period input[type="date"]{min-height:44px}')) throw new Error('Kontrol periode dan Print/Share laporan harus memiliki target sentuh 44px.');
+  if(!html.includes('href="./styles.css?v=31"')||!serviceWorker.includes("'./styles.css?v=31'")||!serviceWorker.includes("tpq-bani-saleh-v31")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v31 yang sama.');
 }
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
