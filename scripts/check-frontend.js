@@ -1112,7 +1112,7 @@ const reportViewStart2=appScript.indexOf('function viewRekap() {');
 const reportViewEnd2=appScript.indexOf('\nfunction viewKlasemen()',reportViewStart2);
 const reportViewSource2=appScript.slice(reportViewStart2,reportViewEnd2);
 if(!reportLoadSource2.includes('S.reportError=') || !reportViewSource2.includes('S.reportError?') || !reportViewSource2.includes('onclick="loadReportData()"')) throw new Error('Laporan harus menunjukkan error dan menyediakan coba lagi.');
-if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v31'") || !html.includes('href="./styles.css?v=31"') || !serviceWorker.includes("'./styles.css?v=31'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
+if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v32'") || !html.includes('href="./styles.css?v=32"') || !serviceWorker.includes("'./styles.css?v=32'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
 if(!css.includes('.app-error-state{')) throw new Error('Komponen error state belum mendapat style.');
 }
 
@@ -1528,7 +1528,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
     ['.app-error-state button{min-height:44px','aksi coba ulang']
   ];
   for(const [marker,label] of touchTargets) if(!css.includes(marker)) throw new Error('Target sentuh minimal 44px belum terpenuhi untuk '+label+'.');
-  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v31'")||!html.includes('href="./styles.css?v=31"')||!serviceWorker.includes("'./styles.css?v=31'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v31 yang sama.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v32'")||!html.includes('href="./styles.css?v=32"')||!serviceWorker.includes("'./styles.css?v=32'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v32 yang sama.');
 }
 
 
@@ -1590,7 +1590,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!/\.app-admin-quality-list button\s*\{[^}]*min-height:\s*44px/.test(css)||!css.includes('.app-quality-filter-note button{')||!css.includes('.app-admin-quality-list button:focus-visible')) throw new Error('Tindak lanjut kualitas data harus aksesibel dan memiliki target sentuh 44px.');
-  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v31'")||!html.includes('href="./styles.css?v=31"')||!serviceWorker.includes("'./styles.css?v=31'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v31 yang sama.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v32'")||!html.includes('href="./styles.css?v=32"')||!serviceWorker.includes("'./styles.css?v=32'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v32 yang sama.');
 }
 
 {
@@ -1662,7 +1662,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!css.includes('.app-student-home-stat{min-height:76px}')||!css.includes('.app-student-teacher-note{')) throw new Error('Kartu ringkasan dan catatan guru harus memiliki styling khusus yang mudah dibaca.');
-  if(!html.includes('href="./styles.css?v=31"')||!serviceWorker.includes("'./styles.css?v=31'")||!serviceWorker.includes("tpq-bani-saleh-v31")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v31 yang sama.');
+  if(!html.includes('href="./styles.css?v=32"')||!serviceWorker.includes("'./styles.css?v=32'")||!serviceWorker.includes("tpq-bani-saleh-v32")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v32 yang sama.');
 }
 
 
@@ -1749,7 +1749,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!/\.app-setoran-quick-action\s*\{[^}]*min-height:\s*44px/.test(css)||!css.includes('.app-setoran-selection-summary{')||!css.includes('.app-setoran-save-sticky')) throw new Error('Aksi Setoran harus memiliki target sentuh dan ringkasan transaksi yang memadai.');
-  if(!html.includes('href="./styles.css?v=31"')||!serviceWorker.includes("'./styles.css?v=31'")||!serviceWorker.includes("tpq-bani-saleh-v31")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v31 yang sama.');
+  if(!html.includes('href="./styles.css?v=32"')||!serviceWorker.includes("'./styles.css?v=32'")||!serviceWorker.includes("tpq-bani-saleh-v32")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v32 yang sama.');
 }
 
 
@@ -1786,7 +1786,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!/\.app-point-shortcuts button\s*\{[^}]*min-height:\s*44px/.test(css)||!css.includes('.app-point-selected-preview{')) throw new Error('Shortcut dan ringkasan penerima Poin harus memiliki target sentuh dan keterbacaan yang sesuai.');
-  if(!html.includes('href="./styles.css?v=31"')||!serviceWorker.includes("'./styles.css?v=31'")||!serviceWorker.includes("tpq-bani-saleh-v31")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v31 yang sama.');
+  if(!html.includes('href="./styles.css?v=32"')||!serviceWorker.includes("'./styles.css?v=32'")||!serviceWorker.includes("tpq-bani-saleh-v32")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v32 yang sama.');
 }
 
 
@@ -1838,7 +1838,21 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!css.includes('.print-rapor .no-print button{min-height:44px}')||!css.includes('.app-report-period input[type="date"]{min-height:44px}')) throw new Error('Kontrol periode dan Print/Share laporan harus memiliki target sentuh 44px.');
-  if(!html.includes('href="./styles.css?v=31"')||!serviceWorker.includes("'./styles.css?v=31'")||!serviceWorker.includes("tpq-bani-saleh-v31")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v31 yang sama.');
+  if(!html.includes('href="./styles.css?v=32"')||!serviceWorker.includes("'./styles.css?v=32'")||!serviceWorker.includes("tpq-bani-saleh-v32")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v32 yang sama.');
+}
+
+
+{
+ const start=appScript.indexOf('function updateCustomPointPreview(value) {');
+ const end=appScript.indexOf('\nfunction viewPoin(',start);
+ const source=appScript.slice(start,end);
+ if(!source.includes("document.querySelector('[data-point-total]')")||!source.includes('amount * (S.selectedStudents||[]).length')||!source.includes('totalSummary.textContent = totalLabel')) throw new Error('Poin khusus harus memperbarui total perubahan saat angka diketik.');
+ const pointStart=appScript.indexOf('function viewPoin(fS) {');
+ const pointEnd=appScript.indexOf('\nfunction getSetoranDraft(',pointStart);
+ if(!appScript.slice(pointStart,pointEnd).includes('data-point-total')) throw new Error('Pratinjau total Poin harus tersedia di ringkasan sticky.');
+}
+{
+ if(!html.includes('href="./styles.css?v=32"')||!serviceWorker.includes("'./styles.css?v=32'")||!serviceWorker.includes("tpq-bani-saleh-v32")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v32 yang sama.');
 }
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
