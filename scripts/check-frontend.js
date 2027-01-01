@@ -1112,7 +1112,7 @@ const reportViewStart2=appScript.indexOf('function viewRekap() {');
 const reportViewEnd2=appScript.indexOf('\nfunction viewKlasemen()',reportViewStart2);
 const reportViewSource2=appScript.slice(reportViewStart2,reportViewEnd2);
 if(!reportLoadSource2.includes('S.reportError=') || !reportViewSource2.includes('S.reportError?') || !reportViewSource2.includes('onclick="loadReportData()"')) throw new Error('Laporan harus menunjukkan error dan menyediakan coba lagi.');
-if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v29'") || !html.includes('href="./styles.css?v=29"') || !serviceWorker.includes("'./styles.css?v=29'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
+if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v30'") || !html.includes('href="./styles.css?v=30"') || !serviceWorker.includes("'./styles.css?v=30'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell yang sama.');
 if(!css.includes('.app-error-state{')) throw new Error('Komponen error state belum mendapat style.');
 }
 
@@ -1528,7 +1528,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
     ['.app-error-state button{min-height:44px','aksi coba ulang']
   ];
   for(const [marker,label] of touchTargets) if(!css.includes(marker)) throw new Error('Target sentuh minimal 44px belum terpenuhi untuk '+label+'.');
-  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v29'")||!html.includes('href="./styles.css?v=29"')||!serviceWorker.includes("'./styles.css?v=29'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v29 yang sama.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v30'")||!html.includes('href="./styles.css?v=30"')||!serviceWorker.includes("'./styles.css?v=30'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v30 yang sama.');
 }
 
 
@@ -1590,7 +1590,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!/\.app-admin-quality-list button\s*\{[^}]*min-height:\s*44px/.test(css)||!css.includes('.app-quality-filter-note button{')||!css.includes('.app-admin-quality-list button:focus-visible')) throw new Error('Tindak lanjut kualitas data harus aksesibel dan memiliki target sentuh 44px.');
-  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v29'")||!html.includes('href="./styles.css?v=29"')||!serviceWorker.includes("'./styles.css?v=29'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v29 yang sama.');
+  if(!serviceWorker.includes("CACHE_NAME = 'tpq-bani-saleh-v30'")||!html.includes('href="./styles.css?v=30"')||!serviceWorker.includes("'./styles.css?v=30'")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v30 yang sama.');
 }
 
 {
@@ -1662,7 +1662,7 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!css.includes('.app-student-home-stat{min-height:76px}')||!css.includes('.app-student-teacher-note{')) throw new Error('Kartu ringkasan dan catatan guru harus memiliki styling khusus yang mudah dibaca.');
-  if(!html.includes('href="./styles.css?v=29"')||!serviceWorker.includes("'./styles.css?v=29'")||!serviceWorker.includes("tpq-bani-saleh-v29")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v29 yang sama.');
+  if(!html.includes('href="./styles.css?v=30"')||!serviceWorker.includes("'./styles.css?v=30'")||!serviceWorker.includes("tpq-bani-saleh-v30")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v30 yang sama.');
 }
 
 
@@ -1749,7 +1749,44 @@ if(!appScript.includes('async function removeAturan(id)')||!appScript.includes("
 }
 {
   if(!/\.app-setoran-quick-action\s*\{[^}]*min-height:\s*44px/.test(css)||!css.includes('.app-setoran-selection-summary{')||!css.includes('.app-setoran-save-sticky')) throw new Error('Aksi Setoran harus memiliki target sentuh dan ringkasan transaksi yang memadai.');
-  if(!html.includes('href="./styles.css?v=29"')||!serviceWorker.includes("'./styles.css?v=29'")||!serviceWorker.includes("tpq-bani-saleh-v29")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v29 yang sama.');
+  if(!html.includes('href="./styles.css?v=30"')||!serviceWorker.includes("'./styles.css?v=30'")||!serviceWorker.includes("tpq-bani-saleh-v30")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v30 yang sama.');
+}
+
+
+{
+  const updateStart=appScript.indexOf('function updatePointRecipientSelection(candidateIds,mode) {');
+  const updateEnd=appScript.indexOf('\nfunction ',updateStart+20);
+  const clearStart=appScript.indexOf('function clearVisiblePointStudents() {');
+  const clearEnd=appScript.indexOf('\nfunction ',clearStart+20);
+  if(updateStart<0||updateEnd<0||clearStart<0||clearEnd<0) throw new Error('Helper lingkup penerima poin belum tersedia.');
+  const state={selectedStudents:[1,2,3]};
+  const allowed=Array.from({length:80},(_,i)=>i+1);
+  const update=new Function('S','getPointEligibleStudents','renderMainOnly',appScript.slice(updateStart,updateEnd)+'\nreturn updatePointRecipientSelection;')(state,()=>allowed.map(id=>({id})),()=>{});
+  update([4,5],'add');update([31,32],'add');
+  if(state.selectedStudents.length!==7||new Set(state.selectedStudents).size!==7) throw new Error('Poin harus mempertahankan penerima lintas halaman/pencarian tanpa duplikasi.');
+  update([61,62],'replace');
+  if(state.selectedStudents.join(',')!=='61,62') throw new Error('Ganti hasil filter Poin harus mengganti seluruh penerima.');
+  const clear=new Function('S','getFilteredStudents','renderMainOnly',appScript.slice(clearStart,clearEnd)+'\nreturn clearVisiblePointStudents;')(state,()=>Array.from({length:25},(_,i)=>({id:i+50})),()=>{});
+  clear();
+  if(state.selectedStudents.includes(61)||state.selectedStudents.includes(62)) throw new Error('Kosongkan halaman Poin harus menghapus penerima yang terlihat pada halaman aktif.');
+}
+{
+  const selectStart=appScript.indexOf('async function selectPointStudents(mode) {');
+  const selectEnd=appScript.indexOf('\nfunction selectPointRule(',selectStart);
+  const selectSource=appScript.slice(selectStart,selectEnd);
+  for(const marker of ['loadTodayAttendance(false)','getTodayHadirIds()',"mode==='replacePresent'","mode==='replaceAll'","mode==='clearVisible'","mode==='clearAll'"]) if(!selectSource.includes(marker)) throw new Error('Aksi pemilihan Poin belum mencakup mode: '+marker);
+  const submitStart=appScript.indexOf('function submitPoin() {');
+  const submitEnd=appScript.indexOf('\nasync function getSetoranMassalDetail(',submitStart);
+  const submit=appScript.slice(submitStart,submitEnd);
+  if(!submit.includes('Total perubahan saldo: ')||!submit.includes("idempotencyKey('points_multi', transactionPayload)")||!submit.includes('result.success!==true')||!submit.includes('clearIdempotencyKey(actionKey)')) throw new Error('Konfirmasi dan penyimpanan Poin harus mencakup total, idempotency, dan konfirmasi sukses server.');
+  const pointViewStart=appScript.indexOf('function viewPoin(fS) {');
+  const pointViewEnd=appScript.indexOf('\nfunction getSetoranDraft(',pointViewStart);
+  const pointView=appScript.slice(pointViewStart,pointViewEnd);
+  for(const marker of ["selectPointStudents(\\'present\\')","selectPointStudents(\\'replacePresent\\')","selectPointStudents(\\'replaceAll\\')","selectPointStudents(\\'clearVisible\\')","selectPointStudents(\\'clearAll\\')",'selectedPointPreview','totalAmountLabel']) if(!pointView.includes(marker)) throw new Error('UI Poin belum memperlihatkan aksi/ringkasan '+marker);
+}
+{
+  if(!/\.app-point-shortcuts button\s*\{[^}]*min-height:\s*44px/.test(css)||!css.includes('.app-point-selected-preview{')) throw new Error('Shortcut dan ringkasan penerima Poin harus memiliki target sentuh dan keterbacaan yang sesuai.');
+  if(!html.includes('href="./styles.css?v=30"')||!serviceWorker.includes("'./styles.css?v=30'")||!serviceWorker.includes("tpq-bani-saleh-v30")) throw new Error('Cache PWA dan stylesheet harus menggunakan versi shell v30 yang sama.');
 }
 
 console.log('PASS: syntax, API contract (' + calledApi.length + ' endpoints), local CSS, light/dark contrast, session form and PWA cache.');
