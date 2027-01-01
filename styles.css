@@ -1694,3 +1694,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .app-point-selected-preview p{margin-top:4px;font-size:12px;line-height:1.45;color:var(--tpq-text-secondary);overflow-wrap:anywhere}
 .app-point-sticky{padding-bottom:env(safe-area-inset-bottom)}
 @media(max-width:360px){.app-point-shortcuts{grid-template-columns:1fr}}
+
+.print-rapor .no-print button{min-height:44px}
+.app-report-period input[type="date"]{min-height:44px}
