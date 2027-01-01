@@ -1419,7 +1419,7 @@ function clearVisiblePointStudents() {
   renderMainOnly();
 }
 async function selectPointStudents(mode) {
-  if(S.submitting)return;
+  if(S.submitting) return;
   if(mode==='clearAll') { S.selectedStudents=[];renderMainOnly();return; }
   if(mode==='clearVisible') { clearVisiblePointStudents();return; }
   if(mode==='all'||mode==='replaceAll') {
