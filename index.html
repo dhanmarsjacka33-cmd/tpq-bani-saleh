@@ -1418,7 +1418,7 @@ function clearVisiblePointStudents() {
   S.selectedStudents=(S.selectedStudents||[]).map(Number).filter(id=>!remove.has(id));
   renderMainOnly();
 }
-async async function selectPointStudents(mode) {
+async function selectPointStudents(mode) {
   if(S.submitting)return;
   if(mode==='clearAll') { S.selectedStudents=[];renderMainOnly();return; }
   if(mode==='clearVisible') { clearVisiblePointStudents();return; }
